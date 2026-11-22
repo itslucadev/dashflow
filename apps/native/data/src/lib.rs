@@ -1,5 +1,7 @@
 //! Rust data and native-service boundary for the Contract interface.
 
+#[cfg(target_os = "macos")]
+mod backup;
 mod catalog;
 #[cfg(target_os = "macos")]
 mod characters;
@@ -34,6 +36,9 @@ mod panel_options;
 mod permissions;
 #[cfg(target_os = "macos")]
 mod previews;
+mod raycast;
+mod settings;
+mod settings_file;
 #[cfg(target_os = "macos")]
 mod surface;
 #[cfg(target_os = "macos")]
@@ -45,7 +50,7 @@ mod tools;
 #[cfg(target_os = "macos")]
 mod web;
 
-use exact_runner::{Answer, DataError, DataSource, Store, Value};
+use exact_runner::{Answer, DataError, DataSource, Outcome, Request, Store, Value};
 
 #[derive(Default)]
 pub struct Dashflow {
@@ -74,6 +79,46 @@ fn reply(result: Result<(), String>) -> Value {
     ])
 }
 
+/// A portable storage operation; its outcome arrives in `parse`.
+fn storage(op: &str, args: serde_json::Value) -> Answer {
+    let payload = serde_json::json!({ "version": 1, "op": op, "args": args });
+    Answer::Later(Request::storage(
+        serde_json::to_vec(&payload).unwrap_or_default(),
+    ))
+}
+
+/// Asks for the native path behind a picked `doc:/` handle.
+fn realpath(doc: &str) -> Answer {
+    storage("fs.realpath", serde_json::json!({ "path": doc }))
+}
+
+/// The value a storage operation answered, or its error.
+fn stored(outcome: Outcome) -> Result<serde_json::Value, String> {
+    match outcome {
+        Outcome::Storage(bytes) => {
+            let json: serde_json::Value = serde_json::from_slice(&bytes)
+                .map_err(|_| "The file could not be opened.".to_string())?;
+            let error = json.get("error");
+            match error.and_then(|e| e.as_str().or_else(|| e.get("message")?.as_str())) {
+                Some(message) => Err(message.to_string()),
+                None if error.is_some_and(|e| !e.is_null()) => {
+                    Err("The file could not be opened.".to_string())
+                }
+                None => Ok(json),
+            }
+        }
+        Outcome::Failed { message, .. } => Err(message),
+        _ => Err("The file could not be opened.".to_string()),
+    }
+}
+
+/// `ok` and a message shown either way.
+fn told(result: Result<String, String>) -> Value {
+    let ok = result.is_ok();
+    let message = result.unwrap_or_else(|e| e);
+    Value::record(vec![Value::Bool(ok), Value::str(&message)])
+}
+
 fn catalog_value(entries: Vec<Value>, notice: &str) -> Value {
     Value::record(vec![Value::list(entries), Value::str(notice)])
 }
@@ -90,7 +135,8 @@ fn catalog_pick(entries: Vec<Value>, notice: &str, pick: i64) -> Value {
 
 impl DataSource for Dashflow {
     fn grants(&self) -> &str {
-        "device.global-shortcuts\ndevice.icloud"
+        // `doc:/` covers the files picked for a backup or a Raycast export.
+        "device.global-shortcuts\ndevice.icloud\nfs.read doc:/\nfs.write doc:/"
     }
 
     fn native(&self) -> Option<exact_runner::Native> {
@@ -339,10 +385,38 @@ impl DataSource for Dashflow {
                 icloud_settings::sync_now(&self.announce);
                 reply(Ok(()))
             }
+            "settingsFile" => {
+                // The watcher announces edits made on disk.
+                store.observe_topic(settings_file::TOPIC);
+                settings_file::answer(
+                    &self.announce,
+                    matches!(args.first(), Some(Value::Bool(true))),
+                )
+            }
+            "writeSettingsFile" => reply(settings_file::write(
+                &self.announce,
+                text(args, 0)?,
+                matches!(args.get(1), Some(Value::Bool(true))),
+            )),
+            #[cfg(target_os = "macos")]
+            "revealSettingsFile" => reply(system::reveal(&settings_file::location())),
             #[cfg(target_os = "macos")]
             "icloudStatus" => {
                 store.observe_topic(cloud_sync::STATUS_TOPIC);
                 cloud_sync::status()
+            }
+            // Each starts a storage chain that `parse` finishes. Saving creates the picked file
+            // first, so its native path resolves.
+            #[cfg(target_os = "macos")]
+            "exportBackup" => {
+                return Ok(storage(
+                    "fs.writeFile",
+                    serde_json::json!({ "path": text(args, 0)?, "text": "" }),
+                ));
+            }
+            #[cfg(target_os = "macos")]
+            "inspectBackup" | "importBackup" | "inspectRaycast" | "importRaycast" => {
+                return Ok(realpath(text(args, 0)?));
             }
             #[cfg(target_os = "macos")]
             "clipboardBoards" => {
@@ -408,5 +482,126 @@ impl DataSource for Dashflow {
             _ => return Err(DataError::UnknownSource(source.into())),
         };
         Ok(Answer::Now(value))
+    }
+    fn parse(
+        &mut self,
+        _: &mut Store,
+        source: &str,
+        args: &[Value],
+        outcome: Outcome,
+    ) -> Result<Answer, DataError> {
+        #[cfg(target_os = "macos")]
+        {
+            let value = match stored(outcome) {
+                // The picked file exists now; resolve it.
+                Ok(serde_json::Value::String(path)) => self.finish(source, args, &path)?,
+                Ok(_) if source == "exportBackup" => return Ok(realpath(text(args, 0)?)),
+                Ok(_) => refused(source, "The file could not be opened."),
+                Err(message) => refused(source, &message),
+            };
+            Ok(Answer::Now(value))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (args, outcome);
+            Err(DataError::UnknownSource(source.into()))
+        }
+    }
+}
+
+/// What a file source answers when it could not run.
+#[cfg(target_os = "macos")]
+fn refused(source: &str, message: &str) -> Value {
+    match source {
+        "importBackup" | "importRaycast" => settings::failed(message),
+        "inspectBackup" => inspected(Err(message.to_string())),
+        _ => told(Err(message.to_string())),
+    }
+}
+
+/// The `BackupContents` record: ok, message, the four parts present, then their counts.
+#[cfg(target_os = "macos")]
+fn inspected(result: Result<backup::Contents, String>) -> Value {
+    let (ok, message, contents) = match result {
+        Ok(contents) => (true, String::new(), contents),
+        Err(message) => (false, message, backup::Contents::default()),
+    };
+    let parts = &contents.parts;
+    Value::record(vec![
+        Value::Bool(ok),
+        Value::str(&message),
+        Value::Bool(parts.settings),
+        Value::Bool(parts.clipboard),
+        Value::Bool(parts.notes),
+        Value::Bool(parts.learning),
+        Value::Number(contents.clips as f64),
+        Value::Number(contents.notes as f64),
+        Value::Number(contents.learning as f64),
+    ])
+}
+
+#[cfg(target_os = "macos")]
+impl Dashflow {
+    /// The native half of a file source, once its `doc:/` handle resolved to `path`.
+    fn finish(&mut self, source: &str, args: &[Value], path: &str) -> Result<Value, DataError> {
+        let file = std::path::Path::new(path);
+        let stores = |notes: &str| backup::Stores {
+            clipboard: clipboard::directory(),
+            notes: notes::folder(notes),
+            learning: local::directory(),
+        };
+        Ok(match source {
+            // exportBackup(doc, parts, settings payload, notes folder)
+            "exportBackup" => told(backup::export(
+                &stores(text(args, 3)?),
+                &backup::Parts::from_list(text(args, 1)?),
+                &settings::Settings::from_payload(text(args, 2)?),
+                file,
+            )),
+            "inspectBackup" => inspected(backup::contents(file)),
+            // importBackup(doc, parts, notes folder, clip retention)
+            "importBackup" => match backup::import(
+                &stores(text(args, 2)?),
+                file,
+                &backup::Parts::from_list(text(args, 1)?),
+                text(args, 3)?,
+            ) {
+                Ok(imported) => {
+                    self.announce.changed(cloud_sync::TOPIC);
+                    let message = imported.message();
+                    imported.settings.unwrap_or_default().loaded(true, &message)
+                }
+                Err(message) => settings::failed(&message),
+            },
+            "inspectRaycast" => told(match std::fs::read(file) {
+                Ok(bytes) if raycast::is_export(&bytes) => Ok(String::new()),
+                Ok(_) => Err(raycast::Error::NotExport.message().to_string()),
+                Err(e) => Err(e.to_string()),
+            }),
+            // importRaycast(doc, passphrase, selection, clip retention)
+            "importRaycast" => {
+                let (selection, retention) = (text(args, 2)?, text(args, 3)?);
+                let imported =
+                    raycast::open(file, text(args, 1).unwrap_or_default()).and_then(|import| {
+                        let import = import.select(&raycast::Selection::from_list(selection));
+                        let added = clipboard::import_raycast(
+                            &clipboard::directory(),
+                            &import.clips,
+                            retention,
+                        )?;
+                        Ok((import, added))
+                    });
+                match imported {
+                    Ok((import, added)) => {
+                        if added > 0 {
+                            self.announce.changed(cloud_sync::TOPIC);
+                        }
+                        import.settings.loaded(true, &import.message(added))
+                    }
+                    Err(message) => settings::failed(&message),
+                }
+            }
+            _ => return Err(DataError::UnknownSource(source.into())),
+        })
     }
 }

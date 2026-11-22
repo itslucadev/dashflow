@@ -1,12 +1,14 @@
-// Click a real Tinycast settings sidebar row, including rows below its viewport.
+// Click a real Tinycast settings sidebar row, including rows below its viewport. An optional third
+// argument limits the match to one AX role, e.g. AXCheckBox for a pane control named like a row.
 import AppKit
 import ApplicationServices
 let pid = Int32(CommandLine.arguments[1])!
 let label = CommandLine.arguments[2]
+let role = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : nil
 let app = AXUIElementCreateApplication(pid)
 func attr(_ e: AXUIElement, _ key: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e,key as CFString,&v); return v }
 func find(_ e: AXUIElement, path: [AXUIElement] = []) -> [AXUIElement]? {
-    if [kAXTitleAttribute,kAXDescriptionAttribute,kAXValueAttribute].contains(where: { attr(e,$0) as? String == label }) { return path + [e] }
+    if role == nil || attr(e,kAXRoleAttribute) as? String == role, [kAXTitleAttribute,kAXDescriptionAttribute,kAXValueAttribute].contains(where: { attr(e,$0) as? String == label }) { return path + [e] }
     for child in attr(e,kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let found = find(child,path:path+[e]) { return found } }
     return nil
 }

@@ -215,33 +215,38 @@ fn score(c: &Character, q: &str) -> Option<i64> {
     }
     best
 }
+/// Opens (and creates or migrates) the characters database in `dir`.
+pub(super) fn open(dir: &std::path::Path) -> Result<Connection, String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let db = Connection::open(dir.join("characters.sqlite")).map_err(|e| e.to_string())?;
+    db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS characters(glyph TEXT PRIMARY KEY,pinned INTEGER NOT NULL DEFAULT 0,uses INTEGER NOT NULL DEFAULT 0);").map_err(|e|e.to_string())?;
+    let names: Vec<String> = db
+        .prepare("PRAGMA table_info(characters)")
+        .map_err(|e| e.to_string())?
+        .query_map([], |r| r.get(1))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
+    for name in ["pin_order", "last_used"] {
+        if !names.iter().any(|n| n == name) {
+            db.execute_batch(&format!(
+                "ALTER TABLE characters ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0;"
+            ))
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    db.execute(
+        "UPDATE characters SET pin_order=rowid WHERE pinned=1 AND pin_order=0",
+        [],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(db)
+}
+
 impl Characters {
     fn db(&mut self) -> Result<&mut Connection, String> {
         if self.db.is_none() {
-            let dir = local::directory();
-            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-            let db = Connection::open(dir.join("characters.sqlite")).map_err(|e| e.to_string())?;
-            db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS characters(glyph TEXT PRIMARY KEY,pinned INTEGER NOT NULL DEFAULT 0,uses INTEGER NOT NULL DEFAULT 0);").map_err(|e|e.to_string())?;
-            let names: Vec<String> = db
-                .prepare("PRAGMA table_info(characters)")
-                .map_err(|e| e.to_string())?
-                .query_map([], |r| r.get(1))
-                .map_err(|e| e.to_string())?
-                .collect::<Result<_, _>>()
-                .map_err(|e| e.to_string())?;
-            for name in ["pin_order", "last_used"] {
-                if !names.iter().any(|n| n == name) {
-                    db.execute_batch(&format!(
-                        "ALTER TABLE characters ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0;"
-                    ))
-                    .map_err(|e| e.to_string())?;
-                }
-            }
-            db.execute(
-                "UPDATE characters SET pin_order=rowid WHERE pinned=1 AND pin_order=0",
-                [],
-            )
-            .map_err(|e| e.to_string())?;
+            let db = open(&local::directory())?;
             self.db = Some(db);
         }
         Ok(self.db.as_mut().unwrap())

@@ -10,7 +10,7 @@ use objc2_app_kit::{
     NSPasteboardAccessBehavior, NSPasteboardItem, NSPasteboardWriting, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSAttributedString, NSData, NSString};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     collections::HashSet,
     path::PathBuf,
@@ -390,16 +390,28 @@ fn byte_count(bytes: i64) -> String {
     }
 }
 
-struct Entry {
-    kind: &'static str,
-    title: String,
-    text: String,
-    preview: String,
-    language: String,
-    pages: i64,
-    width: i64,
-    height: i64,
-    color: String,
+/// Every kind `describe` gives a clip.
+pub(super) const KINDS: [&str; 8] = [
+    "Text",
+    "Rich Text",
+    "Code",
+    "Link",
+    "Image",
+    "Color",
+    "File",
+    "PDF",
+];
+
+pub(super) struct Entry {
+    pub(super) kind: &'static str,
+    pub(super) title: String,
+    pub(super) text: String,
+    pub(super) preview: String,
+    pub(super) language: String,
+    pub(super) pages: i64,
+    pub(super) width: i64,
+    pub(super) height: i64,
+    pub(super) color: String,
 }
 
 impl Entry {
@@ -464,7 +476,7 @@ fn link(url: &str) -> Entry {
 }
 
 /// Clippy's `makeEntry`: what a pasteboard payload is, in its order of precedence.
-fn describe(items: &[Item]) -> Entry {
+pub(super) fn describe(items: &[Item]) -> Entry {
     let plain = first(items, "public.utf8-plain-text")
         .map(utf8)
         .unwrap_or_default();
@@ -656,6 +668,80 @@ pub(super) fn stored_items(db: &Connection, id: i64) -> Result<Vec<Item>, String
     })
 }
 
+/// A clip row as `capture` and the imports store it.
+pub(super) struct Row {
+    pub(super) captured: i64,
+    pub(super) entry: Entry,
+    pub(super) source: String,
+    pub(super) icon: String,
+    pub(super) bundle: String,
+}
+
+/// Inserts a clip with its representations and queues it for iCloud, inside the caller's
+/// transaction. Returns the new clip id.
+pub(super) fn insert(db: &Connection, row: &Row, items: &[Item]) -> Result<i64, String> {
+    let entry = &row.entry;
+    db.execute(
+        &format!("INSERT INTO clips(captured,kind,text,uti,data,preview,source,icon,title,language,pages,width,height,color,bundle,uuid,modified) VALUES(?1,?2,?3,'',x'',?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,{UUID_SQL},?14)"),
+        params![row.captured, entry.kind, entry.text, entry.preview, row.source, row.icon, entry.title, entry.language, entry.pages, entry.width, entry.height, entry.color, row.bundle, now_ms()],
+    ).map_err(|e| e.to_string())?;
+    let id = db.last_insert_rowid();
+    for (index, item) in items.iter().enumerate() {
+        for (order, rep) in item.iter().enumerate() {
+            db.execute(
+                "INSERT INTO clip_reps(clip,item,ord,uti,data) VALUES(?1,?2,?3,?4,?5)",
+                params![id, index as i64, order as i64, rep.uti, rep.data],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    db.execute(
+        "INSERT OR REPLACE INTO sync_pending(record_name,record_type,op) SELECT uuid,'Clip','save' FROM clips WHERE id=?1 AND ?2",
+        params![id, tracking()],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(id)
+}
+
+/// The id of the board named `name` (case-insensitive), created with `color` when missing.
+pub(super) fn board_named(db: &Connection, name: &str, color: &str) -> Result<String, String> {
+    let found: Option<String> = db
+        .query_row(
+            "SELECT id FROM boards WHERE lower(name)=lower(?1)",
+            [name],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    if let Some(id) = found {
+        return Ok(id);
+    }
+    let id = format!(
+        "board-{}",
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    );
+    db.execute(
+        "INSERT INTO boards(id,name,color,modified) VALUES(?1,?2,?3,?4)",
+        params![id, name, color, now_ms()],
+    )
+    .map_err(|e| e.to_string())?;
+    queue_change(db, &id, "Board", "save")?;
+    Ok(id)
+}
+
+/// Pins `clip` to `board`.
+pub(super) fn pin(db: &Connection, clip: i64, board: &str) -> Result<(), String> {
+    db.execute(
+        "INSERT OR IGNORE INTO pins(clip,board) VALUES(?1,?2)",
+        params![clip, board],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Opens (and creates or migrates) the clipboard database in `dir`.
 pub(super) fn open(dir: &std::path::Path) -> Result<Connection, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -773,27 +859,14 @@ impl Clipboard {
             return Ok(());
         }
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
-        transaction.execute(
-            &format!("INSERT INTO clips(captured,kind,text,uti,data,preview,source,icon,title,language,pages,width,height,color,bundle,uuid,modified) VALUES(?1,?2,?3,'',x'',?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,{UUID_SQL},?14)"),
-            params![now(), entry.kind, entry.text, entry.preview, source_name, icon, entry.title, entry.language, entry.pages, entry.width, entry.height, entry.color, bundle, now_ms()],
-        ).map_err(|e| e.to_string())?;
-        let id = transaction.last_insert_rowid();
-        for (index, item) in items.iter().enumerate() {
-            for (order, rep) in item.iter().enumerate() {
-                transaction
-                    .execute(
-                        "INSERT INTO clip_reps(clip,item,ord,uti,data) VALUES(?1,?2,?3,?4,?5)",
-                        params![id, index as i64, order as i64, rep.uti, rep.data],
-                    )
-                    .map_err(|e| e.to_string())?;
-            }
-        }
-        transaction
-            .execute(
-                "INSERT OR REPLACE INTO sync_pending(record_name,record_type,op) SELECT uuid,'Clip','save' FROM clips WHERE id=?1 AND ?2",
-                params![id, tracking()],
-            )
-            .map_err(|e| e.to_string())?;
+        let row = Row {
+            captured: now(),
+            entry,
+            source: source_name,
+            icon,
+            bundle,
+        };
+        insert(&transaction, &row, &items)?;
         transaction.commit().map_err(|e| e.to_string())?;
         prune(db, retention)?;
         super::cloud_sync::local_changed();
@@ -1435,5 +1508,199 @@ impl Clipboard {
         }
         self.change = Some(pb.changeCount());
         Ok(())
+    }
+}
+
+/// Whether a clip with this capture time, kind and text is stored, so an import skips it and
+/// importing twice adds nothing.
+pub(super) fn holds(
+    db: &Connection,
+    captured: i64,
+    kind: &str,
+    text: &str,
+) -> Result<bool, String> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM clips WHERE captured=?1 AND kind=?2 AND text=?3)",
+        params![captured, kind, text],
+        |r| r.get(0),
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Ends an import: commits it, prunes the history to `retention`, tells iCloud, and returns how
+/// many of the `added` clips the prune kept.
+pub(super) fn finish_import(
+    db: &Connection,
+    transaction: rusqlite::Transaction<'_>,
+    added: &[i64],
+    retention: &str,
+) -> Result<usize, String> {
+    transaction.commit().map_err(|e| e.to_string())?;
+    prune(db, retention)?;
+    super::cloud_sync::local_changed();
+    surviving(db, added)
+}
+
+/// How many of `ids` are still stored, after a prune may have dropped some.
+fn surviving(db: &Connection, ids: &[i64]) -> Result<usize, String> {
+    let mut kept = 0;
+    for id in ids {
+        let exists: bool = db
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM clips WHERE id=?1)",
+                [id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        kept += usize::from(exists);
+    }
+    Ok(kept)
+}
+
+fn image_uti(path: &std::path::Path) -> Option<&'static str> {
+    let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+    match extension.as_str() {
+        "png" => Some("public.png"),
+        "tif" | "tiff" => Some("public.tiff"),
+        "jpg" | "jpeg" => Some("public.jpeg"),
+        _ => None,
+    }
+}
+
+/// Stores Raycast clipboard entries. Text keeps its plain text; an image keeps its file's bytes.
+/// Pinned entries go to a "Pinned" board. Returns how many were added; an entry already present
+/// (same capture second, kind and text) is skipped, so importing twice adds nothing.
+pub(super) fn import_raycast(
+    dir: &std::path::Path,
+    clips: &[super::raycast::Clip],
+    retention: &str,
+) -> Result<usize, String> {
+    let db = open(dir)?;
+    let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
+    let mut added = Vec::new();
+    let mut pinned = None;
+    for clip in clips {
+        let rep = match (&clip.text, &clip.image) {
+            (Some(text), _) => Rep {
+                uti: "public.utf8-plain-text".into(),
+                data: text.as_bytes().to_vec(),
+            },
+            (None, Some(image)) => {
+                let path = std::path::Path::new(image);
+                let (Some(uti), Ok(data)) = (image_uti(path), std::fs::read(path)) else {
+                    continue;
+                };
+                Rep {
+                    uti: uti.into(),
+                    data,
+                }
+            }
+            (None, None) => continue,
+        };
+        let items = vec![vec![rep]];
+        let entry = describe(&items);
+        let captured = clip.created / 1000;
+        if holds(&transaction, captured, entry.kind, &entry.text)? {
+            continue;
+        }
+        let row = Row {
+            captured,
+            entry,
+            source: "Raycast".into(),
+            icon: String::new(),
+            bundle: "com.raycast.macos".into(),
+        };
+        let id = insert(&transaction, &row, &items)?;
+        if clip.pinned {
+            let board = match &pinned {
+                Some(board) => board,
+                None => pinned.insert(board_named(&transaction, "Pinned", "orange")?),
+            };
+            pin(&transaction, id, board)?;
+        }
+        added.push(id);
+    }
+    finish_import(&db, transaction, &added, retention)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::raycast::Clip;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "dashflow-clipboard-{name}-{}-{}",
+            std::process::id(),
+            now_ms()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn raycast_entries_become_clips_and_pins() {
+        let root = scratch("raycast");
+        let image = root.join("shot.png");
+        // A 1x1 PNG.
+        let png = BASE64_PNG;
+        std::fs::write(&image, base64_decode(png)).unwrap();
+        let clips = [
+            Clip {
+                text: Some("pinned note".into()),
+                image: None,
+                created: (now() - 60) * 1000,
+                pinned: true,
+            },
+            Clip {
+                text: None,
+                image: Some(image.to_string_lossy().into_owned()),
+                created: (now() - 30) * 1000,
+                pinned: false,
+            },
+        ];
+        let dir = root.join("store");
+        assert_eq!(import_raycast(&dir, &clips, "forever"), Ok(2));
+        assert_eq!(import_raycast(&dir, &clips, "forever"), Ok(0));
+
+        let db = open(&dir).unwrap();
+        let rows: Vec<(i64, String, i64)> = db
+            .prepare("SELECT id,kind,captured FROM clips ORDER BY captured")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(
+            rows.iter()
+                .map(|(_, kind, _)| kind.as_str())
+                .collect::<Vec<_>>(),
+            ["Text", "Image"]
+        );
+        assert_eq!(rows[0].2, now() - 60);
+        let text = stored_items(&db, rows[0].0).unwrap();
+        assert_eq!(text[0][0].uti, "public.utf8-plain-text");
+        assert_eq!(text[0][0].data, b"pinned note");
+        let picture = stored_items(&db, rows[1].0).unwrap();
+        assert_eq!(picture[0][0].uti, "public.png");
+        assert_eq!(picture[0][0].data, base64_decode(BASE64_PNG));
+        let pinned: Vec<(i64, String)> = db
+            .prepare("SELECT p.clip,b.name FROM pins p JOIN boards b ON b.id=p.board")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(pinned, [(rows[0].0, "Pinned".to_string())]);
+    }
+
+    const BASE64_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+
+    fn base64_decode(text: &str) -> Vec<u8> {
+        use base64::Engine;
+        base64::engine::general_purpose::STANDARD
+            .decode(text)
+            .unwrap()
     }
 }

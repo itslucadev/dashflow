@@ -111,3 +111,23 @@ python3 tools/export-parity.py
 Never overlap native UI runs. `review-emoji.mjs` builds the empty native ParityPad fixture in the OS temporary directory. It verifies actual external text insertion, including exactly one insertion for Option+Enter and double-click, not just a successful backend reply. Clipboard representations are restored after the run. The recording uses the same existing frequent emoji in isolated Dashflow storage; Tinycast's personal history is not rewritten to match a fresh database.
 
 Artifacts for this change are in `captures/parity/2026-11-14-emoji/`: the source recordings, timed input logs, screenshots, E2E report and side-by-side exports. Emoji settings recordings temporarily select six columns and Medium skin tone, then restore Tinycast's original eight columns and Default tone through its UI. The broader settings video is an audit of the current module settings; it is not a claim that Notes or every other module has full Tinycast functional parity.
+
+## Sync & Backup
+
+From `apps/native`:
+
+```sh
+EXACT_FEEDBACK=0 bun run check
+EXACT_FEEDBACK=0 bun run test:e2e
+cargo test --profile host-dev -p dashflow-data --lib
+```
+
+Expected: the E2E test "Sync & Backup: ..." passes. It exports a backup without clipboard, notes and learning; rejects `fixtures/not-raycast.rayconfig`; rejects a wrong passphrase, then imports `fixtures/sample.rayconfig` (passphrase `12345678`: skin tone 3, compact mode off, Calculator favorite); restores the backup (tone 0, compact mode on); enables the settings file, sees it created, re-enables and imports it through the Import/Replace dialog. Log: `.exact/artifacts/e2e.log`.
+
+`fixtures/sample.rayconfig` is synthetic. Regenerate it with:
+
+```sh
+RAYCAST_FIXTURE=$PWD/fixtures/sample.rayconfig cargo test --profile host-dev -p dashflow-data --lib -- --ignored write_e2e_fixture
+```
+
+Never commit a real Raycast export.

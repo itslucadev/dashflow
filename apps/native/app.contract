@@ -172,6 +172,123 @@ shape SyncedSettings
   keycastScale: number
   keycastSeconds: number
   keycastPosition: string
+// What a backup, a Raycast export or the settings file carries: `present` names the keys it set.
+shape LoadedSettings
+  ok: bool
+  message: string
+  present: string[]
+  tone: number
+  emojiColumns: number
+  animationsEnabled: bool
+  compactMode: bool
+  appearance: string
+  launcherTheme: string
+  interfaceSize: string
+  clipShape: string
+  clipMaterial: string
+  clipLocation: string
+  clipMargin: number
+  clipColumns: number
+  clipMotion: string
+  clipPreset: string
+  cardSize: string
+  clipWidth: number
+  clipPadding: number
+  clipRetention: string
+  switcherStyle: string
+  switcherTitles: string
+  switcherTruncation: string
+  switcherTitleChars: number
+  switcherStatusIcons: bool
+  switcherSpaceLabels: bool
+  keycastStyle: string
+  keycastBackground: string
+  keycastScale: number
+  keycastSeconds: number
+  keycastPosition: string
+  launcherKeys: string
+  switcherKeys: string
+  switcherKeys2: string
+  clipboardKeys: string
+  emojiKeys: string
+  launcherEnabled: bool
+  switcherEnabled: bool
+  clipboardEnabled: bool
+  filesEnabled: bool
+  notesEnabled: bool
+  charactersEnabled: bool
+  systemSettingsEnabled: bool
+  systemActionsEnabled: bool
+  showMenuBar: bool
+  followCursor: bool
+  paletteDraggable: bool
+  emojiAlias: string
+  notesFolder: string
+  fileRoots: string
+  fileExclusions: string
+  fileEditor: string
+  excludedApps: string
+  switcherOrder: string
+  switcherHidden: string
+  switcherMinimized: string
+  switcherFullscreen: string
+  switcherWindowless: string
+  switcherApps: string
+  switcherSpaces: string
+  switcherScreens: string
+  switcherOrder2: string
+  switcherHidden2: string
+  switcherMinimized2: string
+  switcherFullscreen2: string
+  switcherWindowless2: string
+  switcherApps2: string
+  switcherSpaces2: string
+  switcherScreens2: string
+  switcherOnePerApp: bool
+  switcherSeparateTabs: bool
+  switcherScreen: string
+  switcherDelay: number
+  switcherFadeOut: bool
+  switcherCursorFollow: string
+  switcherVimKeys: bool
+  switcherMouseHover: bool
+  switcherPreview: bool
+  keycastMode: string
+  keycastMouse: bool
+  keycastModifiers: bool
+  keycastLetters: bool
+  keycastNavigation: bool
+  keycastFunctions: bool
+  keycastKeys: string
+  keycastLargerKeys: string
+  keycastSmallerKeys: string
+  keycastStyleKeys: string
+  keycastBackgroundKeys: string
+  keycastModeKeys: string
+  keycastPlaceKeys: string
+  favorites: string[]
+  login: bool
+shape SettingsFile
+  revision: number
+  path: string
+  exists: bool
+  settings: LoadedSettings
+shape BackupContents
+  ok: bool
+  message: string
+  hasSettings: bool
+  hasClipboard: bool
+  hasNotes: bool
+  hasLearning: bool
+  clips: number
+  notes: number
+  learning: number
+shape Told
+  ok: bool
+  message: string
+shape Time
+  epochAtZero: number
+  utcOffset: number
 shape Board
   id: string
   name: string
@@ -596,6 +713,31 @@ component Dashflow
   state icloudSync = false persist
   // The settings revision this Mac applied last. 0 holds back local pushes until the newest remote snapshot is adopted.
   state settingsAdopted = 0
+  // Sync & Backup: the settings file, a .dashflow backup and a Raycast export (Tinycast's Backup pane).
+  state settingsFileOn = false persist
+  // The settings-file revision whose values were applied; 0 until the first is.
+  state fileAdopted = 0
+  // The revision whose applied values `pushFileSettings` last saw; until it moves on, a change is the app's own.
+  state fileBaseline = 0
+  state exportParts: string[] = ["settings", "clipboard", "notes", "learning"]
+  // Shared by export and backup import, as Tinycast's backupStatus is.
+  state backupStatus = ""
+  state backupOk = true
+  state backupDoc = ""
+  state backupName = ""
+  state backupRead = false
+  state backupAvailable: string[] = []
+  state backupClips = 0
+  state backupNotes = 0
+  state backupLearning = 0
+  state importParts: string[] = []
+  state raycastDoc = ""
+  state raycastName = ""
+  state raycastExport = false
+  state raycastPassphrase = ""
+  state raycastParts: string[] = ["shortcuts", "favorites", "tone", "login", "menuBar", "clipboard", "compact"]
+  state raycastStatus = ""
+  state raycastOk = true
   state launcherKeys = "Meta+Space" persist
   state switcherKeys = "Alt+Tab" persist
   state switcherOrder = "recentlyFocused" persist
@@ -717,6 +859,9 @@ component Dashflow
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
   resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
   resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="")
+  // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
+  resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, paletteDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", excludedApps="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", favorites=[], login=false))
+  resource time = exactTime() as shape Time else empty(epochAtZero=0, utcOffset=0)
   resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="")
   resource boards = clipboardBoards() when clipboardEnabled as shape Board[] else empty()
   // Paste needs Accessibility access; asked again while the shelf is open so the banner follows the grant.
@@ -728,6 +873,13 @@ component Dashflow
   mutation resized as shape Reply
   mutation settingsPushed as shape Reply
   mutation iCloudSynced as shape Reply
+  mutation exported as shape Told then afterExport
+  mutation inspected as shape BackupContents then afterInspect
+  mutation backupImported as shape LoadedSettings then afterBackupImport
+  mutation raycastInspected as shape Told then afterRaycastInspect
+  mutation raycastImported as shape LoadedSettings then afterRaycastImport
+  mutation fileWritten as shape Reply
+  mutation fileReplaced as shape Reply then afterReplace
   mutation target as shape TargetReply then afterRemember
   mutation presented as shape Reply then afterPresent
   mutation activated as shape Reply then afterActivate
@@ -1860,6 +2012,329 @@ component Dashflow
   action toggleICloud(checked: bool)
     icloudSync = checked
     settingsAdopted = 0
+  // Applies the keys a loaded file set; Launch at login goes through the login-item service.
+  action applyLoaded(s: LoadedSettings)
+    if s.present.includes("tone")
+      tone = s.tone
+    if s.present.includes("emojiColumns")
+      emojiColumns = s.emojiColumns
+    if s.present.includes("animationsEnabled")
+      animationsEnabled = s.animationsEnabled
+    if s.present.includes("compactMode")
+      compactMode = s.compactMode
+    if s.present.includes("appearance")
+      appearance = s.appearance
+      setScheme(s.appearance)
+    if s.present.includes("launcherTheme")
+      launcherTheme = s.launcherTheme
+    if s.present.includes("interfaceSize")
+      interfaceSize = s.interfaceSize
+    if s.present.includes("clipShape")
+      clipShape = s.clipShape
+    if s.present.includes("clipMaterial")
+      clipMaterial = s.clipMaterial
+    if s.present.includes("clipLocation")
+      clipLocation = s.clipLocation
+    if s.present.includes("clipMargin")
+      clipMargin = s.clipMargin
+    if s.present.includes("clipColumns")
+      clipColumns = s.clipColumns
+    if s.present.includes("clipMotion")
+      clipMotion = s.clipMotion
+    if s.present.includes("clipPreset")
+      clipPreset = s.clipPreset
+    if s.present.includes("cardSize")
+      cardSize = s.cardSize
+    if s.present.includes("clipWidth")
+      clipWidth = s.clipWidth
+    if s.present.includes("clipPadding")
+      clipPadding = s.clipPadding
+    if s.present.includes("clipRetention")
+      clipRetention = s.clipRetention
+    if s.present.includes("switcherStyle")
+      switcherStyle = s.switcherStyle
+    if s.present.includes("switcherTitles")
+      switcherTitles = s.switcherTitles
+    if s.present.includes("switcherTruncation")
+      switcherTruncation = s.switcherTruncation
+    if s.present.includes("switcherTitleChars")
+      switcherTitleChars = s.switcherTitleChars
+    if s.present.includes("switcherStatusIcons")
+      switcherStatusIcons = s.switcherStatusIcons
+    if s.present.includes("switcherSpaceLabels")
+      switcherSpaceLabels = s.switcherSpaceLabels
+    if s.present.includes("keycastStyle")
+      keycastStyle = s.keycastStyle
+    if s.present.includes("keycastBackground")
+      keycastBackground = s.keycastBackground
+    if s.present.includes("keycastScale")
+      keycastScale = s.keycastScale
+    if s.present.includes("keycastSeconds")
+      keycastSeconds = s.keycastSeconds
+    if s.present.includes("keycastPosition")
+      keycastPosition = s.keycastPosition
+    if s.present.includes("launcherKeys")
+      launcherKeys = s.launcherKeys
+    if s.present.includes("switcherKeys")
+      switcherKeys = s.switcherKeys
+    if s.present.includes("switcherKeys2")
+      switcherKeys2 = s.switcherKeys2
+    if s.present.includes("clipboardKeys")
+      clipboardKeys = s.clipboardKeys
+    if s.present.includes("emojiKeys")
+      emojiKeys = s.emojiKeys
+    if s.present.includes("launcherEnabled")
+      launcherEnabled = s.launcherEnabled
+    if s.present.includes("switcherEnabled")
+      switcherEnabled = s.switcherEnabled
+    if s.present.includes("clipboardEnabled")
+      clipboardEnabled = s.clipboardEnabled
+    if s.present.includes("filesEnabled")
+      filesEnabled = s.filesEnabled
+    if s.present.includes("notesEnabled")
+      notesEnabled = s.notesEnabled
+    if s.present.includes("charactersEnabled")
+      charactersEnabled = s.charactersEnabled
+    if s.present.includes("systemSettingsEnabled")
+      systemSettingsEnabled = s.systemSettingsEnabled
+    if s.present.includes("systemActionsEnabled")
+      systemActionsEnabled = s.systemActionsEnabled
+    if s.present.includes("showMenuBar")
+      showMenuBar = s.showMenuBar
+    if s.present.includes("followCursor")
+      followCursor = s.followCursor
+    if s.present.includes("paletteDraggable")
+      paletteDraggable = s.paletteDraggable
+    if s.present.includes("emojiAlias")
+      emojiAlias = s.emojiAlias
+    if s.present.includes("notesFolder")
+      notesFolder = s.notesFolder
+    if s.present.includes("fileRoots")
+      fileRoots = s.fileRoots
+    if s.present.includes("fileExclusions")
+      fileExclusions = s.fileExclusions
+    if s.present.includes("fileEditor")
+      fileEditor = s.fileEditor
+    if s.present.includes("excludedApps")
+      excludedApps = s.excludedApps
+    if s.present.includes("switcherOrder")
+      switcherOrder = s.switcherOrder
+    if s.present.includes("switcherHidden")
+      switcherHidden = s.switcherHidden
+    if s.present.includes("switcherMinimized")
+      switcherMinimized = s.switcherMinimized
+    if s.present.includes("switcherFullscreen")
+      switcherFullscreen = s.switcherFullscreen
+    if s.present.includes("switcherWindowless")
+      switcherWindowless = s.switcherWindowless
+    if s.present.includes("switcherApps")
+      switcherApps = s.switcherApps
+    if s.present.includes("switcherSpaces")
+      switcherSpaces = s.switcherSpaces
+    if s.present.includes("switcherScreens")
+      switcherScreens = s.switcherScreens
+    if s.present.includes("switcherOrder2")
+      switcherOrder2 = s.switcherOrder2
+    if s.present.includes("switcherHidden2")
+      switcherHidden2 = s.switcherHidden2
+    if s.present.includes("switcherMinimized2")
+      switcherMinimized2 = s.switcherMinimized2
+    if s.present.includes("switcherFullscreen2")
+      switcherFullscreen2 = s.switcherFullscreen2
+    if s.present.includes("switcherWindowless2")
+      switcherWindowless2 = s.switcherWindowless2
+    if s.present.includes("switcherApps2")
+      switcherApps2 = s.switcherApps2
+    if s.present.includes("switcherSpaces2")
+      switcherSpaces2 = s.switcherSpaces2
+    if s.present.includes("switcherScreens2")
+      switcherScreens2 = s.switcherScreens2
+    if s.present.includes("switcherOnePerApp")
+      switcherOnePerApp = s.switcherOnePerApp
+    if s.present.includes("switcherSeparateTabs")
+      switcherSeparateTabs = s.switcherSeparateTabs
+    if s.present.includes("switcherScreen")
+      switcherScreen = s.switcherScreen
+    if s.present.includes("switcherDelay")
+      switcherDelay = s.switcherDelay
+    if s.present.includes("switcherFadeOut")
+      switcherFadeOut = s.switcherFadeOut
+    if s.present.includes("switcherCursorFollow")
+      switcherCursorFollow = s.switcherCursorFollow
+    if s.present.includes("switcherVimKeys")
+      switcherVimKeys = s.switcherVimKeys
+    if s.present.includes("switcherMouseHover")
+      switcherMouseHover = s.switcherMouseHover
+    if s.present.includes("switcherPreview")
+      switcherPreview = s.switcherPreview
+    if s.present.includes("keycastMode")
+      keycastMode = s.keycastMode
+    if s.present.includes("keycastMouse")
+      keycastMouse = s.keycastMouse
+    if s.present.includes("keycastModifiers")
+      keycastModifiers = s.keycastModifiers
+    if s.present.includes("keycastLetters")
+      keycastLetters = s.keycastLetters
+    if s.present.includes("keycastNavigation")
+      keycastNavigation = s.keycastNavigation
+    if s.present.includes("keycastFunctions")
+      keycastFunctions = s.keycastFunctions
+    if s.present.includes("keycastKeys")
+      keycastKeys = s.keycastKeys
+    if s.present.includes("keycastLargerKeys")
+      keycastLargerKeys = s.keycastLargerKeys
+    if s.present.includes("keycastSmallerKeys")
+      keycastSmallerKeys = s.keycastSmallerKeys
+    if s.present.includes("keycastStyleKeys")
+      keycastStyleKeys = s.keycastStyleKeys
+    if s.present.includes("keycastBackgroundKeys")
+      keycastBackgroundKeys = s.keycastBackgroundKeys
+    if s.present.includes("keycastModeKeys")
+      keycastModeKeys = s.keycastModeKeys
+    if s.present.includes("keycastPlaceKeys")
+      keycastPlaceKeys = s.keycastPlaceKeys
+    if s.present.includes("favorites")
+      favorites = s.favorites
+    if s.present.includes("login") and login.available and s.login != loginEnabled
+      setLaunchAtLogin(s.login)
+  derive loginEnabled = login.state == "enabled" or login.state == "requires-approval"
+  // Every setting a backup and the settings file hold, as `key=value` lines.
+  derive allSettings = `tone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nlauncherKeys=${launcherKeys}\nswitcherKeys=${switcherKeys}\nswitcherKeys2=${switcherKeys2}\nclipboardKeys=${clipboardKeys}\nemojiKeys=${emojiKeys}\nlauncherEnabled=${launcherEnabled}\nswitcherEnabled=${switcherEnabled}\nclipboardEnabled=${clipboardEnabled}\nfilesEnabled=${filesEnabled}\nnotesEnabled=${notesEnabled}\ncharactersEnabled=${charactersEnabled}\nsystemSettingsEnabled=${systemSettingsEnabled}\nsystemActionsEnabled=${systemActionsEnabled}\nshowMenuBar=${showMenuBar}\nfollowCursor=${followCursor}\npaletteDraggable=${paletteDraggable}\nemojiAlias=${emojiAlias}\nnotesFolder=${notesFolder}\nfileRoots=${fileRoots}\nfileExclusions=${fileExclusions}\nfileEditor=${fileEditor}\nexcludedApps=${excludedApps}\nswitcherOrder=${switcherOrder}\nswitcherHidden=${switcherHidden}\nswitcherMinimized=${switcherMinimized}\nswitcherFullscreen=${switcherFullscreen}\nswitcherWindowless=${switcherWindowless}\nswitcherApps=${switcherApps}\nswitcherSpaces=${switcherSpaces}\nswitcherScreens=${switcherScreens}\nswitcherOrder2=${switcherOrder2}\nswitcherHidden2=${switcherHidden2}\nswitcherMinimized2=${switcherMinimized2}\nswitcherFullscreen2=${switcherFullscreen2}\nswitcherWindowless2=${switcherWindowless2}\nswitcherApps2=${switcherApps2}\nswitcherSpaces2=${switcherSpaces2}\nswitcherScreens2=${switcherScreens2}\nswitcherOnePerApp=${switcherOnePerApp}\nswitcherSeparateTabs=${switcherSeparateTabs}\nswitcherScreen=${switcherScreen}\nswitcherDelay=${switcherDelay}\nswitcherFadeOut=${switcherFadeOut}\nswitcherCursorFollow=${switcherCursorFollow}\nswitcherVimKeys=${switcherVimKeys}\nswitcherMouseHover=${switcherMouseHover}\nswitcherPreview=${switcherPreview}\nkeycastMode=${keycastMode}\nkeycastMouse=${keycastMouse}\nkeycastModifiers=${keycastModifiers}\nkeycastLetters=${keycastLetters}\nkeycastNavigation=${keycastNavigation}\nkeycastFunctions=${keycastFunctions}\nkeycastKeys=${keycastKeys}\nkeycastLargerKeys=${keycastLargerKeys}\nkeycastSmallerKeys=${keycastSmallerKeys}\nkeycastStyleKeys=${keycastStyleKeys}\nkeycastBackgroundKeys=${keycastBackgroundKeys}\nkeycastModeKeys=${keycastModeKeys}\nkeycastPlaceKeys=${keycastPlaceKeys}\nfavorites=${favorites.join("\t")}${login.available ? `\nlogin=${loginEnabled}` : ""}`
+  action adoptSettingsFile
+    if settingsFileOn and settingsFile.revision > 0 and settingsFile.revision != fileAdopted
+      if settingsFile.settings.ok
+        applyLoaded(settingsFile.settings)
+      fileAdopted = settingsFile.revision
+  task adoptFileSettings when settingsFileOn key=settingsFile.revision
+    change(adoptSettingsFile)
+  // Like Tinycast, applying the file never writes it: the first run after a new revision only takes
+  // it as the baseline, and writes just when there is no file yet. Named with the revision it
+  // follows, so a write built before an edit on disk was applied is dropped.
+  action pushFileSettings
+    if fileBaseline != fileAdopted
+      fileBaseline = fileAdopted
+      if not settingsFile.exists
+        send fileWritten = writeSettingsFile(`f=${fileAdopted}\n${allSettings}`, false)
+    else
+      send fileWritten = writeSettingsFile(`f=${fileAdopted}\n${allSettings}`, false)
+  task pushSettingsFile when settingsFileOn and fileAdopted > 0 key=`${fileAdopted}\n${allSettings}`
+    change(pushFileSettings)
+  // Turning it on over an existing file asks first, so the switch follows the setting.
+  action toggleSettingsFile(checked: bool)
+    if checked and settingsFile.exists
+      showModal("confirm-settings-file")
+    else
+      settingsFileOn = checked
+      fileAdopted = 0
+  action importSettingsFile
+    fileAdopted = 0
+    settingsFileOn = true
+  action replaceSettingsFile
+    send fileReplaced = writeSettingsFile(`f=0\n${allSettings}`, true)
+  action afterReplace
+    if match fileReplaced { case some(r) => r.ok, case none => false }
+      fileAdopted = 0
+      settingsFileOn = true
+  action ignorePick
+    backupStatus = backupStatus
+  action revealFile
+    send fileWritten = revealSettingsFile()
+  action toggleExportPart(part: string, checked: bool)
+    exportParts = checked ? exportParts.concat([part]) : exportParts.filter(value => value != part)
+  action toggleAllExport
+    exportParts = exportParts.length == 0 ? ["settings", "clipboard", "notes", "learning"] : []
+  action toggleImportPart(part: string, checked: bool)
+    importParts = checked ? importParts.concat([part]) : importParts.filter(value => value != part)
+  action toggleAllImport
+    importParts = importParts.length == 0 ? backupAvailable : []
+  action toggleRaycastPart(part: string, checked: bool)
+    raycastParts = checked ? raycastParts.concat([part]) : raycastParts.filter(value => value != part)
+  action toggleAllRaycast
+    raycastParts = raycastParts.length == 7 ? [] : ["shortcuts", "favorites", "tone", "login", "menuBar", "clipboard", "compact"]
+  action startExport
+    backupStatus = ""
+    let at = time.epochAtZero + performanceNow()
+    showSaveFilePicker("backup-save", `Dashflow-${formatDate(at, time.utcOffset, "iso")}.dashflow`)
+  action exportPicked(doc: string)
+    send exported = exportBackup(doc, exportParts.join(","), allSettings, notesFolder)
+  action afterExport
+    match exported
+      case some(r)
+        backupOk = r.ok
+        backupStatus = r.message
+      case none
+        backupStatus = ""
+  action chooseBackup
+    showOpenFilePicker("backup-open")
+  action backupPicked(doc: string)
+    let segments = doc.split("/")
+    backupDoc = doc
+    backupName = match segments.at(segments.length - 1) { case some(n) => n, case none => doc }
+    backupStatus = ""
+    backupRead = false
+    backupAvailable = []
+    importParts = []
+    send inspected = inspectBackup(doc)
+  action afterInspect
+    match inspected
+      case some(c)
+        backupRead = c.ok
+        backupClips = c.clips
+        backupNotes = c.notes
+        backupLearning = c.learning
+        let available = ["settings", "clipboard", "notes", "learning"].filter(part => (part == "settings" and c.hasSettings) or (part == "clipboard" and c.hasClipboard) or (part == "notes" and c.hasNotes) or (part == "learning" and c.hasLearning))
+        backupAvailable = available
+        importParts = available
+        if not c.ok
+          backupOk = false
+          backupStatus = c.message
+      case none
+        backupRead = false
+  action importBackupFile
+    if backupRead and importParts.length > 0 and not pending(backupImported)
+      send backupImported = importBackup(backupDoc, importParts.join(","), notesFolder, clipRetention)
+  action afterBackupImport
+    match backupImported
+      case some(s)
+        if s.ok
+          applyLoaded(s)
+          revision = revision + 1
+        backupOk = s.ok
+        backupStatus = s.message
+        backupDoc = ""
+        backupName = ""
+        backupRead = false
+        backupAvailable = []
+        importParts = []
+      case none
+        backupRead = false
+  action chooseRaycast
+    showOpenFilePicker("raycast-open")
+  action raycastPicked(doc: string)
+    let segments = doc.split("/")
+    raycastDoc = doc
+    raycastName = match segments.at(segments.length - 1) { case some(n) => n, case none => doc }
+    raycastExport = false
+    raycastStatus = ""
+    send raycastInspected = inspectRaycast(doc)
+  action afterRaycastInspect
+    raycastExport = match raycastInspected { case some(r) => r.ok, case none => false }
+  action setPassphrase(v: string)
+    raycastPassphrase = v
+  action importRaycastFile
+    if raycastExport and raycastPassphrase != "" and raycastParts.length > 0 and not pending(raycastImported)
+      raycastStatus = ""
+      send raycastImported = importRaycast(raycastDoc, raycastPassphrase, raycastParts.join(","), clipRetention)
+  action afterRaycastImport
+    match raycastImported
+      case some(s)
+        if s.ok
+          applyLoaded(s)
+          raycastPassphrase = ""
+        raycastOk = s.ok
+        raycastStatus = s.message
+      case none
+        raycastStatus = ""
   action setLauncherKeys(v: string)
     launcherKeys = v
   action setSwitcherKeys(v: string)
@@ -2386,10 +2861,10 @@ component Dashflow
             scroll flex=1 min-height=0
               column gap=2
                 text "General" padding="12px 10px 4px" font-size=11 font-weight=600 color="-exact-secondary-label"
-                for name in ["General", "Modules", "iCloud"] key=name
+                for name in ["General", "Modules", "Sync & Backup"] key=name
                   if settingsQuery == "" or name.toLowerCase().includes(settingsQuery.toLowerCase())
                     row press=setTab(name) testId=`settings-${name}` padding="4px 8px" gap=8 align-items="center" border-radius=6 background-color=(settingsTab == name ? "AccentColor" : "transparent")
-                      image (name == "General" ? "symbol:sf/switch.2" : name == "iCloud" ? "symbol:sf/icloud" : "symbol:sf/square.grid.2x2") width=22 height=22 padding=4 box-sizing="border-box" border-radius=6 background-color="light-dark(#ff800014,#ff800020)" color=(settingsTab == name ? "light-dark(#ffffff,#ffffff)" : "AccentColor")
+                      image (name == "General" ? "symbol:sf/switch.2" : name == "Sync & Backup" ? "symbol:sf/arrow.triangle.2.circlepath.icloud" : "symbol:sf/square.grid.2x2") width=22 height=22 padding=4 box-sizing="border-box" border-radius=6 background-color="light-dark(#ff800014,#ff800020)" color=(settingsTab == name ? "light-dark(#ffffff,#ffffff)" : "AccentColor")
                       text name font-size=13 color=(settingsTab == name ? "light-dark(#ffffff,#ffffff)" : "-exact-label")
                 text "Features" padding="16px 10px 4px" font-size=11 font-weight=600 color="-exact-secondary-label"
                 for name in ["Applications", "Navigation", "Clipboard", "File Search", "Notes", "Emoji & Symbols", "Keystrokes", "System Settings", "System Actions"] key=name
@@ -2513,7 +2988,7 @@ component Dashflow
                   row
                     text "Keystrokes" font-size=13 flex=1
                     input type="checkbox" switch checked=keycastEnabled change=toggleKeycast testId="module-keycast" aria-label="Keystrokes"
-              else if settingsTab == "iCloud"
+              else if settingsTab == "Sync & Backup"
                 section
                   header
                     text "iCloud"
@@ -2558,6 +3033,104 @@ component Dashflow
                     text "Appearance settings" font-size=13 flex=1
                   footer
                     text "Stays on this Mac: shortcuts, enabled modules, folders and paths, hidden and excluded apps."
+                section
+                  header
+                    text "Export"
+                  row
+                    column gap=2 flex=1
+                      text "Export Backup" font-size=13
+                      text "The ticked items, as one .dashflow file." font-size=11 color="-exact-secondary-label"
+                    button press=startExport disabled=(exportParts.length == 0 or pending(exported)) testId="export-backup"
+                      text "Export…"
+                  row display="grid" grid-template-columns="1fr 1fr" column-gap=16 row-gap=6
+                    for part in ["settings", "clipboard", "notes", "learning"] key=part
+                      row gap=6 align-items="center" min-width=0
+                        input type="checkbox" checked=exportParts.includes(part) change=toggleExportPart(part) testId=`export-part-${part}` aria-label=(part == "settings" ? "Settings & Shortcuts" : part == "clipboard" ? "Clipboard History" : part == "notes" ? "Notes" : "Launcher Learning")
+                        image (part == "settings" ? "symbol:adjust" : part == "clipboard" ? "symbol:sf/doc.on.clipboard" : part == "notes" ? "symbol:sf/note.text" : "symbol:sf/chart.line.uptrend.xyaxis") width=16 height=14 aria-hidden=true color="-exact-secondary-label"
+                        text (part == "settings" ? "Settings & Shortcuts" : part == "clipboard" ? "Clipboard History" : part == "notes" ? "Notes" : "Launcher Learning") font-size=13 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                  row
+                    button press=toggleAllExport testId="export-toggle-all" border="none" background-color="transparent" padding=0
+                      text (exportParts.length == 0 ? "Select All" : "Deselect All") font-size=11 color="-exact-link"
+                  if backupStatus != ""
+                    row gap=6 align-items="center"
+                      image (backupOk ? "symbol:select-fill" : "symbol:sf/exclamationmark.triangle.fill") width=14 height=14 aria-hidden=true color=(backupOk ? "-exact-system-green" : "-exact-system-orange")
+                      text backupStatus font-size=13 color=(backupOk ? "-exact-system-green" : "-exact-system-orange") flex=1 testId="backup-status"
+                section
+                  header
+                    text "Import"
+                  row
+                    column gap=2 flex=1
+                      text "Backup File" font-size=13
+                      text (backupName == "" ? "A .dashflow file exported from Dashflow." : backupRead ? backupName : `${backupName} - couldn't be read`) font-size=11 color="-exact-secondary-label" testId="backup-file"
+                    button press=chooseBackup testId="choose-backup"
+                      text "Choose…"
+                  if backupRead
+                    row display="grid" grid-template-columns="1fr 1fr" column-gap=16 row-gap=6
+                      for part in backupAvailable key=part
+                        row gap=6 align-items="center" min-width=0
+                          input type="checkbox" checked=importParts.includes(part) change=toggleImportPart(part) testId=`import-part-${part}` aria-label=(part == "settings" ? "Settings & Shortcuts" : part == "clipboard" ? "Clipboard History" : part == "notes" ? "Notes" : "Launcher Learning")
+                          image (part == "settings" ? "symbol:adjust" : part == "clipboard" ? "symbol:sf/doc.on.clipboard" : part == "notes" ? "symbol:sf/note.text" : "symbol:sf/chart.line.uptrend.xyaxis") width=16 height=14 aria-hidden=true color="-exact-secondary-label"
+                          text (part == "settings" ? "Settings & Shortcuts" : part == "clipboard" ? "Clipboard History" : part == "notes" ? "Notes" : "Launcher Learning") font-size=13 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                          if part != "settings"
+                            text (part == "clipboard" ? `${backupClips} ${backupClips == 1 ? "clip" : "clips"}` : part == "notes" ? `${backupNotes} ${backupNotes == 1 ? "note" : "notes"}` : `${backupLearning} ${backupLearning == 1 ? "record" : "records"}`) font-size=13 color="-exact-secondary-label" white-space="nowrap"
+                    row
+                      button press=toggleAllImport testId="import-toggle-all" border="none" background-color="transparent" padding=0
+                        text (importParts.length == 0 ? "Select All" : "Deselect All") font-size=11 color="-exact-link"
+                    row
+                      text "Import" font-size=13 flex=1
+                      button press=importBackupFile disabled=(importParts.length == 0 or pending(backupImported)) testId="import-backup"
+                        text "Import"
+                section
+                  header
+                    text "Import from Raycast"
+                  row
+                    column gap=2 flex=1
+                      text "Raycast Export" font-size=13
+                      text (raycastName == "" ? "A .rayconfig file from Raycast 2.0 or later." : raycastExport ? `${raycastName} - Raycast export` : `${raycastName} - not a Raycast export`) font-size=11 color="-exact-secondary-label" testId="raycast-file"
+                    button press=chooseRaycast testId="choose-raycast"
+                      text "Choose…"
+                  row
+                    text "Passphrase" font-size=13 flex=1
+                    input type="password" value=raycastPassphrase input=setPassphrase submit=importRaycastFile placeholder="Export password" aria-label="Passphrase" width=160 testId="raycast-passphrase"
+                  row display="grid" grid-template-columns="1fr 1fr" column-gap=16 row-gap=6
+                    for part in ["shortcuts", "favorites", "tone", "login", "menuBar", "clipboard", "compact"] key=part
+                      row gap=6 align-items="center" min-width=0
+                        input type="checkbox" checked=raycastParts.includes(part) change=toggleRaycastPart(part) testId=`raycast-part-${part}` aria-label=(part == "shortcuts" ? "Shortcuts" : part == "favorites" ? "Favorites" : part == "tone" ? "Emoji skin tone" : part == "login" ? "Launch at login" : part == "menuBar" ? "Menu-bar icon" : part == "clipboard" ? "Clipboard history" : "Compact mode")
+                        image (part == "shortcuts" ? "symbol:sf/command" : part == "favorites" ? "symbol:star" : part == "tone" ? "symbol:emoji" : part == "login" ? "symbol:sf/power" : part == "menuBar" ? "symbol:sf/menubar.rectangle" : part == "clipboard" ? "symbol:sf/doc.on.clipboard" : "symbol:sf/macwindow") width=16 height=14 aria-hidden=true color="-exact-secondary-label"
+                        text (part == "shortcuts" ? "Shortcuts" : part == "favorites" ? "Favorites" : part == "tone" ? "Emoji skin tone" : part == "login" ? "Launch at login" : part == "menuBar" ? "Menu-bar icon" : part == "clipboard" ? "Clipboard history" : "Compact mode") font-size=13 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                  row
+                    button press=toggleAllRaycast testId="raycast-toggle-all" border="none" background-color="transparent" padding=0
+                      text (raycastParts.length == 7 ? "Deselect All" : "Select All") font-size=11 color="-exact-link"
+                  row gap=6 align-items="center"
+                    image "symbol:info" width=14 height=14 aria-hidden=true color="-exact-secondary-label"
+                    text "Unset matching Raycast shortcuts to avoid conflicts." font-size=13 color="-exact-secondary-label" flex=1
+                  row
+                    text "Import" font-size=13 flex=1
+                    button press=importRaycastFile disabled=(not raycastExport or raycastPassphrase == "" or raycastParts.length == 0 or pending(raycastImported)) testId="import-raycast"
+                      text "Import"
+                  if raycastStatus != ""
+                    row gap=6 align-items="center"
+                      image (raycastOk ? "symbol:select-fill" : "symbol:sf/exclamationmark.triangle.fill") width=14 height=14 aria-hidden=true color=(raycastOk ? "-exact-system-green" : "-exact-system-orange")
+                      text raycastStatus font-size=13 color=(raycastOk ? "-exact-system-green" : "-exact-system-orange") flex=1 testId="raycast-status"
+                section
+                  header
+                    text "Settings File"
+                  row
+                    column gap=2 flex=1
+                      text "Sync settings file" font-size=13
+                      text settingsFile.path font-size=11 color="-exact-secondary-label" testId="settings-file-path"
+                    input type="checkbox" switch checked=settingsFileOn change=toggleSettingsFile testId="toggle-settings-file" aria-label="Sync settings file"
+                  if settingsFileOn
+                    row
+                      text "Settings changed here are written to the file, and edits to it apply here." font-size=13 color="-exact-secondary-label" flex=1
+                      button press=revealFile testId="reveal-settings-file"
+                        text "Show in Finder"
+                    if settingsFile.settings.message != ""
+                      row
+                        text settingsFile.settings.message font-size=12 color="-exact-system-orange" flex=1 testId="settings-file-error"
+                  input id="backup-save" display="none" change=exportPicked cancel=ignorePick
+                  input id="backup-open" display="none" change=backupPicked cancel=ignorePick
+                  input id="raycast-open" display="none" change=raycastPicked cancel=ignorePick
               else if settingsTab == "Keystrokes"
                 section
                   header
@@ -3154,6 +3727,15 @@ component Dashflow
           text "Cancel"
         button press=confirmDelete commandfor="confirm-note-delete" command="close" destructive=true testId="confirm-note-delete"
           text "Move to Trash"
+      dialog id="confirm-settings-file" role="alertdialog" aria-label="Import the existing settings file?"
+        h2 "Import the existing settings file?"
+        text `${settingsFile.path} already exists. Import applies its settings here; Replace overwrites it with the current ones.`
+        button commandfor="confirm-settings-file" command="close" testId="cancel-settings-file"
+          text "Cancel"
+        button press=replaceSettingsFile commandfor="confirm-settings-file" command="close" destructive=true testId="replace-settings-file"
+          text "Replace"
+        button press=importSettingsFile commandfor="confirm-settings-file" command="close" testId="import-settings-file"
+          text "Import"
       column id="shortcut-recorder" popover="manual" role="dialog" aria-label="Record shortcut" width="20rem" padding=16 gap=12
         text "Record Shortcut" font-size=14 font-weight=600
         text "Press a key combination. Escape cancels." font-size=12 color="-exact-secondary-label"

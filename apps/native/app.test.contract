@@ -53,3 +53,79 @@ test "module preferences survive a restart and can be enabled again"
   tap "toggle-switcher"
   expect state switcherEnabled == true
   type "tinycast-settings" key "Escape"
+
+test "Sync & Backup: a Raycast export imports, a backup restores what it saved, the settings file is written"
+  tap "tray"
+  tap "tray-open"
+  clock data
+  type "search" "Finder"
+  clock data
+  tap "app-menu-button"
+  tap "settings"
+  clock data
+  clock +350 real
+  tap "settings-Sync & Backup"
+  clock data
+  expect state tone == 0
+  expect state compactMode == true
+  tap "export-part-clipboard"
+  tap "export-part-notes"
+  tap "export-part-learning"
+  tap "export-backup"
+  pick "backup-save" ".exact/artifacts/sync-backup/e2e.dashflow"
+  clock data
+  expect state backupOk == true
+  tap "choose-raycast"
+  pick "raycast-open" "fixtures/not-raycast.rayconfig"
+  clock data
+  expect text "raycast-file" == "not-raycast.rayconfig - not a Raycast export"
+  expect disabled "import-raycast"
+  tap "choose-raycast"
+  pick "raycast-open" "fixtures/sample.rayconfig"
+  clock data
+  expect text "raycast-file" == "sample.rayconfig - Raycast export"
+  tap "raycast-part-shortcuts"
+  tap "raycast-part-login"
+  tap "raycast-part-menuBar"
+  tap "raycast-part-clipboard"
+  type "raycast-passphrase" "wrong-passphrase"
+  tap "import-raycast"
+  clock data
+  expect state raycastOk == false
+  expect state tone == 0
+  type "raycast-passphrase" "12345678"
+  tap "import-raycast"
+  clock data
+  expect state raycastOk == true
+  expect state tone == 3
+  expect state compactMode == false
+  expect state favorites.0 == "app:/System/Applications/Calculator.app"
+  expect state raycastPassphrase == ""
+  tap "choose-backup"
+  pick "backup-open" ".exact/artifacts/sync-backup/e2e.dashflow"
+  clock data
+  expect text "backup-file" == "e2e.dashflow"
+  expect state backupAvailable.0 == "settings"
+  tap "import-backup"
+  clock data
+  expect state backupOk == true
+  expect state tone == 0
+  expect state compactMode == true
+  expect state backupRead == false
+  tap "toggle-settings-file"
+  clock data
+  expect state settingsFileOn == true
+  clock +500 real
+  clock data
+  tap "toggle-settings-file"
+  clock data
+  expect state settingsFileOn == false
+  expect state settingsFile.exists == true
+  tap "toggle-settings-file"
+  clock data
+  expect tree has "import-settings-file"
+  tap "import-settings-file"
+  clock data
+  expect state settingsFileOn == true
+  expect state tone == 0
+  type "tinycast-settings" key "Escape"

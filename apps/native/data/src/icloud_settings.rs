@@ -17,6 +17,7 @@
 //! With sync switched on and nothing in the store, the first push uploads the local values; with
 //! values already in the store they win. A store written by a newer schema is left alone.
 //! `icloudSync` itself is not a synced key.
+use super::settings::{Item, KEYS, Kind};
 use block2::RcBlock;
 use exact_runner::{Native, Value};
 use objc2::{
@@ -41,129 +42,6 @@ const PREFIX: &str = "settings.";
 const CHANGE_NOTIFICATION: &str = "NSUbiquitousKeyValueStoreDidChangeExternallyNotification";
 const REASON_KEY: &str = "NSUbiquitousKeyValueStoreChangeReasonKey";
 const REASON_QUOTA: i64 = 2;
-
-/// What a synced key may hold. Anything else in the store is ignored.
-enum Kind {
-    Choice(&'static [&'static str]),
-    Set(&'static [f64]),
-    Range(f64, f64),
-    Flag,
-}
-
-/// The synced keys, in the order of the `SyncedSettings` shape in `app.contract`. Appearance only:
-/// shortcuts, module switches, paths, hidden and excluded apps and permissions stay on the Mac.
-const KEYS: &[(&str, Kind)] = &[
-    ("tone", Kind::Set(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0])),
-    ("emojiColumns", Kind::Set(&[6.0, 7.0, 8.0, 9.0, 10.0])),
-    ("animationsEnabled", Kind::Flag),
-    ("compactMode", Kind::Flag),
-    ("appearance", Kind::Choice(&["system", "light", "dark"])),
-    ("launcherTheme", Kind::Choice(&["glass", "light", "dark"])),
-    (
-        "interfaceSize",
-        Kind::Choice(&["standard", "large", "larger"]),
-    ),
-    ("clipShape", Kind::Choice(&["sharp", "soft", "round"])),
-    ("clipMaterial", Kind::Choice(&["glass", "solid"])),
-    (
-        "clipLocation",
-        Kind::Choice(&["bottom", "top", "left", "right", "center"]),
-    ),
-    ("clipMargin", Kind::Set(&[0.0, 12.0, 16.0, 24.0])),
-    ("clipColumns", Kind::Set(&[1.0, 2.0])),
-    (
-        "clipMotion",
-        Kind::Choice(&["spring", "glide", "zoom", "fade"]),
-    ),
-    (
-        "clipPreset",
-        Kind::Choice(&["custom", "focused", "default", "airy", "edge"]),
-    ),
-    ("cardSize", Kind::Choice(&["small", "medium", "large"])),
-    ("clipWidth", Kind::Set(&[0.5, 0.75, 1.0])),
-    ("clipPadding", Kind::Set(&[10.0, 14.0, 18.0, 24.0])),
-    (
-        "clipRetention",
-        Kind::Choice(&["day", "week", "month", "3months", "year"]),
-    ),
-    (
-        "switcherStyle",
-        Kind::Choice(&["titles", "thumbnails", "appIcons"]),
-    ),
-    (
-        "switcherTitles",
-        Kind::Choice(&["windowTitle", "appName", "appNameAndWindowTitle"]),
-    ),
-    (
-        "switcherTruncation",
-        Kind::Choice(&["end", "middle", "start"]),
-    ),
-    ("switcherTitleChars", Kind::Range(4.0, 100.0)),
-    ("switcherStatusIcons", Kind::Flag),
-    ("switcherSpaceLabels", Kind::Flag),
-    ("keycastStyle", Kind::Choice(&["keycaps", "native", "pill"])),
-    (
-        "keycastBackground",
-        Kind::Choice(&["white", "black", "glass"]),
-    ),
-    ("keycastScale", Kind::Range(12.0, 96.0)),
-    ("keycastSeconds", Kind::Range(0.2, 10.0)),
-    (
-        "keycastPosition",
-        Kind::Choice(&["left", "center", "right", "custom"]),
-    ),
-];
-
-/// A parsed value of a synced key.
-#[derive(Clone, Debug, PartialEq)]
-enum Item {
-    Text(String),
-    Number(f64),
-    Flag(bool),
-}
-
-impl Kind {
-    /// The value if it is one this key accepts.
-    fn valid(&self, item: Item) -> Option<Item> {
-        let ok = match (self, &item) {
-            (Kind::Choice(allowed), Item::Text(text)) => allowed.contains(&text.as_str()),
-            (Kind::Set(allowed), Item::Number(n)) => allowed.iter().any(|a| same(*a, *n)),
-            (Kind::Range(low, high), Item::Number(n)) => {
-                n.is_finite() && (*low..=*high).contains(n)
-            }
-            (Kind::Flag, Item::Flag(_)) => true,
-            _ => false,
-        };
-        ok.then_some(item)
-    }
-
-    /// What the shape carries for a key the store does not have.
-    fn placeholder(&self) -> Value {
-        match self {
-            Kind::Choice(_) => Value::str(""),
-            Kind::Set(_) | Kind::Range(..) => Value::Number(0.0),
-            Kind::Flag => Value::Bool(false),
-        }
-    }
-
-    /// A local value as the Contract writes it into the payload (`key=value`).
-    fn parse(&self, text: &str) -> Option<Item> {
-        let item = match self {
-            Kind::Choice(_) => Item::Text(text.to_string()),
-            Kind::Set(_) | Kind::Range(..) => Item::Number(text.parse().ok()?),
-            Kind::Flag => Item::Flag(match text {
-                "true" | "1" => true,
-                "false" | "0" => false,
-                _ => return None,
-            }),
-        };
-        self.valid(item)
-    }
-}
-
-fn same(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1e-9
-}
 
 struct State {
     revision: u64,
@@ -209,7 +87,9 @@ fn read(store: &AnyObject, key: &str, kind: &Kind) -> Option<Item> {
     let object: Option<Retained<AnyObject>> = unsafe { msg_send![store, objectForKey: &*name] };
     let object = object?;
     let item = match kind {
-        Kind::Choice(_) => Item::Text(object.downcast::<NSString>().ok()?.to_string()),
+        Kind::Choice(_) | Kind::Text | Kind::Long => {
+            Item::Text(object.downcast::<NSString>().ok()?.to_string())
+        }
         Kind::Set(_) | Kind::Range(..) => {
             let number = object.downcast::<NSNumber>().ok()?;
             // SAFETY: Plain accessor on an NSNumber.

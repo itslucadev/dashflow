@@ -21,8 +21,8 @@ fn main() {
     .expect("compute compatibility");
     std::fs::write(out.join("compat.json"), compat.to_json()).unwrap();
     let entry = contract::rust_entry(
-        "dashflow_data::Dashflow",
-        "dashflow_data::Dashflow::default()",
+        "exact_data_host::Storage<dashflow_data::Dashflow>",
+        "exact_data_host::Storage::new(dashflow_data::Dashflow::default())",
         compat.inputs["rustMode"].as_str().unwrap(),
         &compat.inputs,
     )
