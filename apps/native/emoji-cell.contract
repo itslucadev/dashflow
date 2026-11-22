@@ -1,0 +1,37 @@
+// Tinycast EmojiGridView: exact square metrics, layered glyph wash and inner ring.
+shape Character
+  id: string
+  glyph: string
+  name: string
+  category: string
+  pinned: bool
+  key: string
+  index: number
+  up: number
+  down: number
+  row: string
+fn emojiRoundedPath(s: number, i: number, r: number): string = `M ${i + r} ${i} L ${s - i - r} ${i} C ${s - i - r + r * 0.55228475} ${i} ${s - i} ${i + r - r * 0.55228475} ${s - i} ${i + r} L ${s - i} ${s - i - r} C ${s - i} ${s - i - r + r * 0.55228475} ${s - i - r + r * 0.55228475} ${s - i} ${s - i - r} ${s - i} L ${i + r} ${s - i} C ${i + r - r * 0.55228475} ${s - i} ${i} ${s - i - r + r * 0.55228475} ${i} ${s - i - r} L ${i} ${i + r} C ${i} ${i + r - r * 0.55228475} ${i + r - r * 0.55228475} ${i} ${i + r} ${i} Z`
+component EmojiCell
+  props
+    item: Character
+    size: number
+    radius: number
+    selected: bool
+    animated: bool
+    choose: action
+    activate: action
+    actions: action
+  state hovered = false
+  action hoverCell(value: bool)
+    hovered = value
+  view
+    column id=`character-${item.key}` testId=`character-${item.id}` role="option" aria-selected=selected aria-label=item.name title=item.name press=choose(item.id, item.index) dblclick=activate(item.id, item.index) contextmenu=actions(item.id, item.index) hover=hoverCell position="relative" width=size height=size flex-shrink=0 border-radius=radius overflow="hidden" box-sizing="border-box" background-color=(selected ? "light-dark(#00000017,#ffffff1a)" : hovered ? "light-dark(#0000000b,#ffffff0d)" : "light-dark(#0000000a,#ffffff0b)") transition=(animated ? "background-color 120ms ease-out" : "none") align-items="center" justify-content="center"
+      if selected
+        text item.glyph aria-hidden=true pointer-events="none" position="absolute" width=size height=size font-size=size line-height=1 text-align="center" scale=1.6 filter=`blur(${max(16, size * 0.28)}px) saturate(2)` opacity=0.19
+      text item.glyph aria-hidden=true pointer-events="none" font-size=(min(max(size * 0.48, 30), 52)) line-height=1 text-align="center"
+      if selected or hovered
+        row position="absolute" inset=0 border-radius=radius border=(selected ? "2px solid light-dark(#000000b8,#ffffffeb)" : "2px solid light-dark(#00000057,#ffffff6b)") box-sizing="border-box" pointer-events="none" aria-hidden=true
+        if selected
+          column position="absolute" inset=0 clip-path=`path(evenodd, '${emojiRoundedPath(size, 0, radius)} ${emojiRoundedPath(size, 2, radius - 2)}')` pointer-events="none" aria-hidden=true
+            text item.glyph position="absolute" width=size height=size font-size=size line-height=1 text-align="center" scale=1.6 filter=`blur(${max(16, size * 0.28)}px) saturate(2)` opacity=0.228
+        row position="absolute" inset=2 border-radius=(radius - 2) border="1px solid light-dark(#ffffffb8,#000000b8)" box-sizing="border-box" pointer-events="none" aria-hidden=true

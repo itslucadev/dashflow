@@ -1,0 +1,55 @@
+test "find and open a real installed app, recover from empty search, then dismiss"
+  tap "tray"
+  tap "tray-open"
+  clock data
+  type "search" "Finder"
+  clock data
+  expect text "title-app:/System/Library/CoreServices/Finder.app" == "Finder"
+  type "search" "dashflow-no-such-application-41397"
+  clock data
+  expect text "empty" == "No results"
+  type "search" "Calculator"
+  clock data
+  expect text "title-app:/System/Applications/Calculator.app" == "Calculator"
+  type "search" "Finder"
+  clock data
+  type "search" key "Enter"
+  clock data
+  expect state activated.ok == true
+  tap "tray"
+  tap "tray-open"
+  clock data
+  type "search" key "Escape"
+  clock data
+  expect state restored.ok == true
+
+test "module preferences survive a restart and can be enabled again"
+  tap "tray"
+  tap "tray-open"
+  clock data
+  type "search" "Finder"
+  clock data
+  tap "app-menu-button"
+  tap "settings"
+  clock data
+  clock +350 real
+  tap "settings-Modules"
+  tap "toggle-switcher"
+  expect state switcherEnabled == false
+  type "tinycast-settings" key "Escape"
+  reload
+  expect state switcherEnabled == false
+  tap "tray"
+  tap "tray-open"
+  clock data
+  type "search" "Finder"
+  clock data
+  tap "app-menu-button"
+  tap "settings"
+  clock data
+  clock +350 real
+  expect tree has "tinycast-settings"
+  tap "settings-Modules"
+  tap "toggle-switcher"
+  expect state switcherEnabled == true
+  type "tinycast-settings" key "Escape"

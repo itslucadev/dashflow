@@ -1,0 +1,124 @@
+[package]
+name = "dashflow-data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+exact-runner = { path = "../../../../exact/runner" }
+plist = "1.10"
+base64 = "0.22"
+rusqlite = { version = "0.41", features = ["bundled"] }
+regex = "1"
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = [
+  "NSArray",
+  "NSValue",
+  "NSString",
+  "NSURL",
+  "NSAttributedString",
+  "NSDictionary",
+  "NSLocale",
+  "NSDate",
+  "NSDateFormatter",
+  "NSNotification",
+  "NSOperation",
+  "NSObject",
+  "NSObjCRuntime",
+  "NSRange",
+  "NSKeyedArchiver",
+  "NSData",
+  "NSError",
+  "NSSet",
+  "NSURLResponse",
+  "NSItemProvider",
+  "NSCoder",
+  "NSProcessInfo",
+  "NSThread",
+  "NSUUID",
+] }
+objc2-cloud-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "bitflags",
+  "CKAsset",
+  "CKContainer",
+  "CKDatabase",
+  "CKError",
+  "CKRecord",
+  "CKRecordID",
+  "CKRecordZone",
+  "CKRecordZoneID",
+  "CKSyncEngine",
+  "CKSyncEngineConfiguration",
+  "CKSyncEngineEvent",
+  "CKSyncEngineRecordZoneChangeBatch",
+  "CKSyncEngineState",
+] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "libc",
+  "NSPanel",
+  "NSTextField",
+  "NSFont",
+  "NSText",
+  "NSWorkspace",
+  "NSRunningApplication",
+  "NSApplication",
+  "NSViewController",
+  "NSTitlebarAccessoryViewController",
+  "NSLayoutConstraint",
+  "NSAccessibility",
+  "NSAnimation",
+  "NSAnimationContext",
+  "block2",
+  "NSResponder",
+  "NSButton",
+  "NSControl",
+  "NSCell",
+  "objc2-core-foundation",
+  "NSWindow",
+  "NSView",
+  "NSScreen",
+  "NSEvent",
+  "NSVisualEffectView",
+  "NSColor",
+  "NSAppearance",
+  "NSImage",
+  "NSImageRep",
+  "NSBitmapImageRep",
+  "NSGraphicsContext",
+  "NSGraphics",
+  "NSPasteboard",
+  "NSPasteboardItem",
+  "NSPDFImageRep",
+  "NSColorSpace",
+  "NSAttributedString",
+  "NSGlassEffectView",
+  "NSFontDescriptor",
+  "NSImageView",
+  "NSImageCell",
+  "objc2-quartz-core",
+  "objc2-core-graphics",
+] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = [
+  "std",
+  "CALayer",
+  "CAAnimation",
+  "CAMediaTimingFunction",
+  "CAShapeLayer",
+  "CAGradientLayer",
+  "objc2-core-foundation",
+  "objc2-core-graphics",
+] }
+objc2-screen-capture-kit = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-foundation = "0.3"
+block2 = "0.6"
+core-graphics = { version = "0.25", features = ["elcapitan"] }

@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../exact/scripts/app.schema.json",
+  "name": "Dashflow",
+  "short_name": "Dashflow",
+  "id": "app.lucabecker.dashflow",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "assets/branding/dashflow-breaker.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "app": {
+    "id": "app.lucabecker.dashflow",
+    "name": "Dashflow"
+  },
+  "host": {
+    "macos": {
+      "minimumOS": "26.0",
+      "activationPolicy": "accessory",
+      "window": {
+        "width": 680,
+        "height": 480,
+        "minWidth": 560,
+        "minHeight": 360,
+        "keepRunning": true
+      }
+    }
+  },
+  "deploy": {
+    "store": {
+      "macos": "0"
+    }
+  }
+}

@@ -1,0 +1,113 @@
+# Native design and workflow verification
+
+Environment: Apple Silicon, macOS 26.6.2, Xcode 27.2, Rust 1.97.0, Bun 1.4.4. Exact revision: `fe5e28f5e94948bb830dd2b9adfd7dd65edd78be`. Date: 2026-11-13.
+
+## Repeat
+
+From `apps/native`:
+
+```sh
+EXACT_FEEDBACK=0 bun run check
+EXACT_FEEDBACK=0 bun run test:e2e
+EXACT_FEEDBACK=0 bun .exact/artifacts/fixes/review.mjs
+```
+
+Expected: Contract compiles, Rust formatting and Clippy pass; four authored native E2E scenarios pass. The additional native review produces `fixes/review.json` with `result: passed`, and screenshots in `.exact/artifacts/`. The review script is a saved operational artifact, alongside its JSON report. It uses Exact's native session API and the real global-shortcuts binding. No browser, simulated app catalog, synthetic history or fake window inventory is used by the shipping Rust services.
+
+The clipboard scenarios replace the system clipboard with test strings. During this run all original pasteboard items and representations were saved to a private temporary file and restored using `.exact/artifacts/preserve-clipboard.swift`. For a repeat, save with `save /tmp/dashflow-clipboard-backup.json`, then restore with `restore /tmp/dashflow-clipboard-backup.json` using that Swift script.
+
+## Observable workflows
+
+- Search actual installed Finder and Calculator; recover from no results; launch Finder with Return; reopen and dismiss, restoring the preceding app.
+- Disable window switching, restart, observe the persisted preference, reenable.
+- Open Clippy as a separate bottom shelf, rather than a launcher result mode.
+- Copy a unique text through a native text field, capture it in SQLite history, search it, pin it to a board, copy it back, restart and find the same item.
+- The operational review copies known text with Finder independently confirmed frontmost, then excludes `com.apple.finder` and checks that the next unique text does not appear. Exclusion runs before reading content or storing bytes.
+- Navigate settings backward and forward, and open both Switchy styles.
+
+The independent `/usr/bin/pbpaste` check matched the exact bytes of `DASHFLOW-E2E-CLIPBOARD-74291`, SHA256 `b0d29f5632c4aa616b403889ab9fbcc8bcf4505741fcf4396dab805b9416ac66`.
+
+## Original-app comparison
+
+Original Tinycast and Switchy were opened from `/Applications`. The local original Clippy Xcode project was built without source changes into `/tmp/dashflow-clippy-reference` and launched with its existing debug panel option. Only that reference build and our earlier Dashflow development processes were stopped.
+
+| Reference | Captured original | Dashflow result |
+| --- | --- | --- |
+| Tinycast expanded launcher | `reference-tinycast-launcher.png` | `dashflow-launcher.png`: 750 x 475, search header, compact result rows, floating footer actions and translucent rounded palette |
+| Tinycast settings | `reference-tinycast-settings.png` | `dashflow-settings.png`, `dashflow-navigation-settings.png`, `dashflow-clipboard-settings.png`: 900 x 700, 215-point sidebar, search, accent selection, native toolbar, grouped form cards and switches |
+| Installed Switchy title style | `reference-switchy.png` | `dashflow-switchy.png`: title list with real app icons and accent selection; optional thumbnail view in `dashflow-switchy-thumbnails.png` |
+| Original Clippy shelf | `reference-clippy.png` | `dashflow-clippy-content.png`: bottom shelf, horizontal 264 x 248 cards, 52-point card header, 32-point footer, 22-point card corners, blue 5-point selected border, board tabs |
+
+All file names above are under `apps/native/.exact/artifacts/`. Window captures are local evidence and can contain private app/window names; they are ignored by Git. The original source values came from Tinycast's Theme/settings sources, Switchy's Appearance.swift and Clippy's appearance and panel/card views. These references, not a new visual direction, determine the implementation.
+
+## Practical limits
+
+This is a port in progress, not a claim of complete parity or pixel identity. The toolbar reserves the 215-point sidebar and places navigation beside its title. Compact launcher mode, staggered shortcut entrance, native footer glass, window shadow, appearance, reduced motion, application visibility and Clippy appearance options are implemented. The Switchy/Clippy port of 2026-11-17 (see `docs/PORTING.md`, "Switchy and Clippy port status") is compiled, linted and built but not yet exercised at runtime; its parity is unverified until the affected-areas test pass. Current controls cover implemented behavior; missing behavior is not represented by working-looking placeholder switches. Switchy/Clippy contribute settings contents only; the shared settings presentation follows Tinycast.
+
+Window thumbnails use public ScreenCaptureKit and require Screen Recording permission. Missing permission falls back to actual app icons and an explanatory notice. Thumbnail capture has not been asserted pixel-for-pixel in E2E.
+
+Clipboard capture stores every pasteboard representation, up to 64 MB per clip, and pastes them back unchanged. OCR and PDF text run in the background into a searchable `clip_text` table; whether PDFKit is safe off the main thread is unverified. iCloud sync is verified on one Mac and between two Macs (`apps/native/.exact/artifacts/icloud/`, `two-mac.mjs`): clips, pins, boards, deletions and appearance settings arrive both ways on app start. Live push into an already running app is not verified. History is local SQLite with configurable retention (1 day to 1 year, default 1 month); pins survive retention. Source-app attribution uses the app frontmost at the polling snapshot, so a rapid copy/app-switch can affect attribution. Real microphone dictation, snippets, project file search and utilities remain separate porting stages.
+
+The authored Rust check uses `-D warnings`. Contract has one documented `lower-screen-by-state` advisory: this macOS-only utility switches native overlay surfaces by mode. It has no browser navigation or mobile navigation stack. Preexisting SDK warnings concern unused cross-platform Cargo patches and Swift concurrency/deprecation diagnostics. They are distinct from authored-code checks.
+
+## Follow-up: reference screenshots and keyboard focus
+
+The three supplied Tinycast crops determine the compact search capsule, separate shortcut circles and floating footer. The footer menu is a 36-point native glass circle with two strokes; action labels have separate keycaps. Entrance timing uses Tinycast's 0.18-second panel fade/scale and staggered spring shortcut reveal. Clippy uses the source's glide/fade/zoom/spring timings and placement geometry.
+
+`apps/native/.exact/artifacts/fixes/review.mjs` exercises real System Events key input after both the launcher shortcut and the Search Applications menu item. It also checks all three global shortcuts, shortcut recording/cancellation and native rebinding, animated geometry, reduced motion, footer material/dimensions, Clippy preset/side dimensions and application visibility. Expected result is `passed` in `fixes/review.json`; screenshots and the native event journal are saved beside it. These are local operational artifacts, excluded from Git.
+
+The menu focus failure was reproduced with a focused AXTextField but no received hardware text. Explicit AppKit accessory-application activation fixes that path; field focus alone did not. Target capture now precedes the host window reveal, and native presentation follows it, so opening Settings directly from a cold menu also has a registered window. `fixes/menu-focus-before.json` records the red run. A real window capture and `fixes/shadow-alpha.json` independently confirm the native shadow outside the palette. Agent screenshots crop to the window and do not capture that shadow.
+
+Settings keep Tinycast's shared sidebar/grouped-form presentation. The ported Clippy options cover presets, shape, material, width, card size, density, margins, position, side columns and motion. These additions do not imply complete source feature parity. The unimplemented features listed above remain separate work.
+
+Final follow-up run: four authored native E2E scenarios passed; the additional review passed twelve observable checks. `bun run check` also passed. The final logs are `apps/native/.exact/artifacts/e2e.log` and `fixes/check.log`.
+
+## Compact frame and settings form polish
+
+The compact launcher had a full-width AppKit frame stroke behind its separate glass surfaces. The application-owned surface adapter now masks that decoration inside the existing transparent inset. The normal key-window behavior remains; the mask is removed for expanded surfaces and settings. No SDK fork is needed.
+
+Settings now use Exact's `inset-grouped` form layout: native 36 x 16 switches, consistent row metrics, platform picker styling, section spacing and separators. The sidebar search has an explicit symbol/input layout with no overlapping text. The existing setting state/actions and native shortcut recorder are retained.
+
+From `apps/native`, repeat the focused workflow with:
+
+```sh
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun .exact/artifacts/polish/review.mjs
+swift .exact/artifacts/polish/check-frame.swift "$PWD/.exact/artifacts/polish"
+```
+
+The native before/after captures, focused report, control measurements and strict check log are saved under `.exact/artifacts/polish/`. The frame check reproduces the original stroke (1462 painted pixels across a 1516-pixel window) and verifies that the first painted row now belongs to the rounded surfaces (1010 pixels). This is a check against captured window pixels, not against implementation flags.
+
+## File Search, Notes, characters and system modules
+
+From `apps/native`:
+
+```sh
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun run check
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun exact.mjs mac
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun tools/review-modules.mjs
+```
+
+The native run creates its own `/tmp/dashflow-tools-e2e-*` project and notes folder, configures these through real settings controls, and uses isolated app storage. It verifies search/exclusions, Finder reveal, Markdown autosave and native restart persistence, Unicode search/pinning/copy, installed settings pane discovery, system action confirmation/cancellation and actual permission status. Hardware typing checks File Search's initial focus. No power/session/destructive system command is executed and no OS permission grant is changed.
+
+Screenshots, the journal and the repeatable report are in `apps/native/.exact/artifacts/tools/`. The clipboard is backed up with all its representations and restored only if it still contains the run's own marker or Unicode character. A newer user copy is preserved. Tests do not claim live Markdown formatting, OCR, iCloud sync between two real Macs, all Tinycast system actions, or successful execution of untested Automation/power commands.
+
+## Mandatory Tinycast comparison videos
+
+`AGENTS.md` requires a native Tinycast-versus-Dashflow interaction video for every change. The original app is the reference. Historical Dashflow-before recordings never substitute for it. Show every affected screen, keep the same inputs and include any remaining differences in the report.
+
+For the emoji parity workflow, run from `apps/native`, sequentially:
+
+```sh
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun run check
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun exact.mjs mac
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun tools/review-emoji.mjs
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun tools/review-modules.mjs
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun tools/record-parity.mjs emoji
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun tools/record-parity.mjs settings
+CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun tools/record-parity.mjs settings-all
+python3 tools/export-parity.py
+```
+
+Never overlap native UI runs. `review-emoji.mjs` builds the empty native ParityPad fixture in the OS temporary directory. It verifies actual external text insertion, including exactly one insertion for Option+Enter and double-click, not just a successful backend reply. Clipboard representations are restored after the run. The recording uses the same existing frequent emoji in isolated Dashflow storage; Tinycast's personal history is not rewritten to match a fresh database.
+
+Artifacts for this change are in `captures/parity/2026-11-14-emoji/`: the source recordings, timed input logs, screenshots, E2E report and side-by-side exports. Emoji settings recordings temporarily select six columns and Medium skin tone, then restore Tinycast's original eight columns and Default tone through its UI. The broader settings video is an audit of the current module settings; it is not a claim that Notes or every other module has full Tinycast functional parity.

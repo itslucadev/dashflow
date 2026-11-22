@@ -56,3 +56,9 @@ coverage
 .cache
 tmp
 temp
+
+# Reference app sources (local only)
+/references/
+
+# E2E and parity recordings (local only)
+/captures/

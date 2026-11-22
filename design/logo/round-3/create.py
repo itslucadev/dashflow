@@ -1,0 +1,19 @@
+from pathlib import Path
+import base64
+p=Path(__file__).parent
+paths=[
+('jet','Jet','M230 580C380 580 370 370 560 370H762Q806 370 806 414Q806 458 762 458H568C451 458 434 654 230 654Z'),
+('confluence','Confluence','M220 280C420 280 399 456 552 456H758Q810 456 810 508Q810 560 758 560H552C399 560 420 736 220 736V650C350 650 330 552 410 508C330 464 350 366 220 366Z'),
+('slipstream','Slipstream','M216 580C366 580 420 382 610 382H762Q808 382 808 428Q808 474 762 474H610C440 474 412 648 216 648ZM216 480C352 480 368 352 510 324C406 392 374 526 216 526Z'),
+('crest','Crest','M220 620C320 390 460 340 600 420C660 455 685 460 770 460Q815 460 815 505Q815 550 770 550H638C500 550 457 438 360 500C310 530 268 580 220 620Z'),
+('delta','Delta','M220 350C420 350 420 460 570 460H765Q810 460 810 510Q810 560 765 560H570C420 560 420 670 220 670L300 580C370 570 405 530 440 510C405 490 370 450 300 440Z'),
+('orbit','Orbit','M240 500C240 240 730 240 730 440H620C620 350 350 350 350 500C350 640 600 650 650 570H470Q425 570 425 525Q425 480 470 480H795C820 790 240 820 240 500Z'),
+('ribbon','Ribbon','M220 600C340 600 410 350 580 350H750V450H580C470 450 400 700 220 700ZM580 350L750 450H580Z'),
+('wake','Wake','M220 460H760Q810 460 810 510Q810 560 760 560H220Q170 560 170 510Q170 460 220 460ZM250 650C430 650 500 590 680 610C510 650 430 730 250 730Z'),
+('drift','Drift','M210 570C390 660 470 360 650 360H760Q810 360 810 410Q810 460 760 460H650C490 460 420 770 210 650Z'),
+('current','Current','M220 400H620C720 400 760 450 810 530C710 480 670 480 600 480H220Q180 480 180 440Q180 400 220 400ZM220 560H550C650 560 700 600 750 680C650 630 610 640 540 640H220Q180 640 180 600Q180 560 220 560Z')]
+def svg(art,bg=False,c='black'):
+ defs='<defs><linearGradient id="b" x2="0.8" y2="1"><stop stop-color="#283b57"/><stop offset="1" stop-color="#0b1323"/></linearGradient><linearGradient id="m" x2=".3" y2="1"><stop stop-color="#ffffff"/><stop offset=".5" stop-color="#e0f8ff"/><stop offset="1" stop-color="#72b8d4"/></linearGradient></defs>'
+ return f'<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">{defs}'+ ('<rect x="64" y="64" width="896" height="896" rx="202" fill="url(#b)"/>' if bg else '')+f'<path d="{art}" fill="{c}"/></svg>'
+for slug,name,d in paths:(p/'sketches'/f'{slug}.svg').write_text(svg(d))
+(p/'concepts.json').write_text(__import__('json').dumps(paths))

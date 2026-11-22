@@ -1,0 +1,4 @@
+tamber dashflow
+
+icons
+  icon.breaker = icon(svg "branding/dashflow-menubar.svg")

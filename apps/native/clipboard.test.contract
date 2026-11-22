@@ -1,0 +1,97 @@
+test "Clippy is a separate visual clipboard shelf"
+  tap "tray"
+  expect tree has "tray-clipboard"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clippy-shelf"
+  expect tree has "clipboard-history"
+  expect tree missing "launcher-palette"
+
+test "copied text is captured, navigated, pinned, searched, and survives restart"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  expect state presented.ok == true
+  expect tree has "tinycast-settings"
+  tap "settings-Clipboard"
+  clock data
+  type "excluded-apps" "DASHFLOW-E2E-CLIPBOARD-74291"
+  type "excluded-apps" key "Meta+a"
+  type "excluded-apps" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74291"
+  type "excluded-apps" "DASHFLOW-E2E-CLIPBOARD-74292"
+  type "excluded-apps" key "Meta+a"
+  type "excluded-apps" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74292"
+  expect state clips.entries.1.text == "DASHFLOW-E2E-CLIPBOARD-74291"
+  type "excluded-apps" ""
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clippy-shelf"
+  expect state clipSelected == 0
+  type "clipboard-history" key "ArrowRight"
+  expect state clipSelected == 1
+  type "clipboard-history" key "ArrowLeft"
+  expect state clipSelected == 0
+  tap "clip-2" contextmenu
+  clock settle
+  expect tree has "pin-clip"
+  expect tree has "inspect-clip"
+  tap "pin-clip"
+  clock settle
+  expect tree has "pin-links"
+  tap "pin-links"
+  clock data
+  expect state clips.entries.0.pinned == true
+  expect state board == "clipboard"
+  type "clipboard-history" key "Tab"
+  expect state board == "links"
+  expect tree has "clip-2"
+  expect tree missing "clip-1"
+  type "clipboard-history" key "Shift+Tab"
+  expect state board == "clipboard"
+  expect tree has "clip-1"
+  type "clipboard-history" key "Shift+Tab"
+  expect state board == "code"
+  type "clipboard-history" key "Tab"
+  expect state board == "clipboard"
+  tap "add-pinboard"
+  clock settle
+  expect state addingBoard == true
+  expect tree has "board-name"
+  type "board-name" "DASHFLOW-E2E-BOARD"
+  type "board-name" key "Enter"
+  clock data
+  expect state addingBoard == false
+  expect state boards.5.name == "DASHFLOW-E2E-BOARD"
+  expect tree missing "board-name"
+  expect tree missing "clip-search"
+  type "clipboard-history" key "7"
+  clock settle
+  expect state clipSearchExpanded == true
+  expect state clipQuery == "7"
+  expect tree has "clip-search"
+  type "clip-search" key "Escape"
+  clock settle
+  expect state clipSearchExpanded == false
+  expect state clipQuery == ""
+  expect tree missing "clip-search"
+  tap "search-clipboard"
+  type "clip-search" "DASHFLOW-E2E-CLIPBOARD-74291"
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74291"
+  reload
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74292"
+  expect state clips.entries.1.text == "DASHFLOW-E2E-CLIPBOARD-74291"
+  expect state clips.entries.0.pinned == true
+  expect state boards.5.name == "DASHFLOW-E2E-BOARD"
