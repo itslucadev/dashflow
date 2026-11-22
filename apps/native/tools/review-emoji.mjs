@@ -11,11 +11,12 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
 import { open } from "../../../../exact/scripts/agent-session.mjs";
+import { padApp, padBinary, padPattern, tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
 const dir = path.resolve(native, "../../captures/parity/2026-11-14-emoji");
 mkdirSync(dir, { recursive: true });
-const bundle = "/tmp/DashflowParityPad.app/Contents";
+const bundle = path.join(padApp, "Contents");
 mkdirSync(path.join(bundle, "MacOS"), { recursive: true });
 writeFileSync(
   path.join(bundle, "Info.plist"),
@@ -26,33 +27,21 @@ execFileSync("swiftc", [
   "-o",
   path.join(bundle, "MacOS/ParityPad"),
 ]);
-const backup = "/tmp/dashflow-emoji-clipboard.json";
-const output = "/tmp/dashflow-parity-pad.txt";
+const backup = path.join(tmp, "emoji-clipboard.json");
+const output = path.join(tmp, "parity-pad.txt");
 execFileSync("swift", [
   path.resolve(native, "tools/preserve-clipboard.swift"),
   "save",
   backup,
 ]);
 try {
-  execFileSync(
-    "pkill",
-    [
-      "-TERM",
-      "-f",
-      "^/tmp/DashflowParityPad.app/Contents/MacOS/ParityPad( |$)",
-    ],
-    { stdio: "ignore" }
-  );
+  execFileSync("pkill", ["-TERM", "-f", padPattern], { stdio: "ignore" });
 } catch (error) {
   if (error.status !== 1) {
     throw error;
   }
 }
-const pad = spawn(
-  "/tmp/DashflowParityPad.app/Contents/MacOS/ParityPad",
-  [output],
-  { stdio: "ignore" }
-);
+const pad = spawn(padBinary, [output], { stdio: "ignore" });
 await wait(400);
 const options = {
   app: native,
@@ -241,7 +230,7 @@ try {
   checks.push(
     "Cmd+minus changes the session density; Cmd+0 restores the saved column count"
   );
-  execFileSync("/usr/bin/open", ["-a", "/tmp/DashflowParityPad.app"]);
+  execFileSync("/usr/bin/open", ["-a", padApp]);
   await wait(200);
   await tray("tray-characters");
   await s.type("tool-search", "waving hand");

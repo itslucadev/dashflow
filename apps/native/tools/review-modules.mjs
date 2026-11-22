@@ -4,11 +4,12 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 
 import { open } from "../../../../exact/scripts/agent-session.mjs";
+import { tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
 const dir = path.resolve(native, ".exact/artifacts/tools");
 mkdirSync(dir, { recursive: true });
-const fixture = `/tmp/dashflow-tools-e2e-${Date.now()}`;
+const fixture = path.join(tmp, `e2e-${Date.now()}`);
 mkdirSync(path.join(fixture, "project", "node_modules"), { recursive: true });
 mkdirSync(path.join(fixture, "notes"), { recursive: true });
 writeFileSync(
@@ -29,7 +30,7 @@ const options = {
   size: [758, 64],
   storage: `tools-${Date.now()}`,
 };
-const clipboardBackup = "/tmp/dashflow-tools-clipboard-backup.json";
+const clipboardBackup = path.join(tmp, "tools-clipboard-backup.json");
 if (!existsSync(clipboardBackup)) {
   execFileSync("swift", [
     path.resolve(native, "tools/preserve-clipboard.swift"),
@@ -292,7 +293,7 @@ try {
   );
   writeFileSync(path.join(dir, "journal.json"), JSON.stringify(await s.logs()));
   await s.close();
-  const backup = "/tmp/dashflow-tools-clipboard-backup.json";
+  const backup = clipboardBackup;
   if (existsSync(backup)) {
     const current = execFileSync("/usr/bin/pbpaste", { encoding: "utf-8" });
     if (current === "😀" || current === "DASHFLOW-E2E-CLIPBOARD-74291") {

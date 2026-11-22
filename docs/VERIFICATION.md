@@ -87,7 +87,7 @@ CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun exact.mjs mac
 CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun tools/review-modules.mjs
 ```
 
-The native run creates its own `/tmp/dashflow-tools-e2e-*` project and notes folder, configures these through real settings controls, and uses isolated app storage. It verifies search/exclusions, Finder reveal, Markdown autosave and native restart persistence, Unicode search/pinning/copy, installed settings pane discovery, system action confirmation/cancellation and actual permission status. Hardware typing checks File Search's initial focus. No power/session/destructive system command is executed and no OS permission grant is changed.
+The native run creates its own `$TMPDIR/dashflow-tools/e2e-*` project and notes folder, configures these through real settings controls, and uses isolated app storage. It verifies search/exclusions, Finder reveal, Markdown autosave and native restart persistence, Unicode search/pinning/copy, installed settings pane discovery, system action confirmation/cancellation and actual permission status. Hardware typing checks File Search's initial focus. No power/session/destructive system command is executed and no OS permission grant is changed.
 
 Screenshots, the journal and the repeatable report are in `apps/native/.exact/artifacts/tools/`. The clipboard is backed up with all its representations and restored only if it still contains the run's own marker or Unicode character. A newer user copy is preserved. Tests do not claim live Markdown formatting, OCR, iCloud sync between two real Macs, all Tinycast system actions, or successful execution of untested Automation/power commands.
 

@@ -1,4 +1,6 @@
 import AppKit
+// Backups hold the real clipboard (possibly secrets): create every file owner-only from the start.
+umask(0o077)
 let file = URL(fileURLWithPath: CommandLine.arguments[2])
 let board = NSPasteboard.general
 if CommandLine.arguments[1] == "save" {

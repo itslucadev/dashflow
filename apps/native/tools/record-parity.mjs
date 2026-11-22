@@ -6,6 +6,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 // Real native recordings. Each paired clip uses the same timed input sequence.
 import { open } from "../../../../exact/scripts/agent-session.mjs";
+import { padApp, padBinary, padPattern, tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
 const dir = path.resolve(native, "../../captures/parity/2026-11-14-emoji");
@@ -47,25 +48,15 @@ const bounds = (name, width) =>
     )
   );
 try {
-  execFileSync(
-    "pkill",
-    [
-      "-TERM",
-      "-f",
-      "^/tmp/DashflowParityPad.app/Contents/MacOS/ParityPad( |$)",
-    ],
-    { stdio: "ignore" }
-  );
+  execFileSync("pkill", ["-TERM", "-f", padPattern], { stdio: "ignore" });
 } catch (error) {
   if (error.status !== 1) {
     throw error;
   }
 }
-const pad = spawn(
-  "/tmp/DashflowParityPad.app/Contents/MacOS/ParityPad",
-  ["/tmp/dashflow-parity-video-pad.txt"],
-  { stdio: "ignore" }
-);
+const pad = spawn(padBinary, [path.join(tmp, "parity-video-pad.txt")], {
+  stdio: "ignore",
+});
 await wait(400);
 let recorder;
 let session;
@@ -156,7 +147,7 @@ const emojiActions = () => [
 try {
   if (part === "emoji" || part === "emoji-dashflow") {
     if (part === "emoji") {
-      execFileSync("/usr/bin/open", ["-a", "/tmp/DashflowParityPad.app"]);
+      execFileSync("/usr/bin/open", ["-a", padApp]);
       await wait(200);
       key(49, "control down, command down");
       await wait(600);
@@ -177,7 +168,7 @@ try {
       );
     }
     await beginOwn();
-    execFileSync("/usr/bin/open", ["-a", "/tmp/DashflowParityPad.app"]);
+    execFileSync("/usr/bin/open", ["-a", padApp]);
     await wait(200);
     await tray("tray-characters");
     await record("dashflow-emoji", bounds("Dashflow", 750), 26, emojiActions());
