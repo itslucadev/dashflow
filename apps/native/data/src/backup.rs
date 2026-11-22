@@ -30,6 +30,10 @@ const CLIPS: &str = "clipboard/clips.jsonl";
 const BOARDS: &str = "clipboard/boards.json";
 const NOTES: &str = "notes/";
 const LEARNING: &str = "learning/characters.json";
+/// The most one entry may inflate to; Dashflow never writes more. Clips stream line by line, and
+/// one line holds at most one clip (64 MiB, base64 inflated).
+const ENTRY_LIMIT: u64 = 64 * 1024 * 1024;
+const CLIP_LINE_LIMIT: u64 = 128 * 1024 * 1024;
 
 /// Where each store lives; the app passes its real directories, tests temporary ones.
 pub(crate) struct Stores {
@@ -314,7 +318,8 @@ fn open_archive(file: &Path) -> Result<(Archive, Json), String> {
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|_| DAMAGED.to_string())?;
         let name = entry.name().map_err(|_| DAMAGED.to_string())?;
-        if !contained(&name) || entry.is_symlink() {
+        let limit = if name == CLIPS { u64::MAX } else { ENTRY_LIMIT };
+        if !contained(&name) || entry.is_symlink() || entry.size() > limit {
             return Err(DAMAGED.into());
         }
     }
@@ -339,10 +344,15 @@ fn read(archive: &mut Archive, name: &str) -> Result<Option<Vec<u8>>, String> {
         Err(zip::result::ZipError::FileNotFound) => return Ok(None),
         Err(_) => return Err(DAMAGED.into()),
     };
+    // The declared size was checked on opening; this holds a header that lies about it.
     let mut data = Vec::new();
-    entry
+    (&mut entry)
+        .take(ENTRY_LIMIT + 1)
         .read_to_end(&mut data)
         .map_err(|_| DAMAGED.to_string())?;
+    if data.len() as u64 > ENTRY_LIMIT {
+        return Err(DAMAGED.into());
+    }
     Ok(Some(data))
 }
 
@@ -385,12 +395,25 @@ fn import_clips(
         Err(_) => return Err(DAMAGED.into()),
     };
     let mut added = Vec::new();
-    for line in BufReader::new(entry).lines() {
-        let line = line.map_err(|_| DAMAGED.to_string())?;
+    let mut reader = BufReader::new(entry);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        let read = (&mut reader)
+            .take(CLIP_LINE_LIMIT + 1)
+            .read_until(b'\n', &mut line)
+            .map_err(|_| DAMAGED.to_string())?;
+        if read == 0 {
+            break;
+        }
+        if read as u64 > CLIP_LINE_LIMIT {
+            return Err(DAMAGED.into());
+        }
+        let line = std::str::from_utf8(&line).map_err(|_| DAMAGED.to_string())?;
         if line.trim().is_empty() {
             continue;
         }
-        let clip: Json = serde_json::from_str(&line).map_err(|_| DAMAGED.to_string())?;
+        let clip: Json = serde_json::from_str(line).map_err(|_| DAMAGED.to_string())?;
         let text = |key: &str| clip[key].as_str().unwrap_or_default().to_string();
         let int = |key: &str| clip[key].as_i64().unwrap_or_default();
         let (Some(captured), Some(kind)) = (clip["captured"].as_i64(), clip["kind"].as_str())
@@ -898,5 +921,29 @@ mod tests {
         );
         assert!(!root.join("escaped.md").exists());
         assert!(!target.notes.join("escaped.md").exists());
+    }
+
+    #[test]
+    fn an_entry_that_inflates_past_its_cap_is_refused() {
+        let root = scratch("bomb");
+        let target = stores(&root.join("b"));
+        let file = root.join("bomb.dashflow");
+        let huge = vec![b'a'; 65 * 1024 * 1024];
+        zip(
+            &file,
+            &[
+                (
+                    "manifest.json",
+                    br#"{"format":"dashflow-backup","version":1}"#,
+                ),
+                ("notes/Huge.md", &huge),
+            ],
+        );
+        assert!(std::fs::metadata(&file).unwrap().len() < 1024 * 1024);
+        assert_eq!(
+            import(&target, &file, &ALL, "forever").unwrap_err(),
+            "This file isn't a Dashflow backup, or it's damaged."
+        );
+        assert!(!target.notes.join("Huge.md").exists());
     }
 }
