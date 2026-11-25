@@ -33,7 +33,7 @@ test "module preferences survive a restart and can be enabled again"
   tap "settings"
   clock data
   clock +350 real
-  tap "settings-Modules"
+  tap "settings-Navigation"
   tap "toggle-switcher"
   expect state switcherEnabled == false
   type "tinycast-settings" key "Escape"
@@ -49,7 +49,7 @@ test "module preferences survive a restart and can be enabled again"
   clock data
   clock +350 real
   expect tree has "tinycast-settings"
-  tap "settings-Modules"
+  tap "settings-Navigation"
   tap "toggle-switcher"
   expect state switcherEnabled == true
   type "tinycast-settings" key "Escape"

@@ -1,5 +1,6 @@
 use EmojiCell, Character from "./emoji-cell.contract"
 use ShortcutButton from "./shortcuts.contract"
+use FeatureSwitch from "./feature-switch.contract"
 use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts"
 use loginItemStatus, registerLoginItem, unregisterLoginItem, openLoginItemSettings, LoginItemStatus from "@exact/login-item"
 
@@ -2887,10 +2888,10 @@ component Dashflow
             scroll flex=1 min-height=0
               column gap=2
                 text "General" padding="12px 10px 4px" font-size=11 font-weight=600 color="-exact-secondary-label"
-                for name in ["General", "Modules", "Sync & Backup"] key=name
+                for name in ["General", "Sync & Backup"] key=name
                   if settingsQuery == "" or name.toLowerCase().includes(settingsQuery.toLowerCase())
                     row press=setTab(name) testId=`settings-${name}` padding="4px 8px" gap=8 align-items="center" border-radius=6 background-color=(settingsTab == name ? "AccentColor" : "transparent")
-                      image (name == "General" ? "symbol:sf/switch.2" : name == "Sync & Backup" ? "symbol:sf/arrow.triangle.2.circlepath.icloud" : "symbol:sf/square.grid.2x2") width=22 height=22 padding=4 box-sizing="border-box" border-radius=6 background-color="light-dark(#ff800014,#ff800020)" color=(settingsTab == name ? "light-dark(#ffffff,#ffffff)" : "AccentColor")
+                      image (name == "General" ? "symbol:sf/switch.2" : "symbol:sf/arrow.triangle.2.circlepath.icloud") width=22 height=22 padding=4 box-sizing="border-box" border-radius=6 background-color="light-dark(#ff800014,#ff800020)" color=(settingsTab == name ? "light-dark(#ffffff,#ffffff)" : "AccentColor")
                       text name font-size=13 color=(settingsTab == name ? "light-dark(#ffffff,#ffffff)" : "-exact-label")
                 text "Features" padding="16px 10px 4px" font-size=11 font-weight=600 color="-exact-secondary-label"
                 for name in ["Applications", "Navigation", "Clipboard", "File Search", "Notes", "Emoji & Symbols", "Keystrokes", "System Settings", "System Actions"] key=name
@@ -2983,37 +2984,6 @@ component Dashflow
                   row
                     text "Drag to move the launcher" font-size=13 flex=1
                     input type="checkbox" switch checked=paletteDraggable change=setDraggable testId="draggable" aria-label="Drag to move the launcher"
-              else if settingsTab == "Modules"
-                section
-                  header
-                    text "Modules"
-                  row
-                    text "Enable Applications" font-size=13 flex=1
-                    input type="checkbox" switch checked=launcherEnabled change=toggleLauncher testId="toggle-launcher" aria-label="Enable Applications"
-                  row
-                    text "Window Switching" font-size=13 flex=1
-                    input type="checkbox" switch checked=switcherEnabled change=toggleSwitcher testId="toggle-switcher" aria-label="Window Switching"
-                  row
-                    text "Clipboard History" font-size=13 flex=1
-                    input type="checkbox" switch checked=clipboardEnabled change=toggleClipboard testId="toggle-clipboard" aria-label="Clipboard History"
-                  row
-                    text "File Search" font-size=13 flex=1
-                    input type="checkbox" switch checked=filesEnabled change=toggleFiles testId="toggle-files" aria-label="File Search"
-                  row
-                    text "Notes" font-size=13 flex=1
-                    input type="checkbox" switch checked=notesEnabled change=toggleNotes testId="toggle-notes" aria-label="Notes"
-                  row
-                    text "Emoji & Symbols" font-size=13 flex=1
-                    input type="checkbox" switch checked=charactersEnabled change=toggleCharacters testId="toggle-characters" aria-label="Emoji & Symbols"
-                  row
-                    text "System Settings" font-size=13 flex=1
-                    input type="checkbox" switch checked=systemSettingsEnabled change=toggleSystemSettings testId="toggle-system-settings" aria-label="System Settings"
-                  row
-                    text "System Actions" font-size=13 flex=1
-                    input type="checkbox" switch checked=systemActionsEnabled change=toggleSystemActions testId="toggle-system-actions" aria-label="System Actions"
-                  row
-                    text "Keystrokes" font-size=13 flex=1
-                    input type="checkbox" switch checked=keycastEnabled change=toggleKeycast testId="module-keycast" aria-label="Keystrokes"
               else if settingsTab == "Sync & Backup"
                 section
                   header
@@ -3058,7 +3028,7 @@ component Dashflow
                   row
                     text "Appearance settings" font-size=13 flex=1
                   footer
-                    text "Stays on this Mac: shortcuts, enabled modules, folders and paths, hidden and excluded apps."
+                    text "Stays on this Mac: shortcuts, enabled features, folders and paths, hidden and excluded apps."
                 section
                   header
                     text "Export"
@@ -3159,11 +3129,10 @@ component Dashflow
                   input id="raycast-open" display="none" change=raycastPicked cancel=ignorePick
               else if settingsTab == "Keystrokes"
                 section
+                  FeatureSwitch(title="Enable Keystrokes", subtitle="Shows the keys you press on screen.", symbol="symbol:sf/keyboard", enabled=keycastEnabled, toggle=toggleKeycast, control="toggle-keycast")
+                section
                   header
                     text "Keystrokes"
-                  row
-                    text "Show keystrokes on screen" font-size=13 flex=1
-                    input type="checkbox" switch checked=keycastEnabled change=toggleKeycast testId="toggle-keycast" aria-label="Show keystrokes on screen"
                   row
                     text "Toggle Keystrokes" font-size=13 flex=1
                     ShortcutButton(identity="keycast", keys=keycastKeys, begin=beginShortcut)
@@ -3298,6 +3267,8 @@ component Dashflow
                     text "All keystrokes can reveal what you type. macOS Secure Input pauses the overlay; normal text fields are still visible. Turn it off before entering sensitive text."
               else if settingsTab == "Applications"
                 section
+                  FeatureSwitch(title="Enable Applications", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:sf/square.grid.2x2", enabled=launcherEnabled, toggle=toggleLauncher, control="toggle-launcher")
+                section
                   header
                     text "Applications"
                   row
@@ -3310,6 +3281,8 @@ component Dashflow
                       button appearance="none" press=toggleAppFavorite(app.id) aria-label=`Favorite ${app.title}`
                         image (favorites.includes(app.id) ? "symbol:star-fill" : "symbol:star") width=14 height=14
               else if settingsTab == "Navigation"
+                section
+                  FeatureSwitch(title="Enable Navigation", subtitle="Switch between open windows.", symbol="symbol:sf/rectangle.3.group", enabled=switcherEnabled, toggle=toggleSwitcher, control="toggle-switcher")
                 section
                   header
                     text "Appearance"
@@ -3344,9 +3317,6 @@ component Dashflow
                 section
                   header
                     text "Window Switching"
-                  row
-                    text "Enable Window Switching" font-size=13 flex=1
-                    input type="checkbox" switch checked=switcherEnabled change=toggleSwitcher testId="toggle-switcher" aria-label="Window Switching"
                   row gap=16
                     text "Show Switcher" font-size=13 flex=1
                     ShortcutButton(identity="switcher", keys=switcherKeys, begin=beginShortcut)
@@ -3518,11 +3488,10 @@ component Dashflow
                     text "Matches apps whose bundle identifier starts with the text. Ignoring the shortcut switches Show Switcher off while that app is frontmost."
               else if settingsTab == "Clipboard"
                 section
+                  FeatureSwitch(title="Enable Clipboard History", subtitle="Keep copied items ready to reuse.", symbol="symbol:sf/doc.on.clipboard", enabled=clipboardEnabled, toggle=toggleClipboard, control="toggle-clipboard")
+                section
                   header
                     text "Clipboard History"
-                  row
-                    text "Enable Clipboard History" font-size=13 flex=1
-                    input type="checkbox" switch checked=clipboardEnabled change=toggleClipboard testId="toggle-clipboard" aria-label="Clipboard History"
                   row gap=16
                     text "Show Clipboard" font-size=13 flex=1
                     ShortcutButton(identity="clipboard", keys=clipboardKeys, begin=beginShortcut)
@@ -3628,6 +3597,8 @@ component Dashflow
                     text "Bundle identifiers, separated by commas. Content from these apps is never recorded from now on. Excluding an app keeps what is already saved; Remove deletes it. History stays local."
               else if settingsTab == "File Search"
                 section
+                  FeatureSwitch(title="Enable File Search", subtitle="Search files in the folders you choose.", symbol="symbol:sf/folder", enabled=filesEnabled, toggle=toggleFiles, control="toggle-files")
+                section
                   header
                     text "File Search"
                   row
@@ -3653,6 +3624,8 @@ component Dashflow
                     text "Folder paths are separated by commas. Hidden files, app bundles and build dependencies are skipped. Search matches names and paths. The index stays in memory; refresh after adding or moving files."
               else if settingsTab == "Notes"
                 section
+                  FeatureSwitch(title="Enable Notes", subtitle="Plain Markdown in a floating editor.", symbol="symbol:sf/note.text", enabled=notesEnabled, toggle=toggleNotes, control="toggle-notes")
+                section
                   header
                     text "Notes"
                   row
@@ -3666,6 +3639,8 @@ component Dashflow
                   footer
                     text "Plain Markdown files. Edits save locally as you type. The first line becomes the title. Existing notes stay in their original folder when you change this path."
               else if settingsTab == "Emoji & Symbols"
+                section
+                  FeatureSwitch(title="Enable Emoji & Symbols", subtitle="Search and insert emoji and symbols.", symbol="symbol:emoji", enabled=charactersEnabled, toggle=toggleCharacters, control="toggle-characters")
                 section
                   header
                     text "Commands"
@@ -3696,6 +3671,12 @@ component Dashflow
                       option value="4" "👋🏾 Medium Dark"
                       option value="5" "👋🏿 Dark"
               else if settingsTab == "System Settings" or settingsTab == "System Actions"
+                if settingsTab == "System Settings"
+                  section
+                    FeatureSwitch(title="Enable System Settings", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:settings", enabled=systemSettingsEnabled, toggle=toggleSystemSettings, control="toggle-system-settings")
+                else
+                  section
+                    FeatureSwitch(title="Enable System Actions", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:sf/bolt", enabled=systemActionsEnabled, toggle=toggleSystemActions, control="toggle-system-actions")
                 section
                   header
                     text settingsTab

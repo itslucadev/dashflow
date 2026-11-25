@@ -69,7 +69,7 @@ try {
   await s.screenshot(path.join(dir, "settings-files.png"), true);
   await s.tap("settings-Notes");
   await s.type("notes-folder", path.join(fixture, "notes"));
-  await s.tap("settings-Modules");
+  await s.tap("settings-File Search");
   await s.tap("toggle-files");
   snap = await state();
   assert.equal(snap.slots.filesEnabled, false);
@@ -79,7 +79,7 @@ try {
   snap = await state();
   assert.ok(!snap.derives.entries.some((e) => e.id === "tool:files"));
   await tray("tray-settings");
-  await s.tap("settings-Modules");
+  await s.tap("settings-File Search");
   await s.tap("toggle-files");
   await s.type("tinycast-settings", { key: "Escape" });
   await s.type("search", "Search Files");
@@ -273,8 +273,8 @@ try {
   checks.push(
     "Permission screen reads actual Accessibility, Screen Recording and Full Disk Access status"
   );
-  await s.tap("settings-Modules");
-  await s.screenshot(path.join(dir, "modules.png"), true);
+  await s.tap("settings-File Search");
+  await s.screenshot(path.join(dir, "file-search-switch.png"), true);
   passed = true;
 } finally {
   writeFileSync(

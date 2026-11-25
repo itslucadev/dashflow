@@ -1,0 +1,16 @@
+// Tinycast SettingsFeatureToggleLabel: 30pt tinted tile, semibold title, secondary subtitle, master switch.
+component FeatureSwitch
+  props
+    title: string
+    subtitle: string
+    symbol: string
+    enabled: bool
+    toggle: action
+    control: string
+  view
+    row gap=10 align-items="center"
+      image symbol width=30 height=30 padding=5.5 box-sizing="border-box" border-radius=8 background-color="light-dark(#ff800019,#ff800019)" color="AccentColor" aria-hidden=true
+      column gap=2 flex=1 min-width=0
+        text title font-size=13 font-weight=600
+        text subtitle font-size=11 color="-exact-secondary-label"
+      input type="checkbox" switch checked=enabled change=toggle testId=control aria-label=title
