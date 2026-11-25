@@ -75,17 +75,16 @@ impl Panel {
         Self { panel, view }
     }
 
+    /// Swaps in the window's best capture. Until one exists the panel stays invisible, so it
+    /// never shows an empty frame or the previous window's image.
     fn set_image(&self, wid: u32) {
         let url = crate::previews::best(wid);
-        let Some(bytes) = url
+        let image = url
             .split_once(',')
             .and_then(|(_, data)| STANDARD.decode(data).ok())
-        else {
-            return;
-        };
-        if let Some(image) = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&bytes)) {
-            self.view.setImage(Some(&image));
-        }
+            .and_then(|bytes| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&bytes)));
+        self.panel.setAlphaValue(if image.is_some() { 1.0 } else { 0.0 });
+        self.view.setImage(image.as_deref());
     }
 }
 

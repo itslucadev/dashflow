@@ -123,7 +123,13 @@ pub fn pdf_thumbnail(data: &[u8]) -> Option<(Vec<u8>, usize)> {
 }
 
 pub fn app_icon(path: &std::path::Path) -> String {
+    app_icon_sized(path, 48)
+}
+
+/// An app icon rasterized at `side` pixels. The switcher's App Icons tiles draw icons at up to
+/// 150pt x 1.2 interface size on a 2x display (360px), so a 48px raster would be upscaled ~7x.
+pub fn app_icon_sized(path: &std::path::Path, side: usize) -> String {
     let image = objc2_app_kit::NSWorkspace::sharedWorkspace()
         .iconForFile(&NSString::from_str(&path.to_string_lossy()));
-    raster(&image, 48, 48)
+    raster(&image, side, side)
 }

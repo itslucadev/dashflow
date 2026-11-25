@@ -45,6 +45,7 @@ pub fn show(
     mode: &str,
     options: PanelOptions,
     window_count: usize,
+    grid: (f64, f64),
     searching: bool,
     display: Option<u32>,
 ) -> Result<(), String> {
@@ -56,7 +57,7 @@ pub fn show(
             if let Err(error) =
                 surface
                     .borrow_mut()
-                    .show(&mode, &options, window_count, searching, display)
+                    .show(&mode, &options, window_count, grid, searching, display)
             {
                 eprintln!("Dashflow surface: {error}");
             }
@@ -209,6 +210,7 @@ impl Surface {
         mode: &str,
         options: &PanelOptions,
         window_count: usize,
+        grid: (f64, f64),
         searching: bool,
         display: Option<u32>,
     ) -> Result<(), String> {
@@ -469,23 +471,15 @@ impl Surface {
                     frame.origin.y + (frame.size.height - h) / 2.0,
                 )
             }
-            "windows-icons" => {
-                let w = (frame.size.width * 0.6).min(r(1000.0));
-                let h = r(196.0);
+            "windows-icons" | "windows" => {
+                // AltTab app-icons and thumbnails: switcher::grid sized the panel from the
+                // tiles; only the screen bounds it here.
+                let w = grid.0.min(frame.size.width).max(1.0);
+                let h = grid.1.min(frame.size.height).max(1.0);
                 (
                     w,
                     h,
-                    r(30.0),
-                    frame.origin.y + (frame.size.height - h) / 2.0,
-                )
-            }
-            "windows" => {
-                let w = (frame.size.width * 0.75).min(r(1120.0));
-                let h = r(310.0);
-                (
-                    w,
-                    h,
-                    r(43.0),
+                    if mode == "windows" { r(43.0) } else { r(75.0) },
                     frame.origin.y + (frame.size.height - h) / 2.0,
                 )
             }

@@ -2,8 +2,8 @@
 //!
 //! macOS has no public API for Mission Control Spaces, so this calls the same private
 //! WindowServer functions Switchy does (`CGSCopyManagedDisplaySpaces`,
-//! `CGSCopyWindowsWithOptionsAndTags`, `CGSCopyActiveMenuBarDisplayIdentifier`) plus
-//! `_AXUIElementGetWindow`. Each is looked up with `dlsym`, so a macOS release that drops one
+//! `CGSCopyWindowsWithOptionsAndTags`, `CGSCopyActiveMenuBarDisplayIdentifier`,
+//! `CGSHWCaptureWindowList`) plus `_AXUIElementGetWindow`. Each is looked up with `dlsym`, so a macOS release that drops one
 //! degrades to "no Space information" (every Space filter then lets windows through) instead of
 //! failing to launch. This is the second deliberate exception to `macos.rs`'s public-API-only
 //! rule, next to `hotkey.rs`.
@@ -35,6 +35,10 @@ type CopyWindows =
     unsafe extern "C" fn(u32, u32, CFArrayRef, u32, *mut u64, *mut u64) -> CFArrayRef;
 type MenuBarDisplay = unsafe extern "C" fn(u32) -> CFStringRef;
 type AxWindow = unsafe extern "C" fn(*const c_void, *mut u32) -> i32;
+type CaptureWindows = unsafe extern "C" fn(u32, *mut u32, u32, u32) -> CFArrayRef;
+
+/// Switchy's `CGSWindowCaptureOptions`: ignoreGlobalClipShape | bestResolution | fullSize.
+const CAPTURE_OPTIONS: u32 = (1 << 11) | (1 << 8) | (1 << 19);
 
 fn symbol<T: Copy>(name: &std::ffi::CStr) -> Option<T> {
     debug_assert_eq!(std::mem::size_of::<T>(), std::mem::size_of::<*mut c_void>());
@@ -43,6 +47,25 @@ fn symbol<T: Copy>(name: &std::ffi::CStr) -> Option<T> {
     let found = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
     // SAFETY: `T` is a function pointer, the same size as the non-null address checked here.
     (!found.is_null()).then(|| unsafe { std::mem::transmute_copy::<*mut c_void, T>(&found) })
+}
+
+/// A full Retina frame of one window from WindowServer, Switchy's
+/// `WindowCaptureScreenshotsPrivateApi.oneTimeCapture`. Unlike ScreenCaptureKit it also captures
+/// windows on another Space, in an inactive fullscreen Space, or minimized.
+pub fn capture(wid: u32) -> Option<objc2_core_foundation::CFRetained<objc2_core_graphics::CGImage>> {
+    let connection: MainConnection = symbol(c"CGSMainConnectionID")?;
+    let capture: CaptureWindows = symbol(c"CGSHWCaptureWindowList")?;
+    let mut wid = wid;
+    // SAFETY: One window id in, a Create-rule CFArray of CGImages (or null) out.
+    let raw = unsafe { capture(connection(), &mut wid, 1, CAPTURE_OPTIONS) };
+    if raw.is_null() {
+        return None;
+    }
+    let list = unsafe { CFArray::<*const c_void>::wrap_under_create_rule(raw) };
+    let first = *list.iter().next()?;
+    let image = std::ptr::NonNull::new(first as *mut objc2_core_graphics::CGImage)?;
+    // SAFETY: The item is a CGImage owned by `list`; retaining it outlives the array.
+    Some(unsafe { objc2_core_foundation::CFRetained::retain(image) })
 }
 
 /// The window id behind an Accessibility window element, if the private call exists.
@@ -207,4 +230,171 @@ pub fn active_menu_bar_display() -> Option<String> {
     // SAFETY: Create-rule CFString return; null means none.
     let raw = unsafe { active(connection()) };
     (!raw.is_null()).then(|| unsafe { CFString::wrap_under_create_rule(raw) }.to_string())
+}
+
+/// Below this size a layer-0 WindowServer surface is a popover, sheet shadow or helper rather
+/// than a window worth a tile.
+const MIN_WINDOW_SIDE: f64 = 100.0;
+
+/// WindowServer facts about one painted surface, Switchy's `PhysicalSurface`.
+#[derive(Clone, Copy, Debug)]
+pub struct Surface {
+    pub level: i64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Every WindowServer surface by wid, and each regular app's normal-layer windows on any Space by
+/// owner pid. Unlike `AXWindows`, the latter also names windows on other Spaces and in fullscreen
+/// Spaces.
+#[derive(Default)]
+pub struct Owned {
+    pub by_owner: HashMap<i32, Vec<u32>>,
+    pub surfaces: HashMap<u32, Surface>,
+}
+
+pub fn windows_by_owner(spaces: &Spaces) -> Owned {
+    use core_graphics::window::{copy_window_info, kCGNullWindowID, kCGWindowListOptionAll};
+    let mut owned = Owned {
+        by_owner: HashMap::new(),
+        surfaces: HashMap::new(),
+    };
+    let Some(list) = copy_window_info(kCGWindowListOptionAll, kCGNullWindowID) else {
+        return owned;
+    };
+    for dict in list.iter() {
+        // SAFETY: Items of the window list are CFDictionaries owned by `list`.
+        let dict = unsafe {
+            CFDictionary::<*const c_void, *const c_void>::wrap_under_get_rule(*dict as _)
+        };
+        let field = |key: &str| dictionary_get(&dict, key).and_then(|v| number(&v));
+        let (Some(pid), Some(wid), Some(level)) = (
+            field("kCGWindowOwnerPID"),
+            field("kCGWindowNumber"),
+            field("kCGWindowLayer"),
+        ) else {
+            continue;
+        };
+        let wid = wid as u32;
+        let side = |bounds: &CFDictionary<*const c_void, *const c_void>, key: &str| {
+            dictionary_get(bounds, key)
+                .and_then(|v| v.downcast::<CFNumber>())
+                .and_then(|n| n.to_f64())
+                .unwrap_or(0.0)
+        };
+        let (width, height) = dictionary_get(&dict, "kCGWindowBounds")
+            .and_then(|v| v.downcast::<CFDictionary>())
+            .map(|b| (side(&b, "Width"), side(&b, "Height")))
+            .unwrap_or((0.0, 0.0));
+        owned.surfaces.insert(
+            wid,
+            Surface {
+                level,
+                width,
+                height,
+            },
+        );
+        if level != 0 || spaces.of_window(wid).is_empty() {
+            continue;
+        }
+        if width >= MIN_WINDOW_SIDE && height >= MIN_WINDOW_SIDE {
+            owned.by_owner.entry(pid as i32).or_default().push(wid);
+        }
+    }
+    owned
+}
+
+/// Accessibility facts about a window element, Switchy's `SemanticSurface`.
+pub struct Semantic<'a> {
+    pub role: &'a str,
+    pub subrole: &'a str,
+    pub title: &'a str,
+    pub main: bool,
+    pub fullscreen: bool,
+}
+
+/// Whether a window element is somewhere to switch to: Switchy's `WindowAdmissionResolver` for
+/// discovery. Rules are ordered by authority. A floating panel or system dialog never is. Above the
+/// normal level only a fullscreen or `AXMain` surface is (menu bar strips, HUDs and a fullscreen
+/// Space's black backdrop are not). `AXMain` and `AXStandardWindow` are, a dialog only titled, and a
+/// custom window root only titled and substantial.
+pub fn admitted(surface: Option<Surface>, semantic: &Semantic) -> bool {
+    const MIN_WIDTH: f64 = 100.0;
+    const MIN_HEIGHT: f64 = 50.0;
+    // Without WindowServer facts (no Spaces snapshot) the semantics decide alone.
+    let surface = surface.unwrap_or(Surface {
+        level: 0,
+        width: MIN_WIDTH,
+        height: MIN_HEIGHT,
+    });
+    if matches!(semantic.subrole, "AXFloatingWindow" | "AXSystemDialog") {
+        return false;
+    }
+    if !(surface.level == 0 || semantic.fullscreen || semantic.main) {
+        return false;
+    }
+    let window = semantic.role == "AXWindow";
+    let titled = !semantic.title.is_empty();
+    match semantic.subrole {
+        _ if window && semantic.main => true,
+        "AXStandardWindow" => true,
+        "AXDialog" => titled,
+        _ => window && titled && surface.width >= MIN_WIDTH && surface.height >= MIN_HEIGHT,
+    }
+}
+
+type RemoteToken = unsafe extern "C" fn(core_foundation::data::CFDataRef) -> *const c_void;
+
+/// Switchy's `windowsByBruteForce` time budget per app.
+const BRUTE_FORCE_BUDGET: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The Accessibility window elements for `wids` of `pid` that `AXWindows` hides (other Spaces).
+/// There is no wid to element API, so this walks the app's element ids through
+/// `_AXUIElementCreateWithRemoteToken`, as Switchy does, until every wid is found or the budget
+/// runs out. A descendant reports its window's wid too, so only `AXWindow` roots count.
+/// Starts at element id `from` and returns where it stopped, so a retry resumes instead of
+/// walking the same dead prefix again (a long-lived app keeps its windows at high ids).
+pub fn windows_by_brute_force(
+    pid: i32,
+    wids: &HashSet<u32>,
+    from: u64,
+) -> (HashMap<u32, CFType>, u64) {
+    use core_foundation::data::CFData;
+    let mut found = HashMap::new();
+    let Some(create) = symbol::<RemoteToken>(c"_AXUIElementCreateWithRemoteToken") else {
+        return (found, from);
+    };
+    if wids.is_empty() {
+        return (found, from);
+    }
+    // 20 bytes: pid, 0, magic "coco", then the 64-bit element id.
+    let mut token = [0u8; 20];
+    token[0..4].copy_from_slice(&pid.to_ne_bytes());
+    token[8..12].copy_from_slice(&0x636f636fi32.to_ne_bytes());
+    let started = std::time::Instant::now();
+    let mut id = from;
+    while found.len() < wids.len() && started.elapsed() < BRUTE_FORCE_BUDGET {
+        token[12..20].copy_from_slice(&id.to_ne_bytes());
+        id += 1;
+        let data = CFData::from_buffer(&token);
+        // SAFETY: The token is a valid CFData; the result follows the Create rule.
+        let raw = unsafe { create(data.as_concrete_TypeRef()) };
+        if raw.is_null() {
+            continue;
+        }
+        let element = unsafe { CFType::wrap_under_create_rule(raw) };
+        let Some(wid) = window_id(element.as_CFTypeRef()) else {
+            continue;
+        };
+        if !wids.contains(&wid) || found.contains_key(&wid) {
+            continue;
+        }
+        let role = crate::macos::attribute(element.as_CFTypeRef(), "AXRole")
+            .and_then(|v| v.downcast::<CFString>())
+            .map(|s| s.to_string());
+        if role.as_deref() == Some("AXWindow") {
+            found.insert(wid, element);
+        }
+    }
+    (found, id)
 }

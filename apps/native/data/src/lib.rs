@@ -125,11 +125,49 @@ fn catalog_value(entries: Vec<Value>, notice: &str) -> Value {
 
 /// The launcher and window catalog: entries, a notice and the index the window switcher selects
 /// first (`-1` leaves the default of the second tile).
+/// Launcher entries leave the window tile geometry at zero.
 fn catalog_pick(entries: Vec<Value>, notice: &str, pick: i64) -> Value {
+    let entries = entries
+        .into_iter()
+        .map(|entry| match entry {
+            Value::Record(fields) => {
+                let mut fields = fields.to_vec();
+                fields.resize(11, Value::Number(0.0));
+                Value::record(fields)
+            }
+            other => other,
+        })
+        .collect();
     Value::record(vec![
         Value::list(entries),
         Value::str(notice),
         Value::Number(pick as f64),
+        Value::Number(0.0),
+        Value::Number(0.0),
+        Value::Number(0.0),
+        Value::Number(0.0),
+        Value::Number(0.0),
+    ])
+}
+
+/// The window catalog with AltTab's grid geometry: tile height, icon and label size, and the
+/// tile area inside the panel padding.
+#[cfg(target_os = "macos")]
+fn catalog_grid(
+    entries: Vec<Value>,
+    notice: &str,
+    pick: i64,
+    grid: &switcher::grid::Layout,
+) -> Value {
+    Value::record(vec![
+        Value::list(entries),
+        Value::str(notice),
+        Value::Number(pick as f64),
+        Value::Number(grid.tile_height),
+        Value::Number(grid.icon),
+        Value::Number(grid.font),
+        Value::Number(grid.grid_width),
+        Value::Number(grid.grid_height),
     ])
 }
 
@@ -316,24 +354,26 @@ impl DataSource for Dashflow {
                         options.animate = false;
                         options.resize = true;
                     }
-                    let (count, searching, display) = if mode.starts_with("windows") {
+                    let (count, grid, searching, display) = if mode.starts_with("windows") {
                         let config =
                             switcher::Config::read(args.get(2)).map_err(DataError::BadArguments)?;
                         let query = args.get(3).and_then(Value::as_str).unwrap_or_default();
-                        let count = if mode == "windows" {
-                            0
-                        } else {
-                            self.native.windows(query, &config);
-                            self.native.window_count()
-                        };
+                        self.native.windows(query, &config);
                         // Chosen here, off the main thread, from CoreGraphics; surface.rs maps it
                         // to an NSScreen on the main thread.
                         let display = switcher::screen::choose(&config.screen_choice).map(|d| d.id);
-                        (count, !query.is_empty(), display)
+                        (
+                            self.native.window_count(),
+                            self.native.grid_size(),
+                            !query.is_empty(),
+                            display,
+                        )
                     } else {
-                        (0, false, None)
+                        (0, (0.0, 0.0), false, None)
                     };
-                    reply(surface::show(mode, options, count, searching, display))
+                    reply(surface::show(
+                        mode, options, count, grid, searching, display,
+                    ))
                 }
                 #[cfg(not(target_os = "macos"))]
                 {

@@ -1,4 +1,5 @@
-//! ScreenCaptureKit window thumbnails. No prompt, capture or polling without permission.
+//! ScreenCaptureKit window thumbnails, with WindowServer's private capture for windows SCK cannot
+//! reach (other Spaces, inactive fullscreen Spaces, minimized). No prompt, capture or polling without permission.
 //!
 //! This follows Switchy's thumbnail cache (`ThumbnailsStore`, `Window.refreshThumbnail`):
 //!
@@ -14,9 +15,9 @@
 //! - after the switcher closes and stays idle, the full-size cache is dropped and the rest trimmed.
 use block2::RcBlock;
 use objc2::AllocAnyThread;
-use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep};
+use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
 use objc2_core_graphics::CGImage;
-use objc2_foundation::{NSDictionary, NSError};
+use objc2_foundation::{NSDictionary, NSError, NSSize};
 use objc2_screen_capture_kit::{
     SCContentFilter, SCScreenshotManager, SCShareableContent, SCStreamConfiguration, SCWindow,
 };
@@ -297,16 +298,15 @@ fn fetch(jobs: Vec<Job>) {
     }
     let completion = RcBlock::new(
         move |content: *mut SCShareableContent, _error: *mut NSError| {
-            let Some(content) = (unsafe { content.as_ref() }) else {
-                return;
-            };
-            let windows = unsafe { content.windows() };
+            let windows = unsafe { content.as_ref() }.map(|content| unsafe { content.windows() });
             for job in &jobs {
-                if let Some(window) = windows
-                    .iter()
-                    .find(|window| unsafe { window.windowID() } == job.wid)
-                {
-                    capture(&window, *job);
+                match windows.as_ref().and_then(|windows| {
+                    windows
+                        .iter()
+                        .find(|window| unsafe { window.windowID() } == job.wid)
+                }) {
+                    Some(window) => capture(&window, *job),
+                    None => fallback(*job),
                 }
             }
         },
@@ -331,7 +331,10 @@ fn capture(window: &SCWindow, job: Job) {
         config.setIgnoreShadowsSingleWindow(true);
     }
     let got = RcBlock::new(move |image: *mut CGImage, _error: *mut NSError| {
+        // ScreenCaptureKit cannot capture a window on another Space or in an inactive
+        // fullscreen Space (SCStreamError -3811); WindowServer's private capture can.
         let Some(image) = (unsafe { image.as_ref() }) else {
+            fallback(job);
             return;
         };
         let (got_w, got_h) = (
@@ -348,37 +351,7 @@ fn capture(window: &SCWindow, job: Job) {
         }) else {
             return;
         };
-        let url = super::images::png_url(&bytes.to_vec());
-        let retry = {
-            let mut state = state();
-            let key = (job.wid, job.full);
-            let attempts = state.retries.get(&key).copied().unwrap_or(0);
-            if partial && attempts < RETRIES {
-                // A partial frame is not stored; the next try replaces it.
-                state.retries.insert(key, attempts + 1);
-                true
-            } else {
-                state.retries.remove(&key);
-                state.tick += 1;
-                let tick = state.tick;
-                if job.full {
-                    let protected = state.neighbors.clone();
-                    state.full.insert(job.wid, url, tick, &protected);
-                } else {
-                    let protected = state.listed.clone();
-                    state.thumbs.insert(job.wid, url, tick, &protected);
-                }
-                false
-            }
-        };
-        if retry {
-            std::thread::spawn(move || {
-                std::thread::sleep(RETRY_DELAY);
-                fetch(vec![job]);
-            });
-        } else {
-            super::switcher::preview::updated(job.wid);
-        }
+        deliver(job, super::images::png_url(&bytes.to_vec()), partial);
     });
     unsafe {
         SCScreenshotManager::captureImageWithFilter_configuration_completionHandler(
@@ -388,3 +361,65 @@ fn capture(window: &SCWindow, job: Job) {
         );
     }
 }
+
+/// Captures through `CGSHWCaptureWindowList`, which always returns a full Retina raster, then
+/// fits it to the job's size as Switchy's pre-macOS-26 path does.
+fn fallback(job: Job) {
+    // The capture is synchronous and blocks forever when run on ScreenCaptureKit's callback
+    // queue, so it gets its own thread (Switchy runs it on its screenshots queue).
+    std::thread::spawn(move || fallback_now(job));
+}
+
+fn fallback_now(job: Job) {
+    let Some(image) = super::switcher::spaces::capture(job.wid) else {
+        return;
+    };
+    let (pw, ph) = (
+        CGImage::width(Some(&image)) as f64,
+        CGImage::height(Some(&image)) as f64,
+    );
+    if pw < 1.0 || ph < 1.0 {
+        return;
+    }
+    let (width, height) = job.size((pw / 2.0, ph / 2.0));
+    let ns = NSImage::initWithCGImage_size(NSImage::alloc(), &image, NSSize::new(pw, ph));
+    let url = super::images::raster(&ns, width, height);
+    if !url.is_empty() {
+        deliver(job, url, false);
+    }
+}
+
+/// Stores a finished capture, or schedules a retry for a partial frame.
+fn deliver(job: Job, url: String, partial: bool) {
+    let retry = {
+        let mut state = state();
+        let key = (job.wid, job.full);
+        let attempts = state.retries.get(&key).copied().unwrap_or(0);
+        if partial && attempts < RETRIES {
+            // A partial frame is not stored; the next try replaces it.
+            state.retries.insert(key, attempts + 1);
+            true
+        } else {
+            state.retries.remove(&key);
+            state.tick += 1;
+            let tick = state.tick;
+            if job.full {
+                let protected = state.neighbors.clone();
+                state.full.insert(job.wid, url, tick, &protected);
+            } else {
+                let protected = state.listed.clone();
+                state.thumbs.insert(job.wid, url, tick, &protected);
+            }
+            false
+        }
+    };
+    if retry {
+        std::thread::spawn(move || {
+            std::thread::sleep(RETRY_DELAY);
+            fetch(vec![job]);
+        });
+    } else {
+        super::switcher::preview::updated(job.wid);
+    }
+}
+

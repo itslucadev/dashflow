@@ -79,6 +79,8 @@ shape SwitcherConfig
   screen: string
   spaceLabels: bool
   statusIcons: bool
+  scale: number
+  style: string
 shape SwitcherSession
   epoch: number
   steps: number
@@ -93,10 +95,18 @@ shape Entry
   label: string
   status: string
   space: string
+  tile: number
+  thumbWidth: number
+  thumbHeight: number
 shape Catalog
   entries: Entry[]
   notice: string
   pick: number
+  tileHeight: number
+  icon: number
+  font: number
+  gridWidth: number
+  gridHeight: number
 shape TargetReply
   ok: bool
   error: string
@@ -780,6 +790,7 @@ component Dashflow
   state switcherPreview = false persist
   // Hover highlight separate from the keyboard selection, armed after 25 pt of pointer movement.
   state hovered = -1
+  state dwelled = ""
   state hoverSet = false
   state hoverArmed = false
   state hoverX = 0
@@ -839,7 +850,7 @@ component Dashflow
   resource switcherShortcut = globalShortcut(id="switcher", keys=switcherKeys) when switcherEnabled and switcherKeys != "" and recordingShortcut == "" and not shortcutIgnored as shape GlobalShortcut else empty(id="switcher", keys="", registered=false)
   resource switcherShortcut2 = globalShortcut(id="switcher2", keys=switcherKeys2) when switcherEnabled and switcherKeys2 != "" and recordingShortcut == "" and not shortcutIgnored as shape GlobalShortcut else empty(id="switcher2", keys="", registered=false)
   resource clipboardShortcut = globalShortcut(id="clipboard", keys=clipboardKeys) when clipboardEnabled and clipboardKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="clipboard", keys="", registered=false)
-  derive switcherConfig = SwitcherConfig(order=switcherSlot == 1 ? switcherOrder2 : switcherOrder, hidden=switcherSlot == 1 ? switcherHidden2 : switcherHidden, minimized=switcherSlot == 1 ? switcherMinimized2 : switcherMinimized, fullscreen=switcherSlot == 1 ? switcherFullscreen2 : switcherFullscreen, windowless=switcherSlot == 1 ? switcherWindowless2 : switcherWindowless, apps=switcherSlot == 1 ? switcherApps2 : switcherApps, spaces=switcherSlot == 1 ? switcherSpaces2 : switcherSpaces, screens=switcherSlot == 1 ? switcherScreens2 : switcherScreens, onePerApp=switcherOnePerApp, separateTabs=switcherSeparateTabs, exceptions=switcherExceptions, titles=switcherTitles, truncation=switcherTruncation, titleChars=switcherTitleChars, screen=switcherScreen, spaceLabels=switcherSpaceLabels, statusIcons=switcherStatusIcons)
+  derive switcherConfig = SwitcherConfig(order=switcherSlot == 1 ? switcherOrder2 : switcherOrder, hidden=switcherSlot == 1 ? switcherHidden2 : switcherHidden, minimized=switcherSlot == 1 ? switcherMinimized2 : switcherMinimized, fullscreen=switcherSlot == 1 ? switcherFullscreen2 : switcherFullscreen, windowless=switcherSlot == 1 ? switcherWindowless2 : switcherWindowless, apps=switcherSlot == 1 ? switcherApps2 : switcherApps, spaces=switcherSlot == 1 ? switcherSpaces2 : switcherSpaces, screens=switcherSlot == 1 ? switcherScreens2 : switcherScreens, onePerApp=switcherOnePerApp, separateTabs=switcherSeparateTabs, exceptions=switcherExceptions, titles=switcherTitles, truncation=switcherTruncation, titleChars=switcherTitleChars, screen=switcherScreen, spaceLabels=switcherSpaceLabels, statusIcons=switcherStatusIcons, scale=ui, style=switcherStyle)
   derive toolConfig = ToolConfig(files=filesEnabled, notes=notesEnabled, characters=charactersEnabled, settings=systemSettingsEnabled, actions=systemActionsEnabled, roots=fileRoots, exclusions=fileExclusions, editor=fileEditor, notesFolder=notesFolder, emojiAlias=emojiAlias)
   // Whether the frontmost app's exception switches the Show Switcher shortcut off (Switchy's
   // "ignore shortcuts" rule). Asked again on NSWorkspace app-activation notifications, not on a timer.
@@ -853,8 +864,8 @@ component Dashflow
   resource toolConfiguration = toolConfiguration(toolConfig) as shape Reply else empty(ok=false, error="")
   resource keycast = keyboardVisualizer(keycastEnabled, keycastMode, keycastPosition, keycastScale, keycastSeconds, keycastMouse, keycastStyle, keycastBackground, keycastX, keycastY, keycastPlacing, keycastModifiers, keycastLetters, keycastNavigation, keycastFunctions) as shape KeycastStatus else empty(available=false, active=false, secure=false, error="", customizing=false, x=0.5, y=0.08, confirmed=0, cancelled=0)
   resource permissionState = permissionStatus() when mode == "settings" and settingsTab == "Permissions" as shape Permissions else empty(accessibility=false, screen=false, disk=false)
-  resource catalog = launcherCatalog(mode, query, revision, toolConfig, switcherConfig) when (mode == "apps" and launcherEnabled) or (mode == "windows" and switcherEnabled) as shape Catalog else empty(entries=[], notice="", pick=-1)
-  resource applications = catalog("apps", applicationQuery, revision) when mode == "settings" and settingsTab == "Applications" as shape Catalog else empty(entries=[], notice="", pick=-1)
+  resource catalog = launcherCatalog(mode, query, revision, toolConfig, switcherConfig) when (mode == "apps" and launcherEnabled) or (mode == "windows" and switcherEnabled) as shape Catalog else empty(entries=[], notice="", pick=-1, tileHeight=0, icon=0, font=0, gridWidth=0, gridHeight=0)
+  resource applications = catalog("apps", applicationQuery, revision) when mode == "settings" and settingsTab == "Applications" as shape Catalog else empty(entries=[], notice="", pick=-1, tileHeight=0, icon=0, font=0, gridWidth=0, gridHeight=0)
   resource clipboardWork = clipboardWork(clipboardEnabled) as shape Reply else empty(ok=false, error="")
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
   resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
@@ -1018,9 +1029,16 @@ component Dashflow
   action loginSettings
     openLoginItemSettings()
   derive exceptionItems = switcherExceptions.map(x => x.split("¦"))
-  derive previewOn = switcherPreview and mode == "windows" and opened and switcherShown and entries.length > 0
-  derive previewId = previewOn ? (match entries.at(cursor) { case some(e) => e.id, case none => "" }) : ""
-  derive selectedLabel = match entries.at(cursor) { case some(e) => e.label, case none => "" }
+  // The list and icon styles show no window contents, so resting on a tile (selected or hovered)
+  // for a second previews its window even with the preview setting off.
+  derive dwellTarget = mode == "windows" and opened and switcherShown and switcherStyle != "thumbnails" ? (match entries.at(hovered >= 0 ? hovered : cursor) { case some(e) => e.id, case none => "" }) : ""
+  task dwellPreview when dwellTarget != "" and dwelled != dwellTarget key=dwellTarget
+    after(1000, markDwelled)
+  task dwellReset when dwelled != "" and dwelled != dwellTarget
+    after(1, clearDwelled)
+  derive dwellShown = dwelled != "" and dwelled == dwellTarget
+  derive previewOn = mode == "windows" and opened and switcherShown and entries.length > 0 and (switcherPreview or dwellShown)
+  derive previewId = previewOn ? (dwellShown ? dwelled : (match entries.at(cursor) { case some(e) => e.id, case none => "" })) : ""
   // -1000000 stands for "the initial pick": Switchy's `initialPickIndex`, which the catalog answers with
   // `pick` (the last focused window for any order but recently focused), else the second tile.
   derive cursor = entries.length == 0 ? 0 : selected == -1000000 ? (catalog.pick >= 0 and catalog.pick < entries.length ? catalog.pick : 1 % entries.length) : ((selected % entries.length) + entries.length) % entries.length
@@ -1114,6 +1132,8 @@ component Dashflow
       send resized = resizePalette("windows-titles", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
     else if mode == "windows" and switcherStyle == "appIcons"
       send resized = resizePalette("windows-icons", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
+    else if mode == "windows"
+      send resized = resizePalette("windows", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
   action expandClipSearch
     clipSearchExpanded = true
     focus("clip-search")
@@ -1252,6 +1272,10 @@ component Dashflow
     switcherCursorFollow = v
   action setSwitcherVimKeys(checked: bool)
     switcherVimKeys = checked
+  action markDwelled
+    dwelled = dwellTarget
+  action clearDwelled
+    dwelled = ""
   action setSwitcherPreview(checked: bool)
     switcherPreview = checked
   action setSwitcherMouseHover(checked: bool)
@@ -2505,79 +2529,74 @@ component Dashflow
                   row height=round(38 * ui) align-items="center" justify-content="center"
                     text (catalog.notice == "" ? "No Window" : catalog.notice) testId="window-notice" font-size=round(13 * ui) color="-exact-secondary-label"
         else if switcherStyle == "appIcons"
-          column testId="switchy-icons" height="100%" position="relative" padding=round(16 * ui) gap=round(8 * ui) border-radius=round(30 * ui) box-sizing="border-box"
-            row position="absolute" inset=0 border-radius=round(30 * ui) backgroundMaterial="glass" -exact-glass-tint=paletteGlass aria-hidden=true pointer-events="none"
-            row position="relative" height=round(26 * ui) gap=round(8 * ui) align-items="center" flex-shrink=0
-              image "symbol:search" width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
-              input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search windows…" aria-label="Search windows" border="none" background-color="transparent" flex=1 font-size=round(13 * ui)
-            if entries.length == 0
-              column position="relative" flex=1 align-items="center" justify-content="center" gap=round(8 * ui)
-                text (catalog.notice == "" ? "No windows available" : catalog.notice) color="-exact-secondary-label" testId="window-notice"
-            else
-              scroll position="relative" id="window-results" overflow-x="auto" overflow-y="hidden" flex=1 min-height=0
-                row gap=round(4 * ui) align-items="center" height="100%"
-                  for item, i in entries key=item.id
-                    column id=`entry-${item.id}` testId=`entry-${item.id}` press=activate(item.id) pointermove=hover(i) pointerdown=tileDown(i) role="option" aria-selected=(cursor == i) aria-label=`${item.subtitle}: ${item.title}` flex-shrink=0 padding=round(8 * ui) border-radius=round(18 * ui) position="relative" box-sizing="border-box" align-items="center" gap=round(4 * ui)
-                      if cursor == i or hovered == i
-                        row position="absolute" inset=0 border-radius=round(18 * ui) background-color="AccentColor" opacity=(cursor == i ? 0.2 : 0.1) aria-hidden=true pointer-events="none"
-                        row position="absolute" inset=0 border-radius=round(18 * ui) border="3px solid AccentColor" opacity=(cursor == i ? 1 : 0.7) box-sizing="border-box" aria-hidden=true pointer-events="none"
-                      image item.symbol position="relative" width=round(72 * ui) height=round(72 * ui) object-fit="contain"
-                      row position="relative" gap=round(3 * ui) align-items="center" height=round(16 * ui)
-                        if item.space != ""
-                          text item.space testId=`space-${item.id}` font-size=round(11 * ui) font-weight=600 color="-exact-secondary-label" padding=`0px ${round(5 * ui)}px` border-radius=round(8 * ui) background-color="light-dark(#0000001a,#ffffff26)"
-                        if item.status.includes("windowless")
-                          image "symbol:sf/plus.circle" testId=`windowless-${item.id}` width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
+          // AltTab app-icons style (large): 150pt icons on 6pt insets, the label only under the focused or hovered tile.
+          column testId="switchy-icons" height="100%" position="relative" padding=round(28 * ui) border-radius=round(75 * ui) box-sizing="border-box"
+            row position="absolute" inset=0 border-radius=round(75 * ui) backgroundMaterial="glass" -exact-glass-tint=paletteGlass aria-hidden=true pointer-events="none"
+            // AltTab hides the search field until the first typed character; the input stays mounted so it keeps focus.
+            row position="relative" height=(query == "" ? 0 : round(28 * ui)) margin-bottom=(query == "" ? 0 : round(10 * ui)) opacity=(query == "" ? 0 : 1) overflow="hidden" justify-content="center" flex-shrink=0
+              row width=round(320 * ui) max-width="100%" height=round(28 * ui) gap=round(6 * ui) padding=`0px ${round(10 * ui)}px` align-items="center" border-radius=round(14 * ui) background-color="light-dark(#0000000f,#ffffff14)" border="0.5px solid light-dark(#0000001a,#ffffff1f)" box-sizing="border-box"
+                image "symbol:search" width=round(13 * ui) height=round(13 * ui) color="-exact-secondary-label"
+                input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search" aria-label="Search windows" appearance="none" outline="none" caret-color="-exact-label" border="none" background-color="transparent" color="light-dark(#000000cc,#ffffffd9)" flex=1 min-width=0 font-size=round(13 * ui)
+            scroll id="window-results" tabindex=0 outline="none" position="relative" flex=1 min-height=0
+              row flex-wrap="wrap" justify-content="center" align-content="flex-start" gap=1 width="100%"
+                for item, i in entries key=item.id
+                  column id=`entry-${item.id}` testId=`entry-${item.id}` press=activate(item.id) pointermove=hover(i) pointerdown=tileDown(i) role="option" aria-selected=(cursor == i) aria-label=`${item.subtitle}: ${item.title}` position="relative" width=item.tile height=catalog.tileHeight flex-shrink=0 padding=round(6 * ui) border-radius=round(45 * ui) align-items="center" box-sizing="border-box"
+                    if cursor == i or hovered == i
+                      row position="absolute" inset=0 border-radius=round(45 * ui) background-color="AccentColor" opacity=(cursor == i ? 0.2 : 0.1) aria-hidden=true pointer-events="none"
+                      row position="absolute" inset=0 border-radius=round(45 * ui) border="3px solid AccentColor" opacity=(cursor == i ? 1 : 0.7) box-sizing="border-box" aria-hidden=true pointer-events="none"
+                    column position="relative" width=catalog.icon height=catalog.icon flex-shrink=0
+                      image item.symbol width=catalog.icon height=catalog.icon object-fit="contain"
+                      row position="absolute" top=0 right=0 gap=round(2 * ui) align-items="center"
                         if item.status.includes("minimized")
-                          image "symbol:sf/minus.circle.fill" testId=`minimized-${item.id}` width=round(14 * ui) height=round(14 * ui) color="light-dark(#e0a100,#ffcc33)"
-                        if item.status.includes("hidden")
-                          image "symbol:sf/eye.slash.circle.fill" testId=`hidden-${item.id}` width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
+                          image "symbol:minus-circle" testId=`minimized-${item.id}` aria-label="Minimized" position="relative" flex-shrink=0 width=round(catalog.font * 0.85) height=round(catalog.font * 0.85) color="light-dark(#000000cc,#ffffffd9)"
                         if item.status.includes("fullscreen")
-                          image "symbol:sf/arrow.up.left.and.arrow.down.right.circle.fill" testId=`fullscreen-${item.id}` width=round(14 * ui) height=round(14 * ui) color="light-dark(#1f9d3a,#32d74b)"
-            if entries.length > 0
-              text selectedLabel testId="icons-title" font-size=round(13 * ui) font-weight=500 text-align="center" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=0 position="relative"
+                          image "symbol:sf/plus.circle" testId=`fullscreen-${item.id}` aria-label="Full screen" position="relative" flex-shrink=0 width=round(catalog.font * 0.85) height=round(catalog.font * 0.85) color="light-dark(#000000cc,#ffffffd9)"
+                        if item.status.includes("hidden")
+                          image "symbol:sf/slash.circle" testId=`hidden-${item.id}` aria-label="Hidden" position="relative" flex-shrink=0 width=round(catalog.font * 0.85) height=round(catalog.font * 0.85) color="light-dark(#000000cc,#ffffffd9)"
+                        if item.space != ""
+                          image `symbol:sf/${item.space == "★" ? "star" : item.space}.circle` testId=`space-${item.id}` aria-label=`Space ${item.space}` position="relative" flex-shrink=0 width=round(catalog.font * 0.85) height=round(catalog.font * 0.85) color="light-dark(#000000cc,#ffffffd9)"
+                    if item.status.includes("windowless")
+                      row testId=`windowless-${item.id}` aria-label="No open window" position="relative" margin-top=round(2 * ui) width=round(12 * ui) height=round(5 * ui) border-radius=round(2 * ui) background-color="light-dark(#00000066,#ffffff6d)" flex-shrink=0
+                    if cursor == i or hovered == i
+                      text item.label position="absolute" left=round(6 * ui) right=round(6 * ui) bottom=round(6 * ui) font-size=catalog.font font-weight=600 color="light-dark(#000000cc,#ffffffd9)" text-align="center" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+              if entries.length == 0
+                row width="100%" height=round(38 * ui) align-items="center" justify-content="center"
+                  text (catalog.notice == "" or catalog.notice.startsWith("Allow Screen") ? "No Window" : catalog.notice) testId="window-notice" font-size=round(13 * ui) color="-exact-secondary-label" text-align="center"
         else
-          column testId="switchy-grid" height="100%" position="relative" padding=round(28 * ui) gap=round(8 * ui) border-radius=round(43 * ui) box-sizing="border-box"
+          // AltTab thumbnails style: switcher::grid sizes every tile, thumbnail and the panel from the screen.
+          column testId="switchy-grid" height="100%" position="relative" padding=round(28 * ui) border-radius=round(43 * ui) box-sizing="border-box"
             row position="absolute" inset=0 border-radius=round(43 * ui) backgroundMaterial="glass" -exact-glass-tint=paletteGlass aria-hidden=true pointer-events="none"
-            row position="relative" height=round(26 * ui) gap=round(8 * ui) align-items="center"
-              image "symbol:search" width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
-              input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search windows…" aria-label="Search windows" border="none" background-color="transparent" flex=1 font-size=round(13 * ui)
-              button press=settings testId="settings" aria-label="Settings" border="none" background-color="transparent"
-                image "symbol:settings" width=round(14 * ui) height=round(14 * ui)
-            if entries.length == 0
-              column position="relative" flex=1 align-items="center" justify-content="center" gap=round(12 * ui)
-                text (catalog.notice == "" ? "No windows available" : catalog.notice) color="-exact-secondary-label" testId="window-notice"
-                button press=permissions
-                  text "Accessibility Settings"
-            else
-              scroll position="relative" id="window-results" overflow-x="auto" overflow-y="hidden" flex=1 min-height=0
-                row gap=1 height="100%"
-                  for item, i in entries key=item.id
-                    column id=`entry-${item.id}` testId=`entry-${item.id}` press=activate(item.id) pointermove=hover(i) pointerdown=tileDown(i) role="option" aria-selected=(cursor == i) aria-label=`${item.subtitle}: ${item.title}` width=round(240 * ui) flex-shrink=0 padding=round(12 * ui) gap=round(8 * ui) border-radius=round(18 * ui) position="relative" box-sizing="border-box"
-                      if cursor == i or hovered == i
-                        row position="absolute" inset=0 border-radius=round(18 * ui) background-color="AccentColor" opacity=(cursor == i ? 0.2 : 0.1) aria-hidden=true pointer-events="none"
-                        row position="absolute" inset=0 border-radius=round(18 * ui) border="3px solid AccentColor" opacity=(cursor == i ? 1 : 0.7) box-sizing="border-box" aria-hidden=true pointer-events="none"
-                      row position="relative" gap=round(6 * ui) align-items="center"
-                        image item.symbol width=round(26 * ui) height=round(26 * ui) object-fit="contain"
-                        text item.label font-size=round(14 * ui) white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex=1
-                        if item.space != ""
-                          text item.space testId=`space-${item.id}` font-size=round(11 * ui) font-weight=600 color="-exact-secondary-label" padding=`0px ${round(5 * ui)}px` border-radius=round(8 * ui) background-color="light-dark(#0000001a,#ffffff26)"
-                        if item.status.includes("windowless")
-                          image "symbol:sf/plus.circle" testId=`windowless-${item.id}` width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
-                        if item.status.includes("minimized")
-                          image "symbol:sf/minus.circle.fill" testId=`minimized-${item.id}` width=round(14 * ui) height=round(14 * ui) color="light-dark(#e0a100,#ffcc33)"
-                        if item.status.includes("hidden")
-                          image "symbol:sf/eye.slash.circle.fill" testId=`hidden-${item.id}` width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
-                        if item.status.includes("fullscreen")
-                          image "symbol:sf/arrow.up.left.and.arrow.down.right.circle.fill" testId=`fullscreen-${item.id}` width=round(14 * ui) height=round(14 * ui) color="light-dark(#1f9d3a,#32d74b)"
-                      if item.preview != ""
-                        image item.preview position="relative" flex=1 min-height=0 width="100%" object-fit="contain" border-radius=round(6 * ui)
-                      else
-                        column position="relative" flex=1 width="100%" min-height=0 align-items="center" justify-content="center" gap=round(8 * ui)
-                          image item.symbol width=round(64 * ui) height=round(64 * ui) object-fit="contain"
-                          text item.subtitle font-size=round(12 * ui) color="-exact-secondary-label"
-            if catalog.notice != "" and entries.length > 0
-              button position="relative" press=screenPermissions testId="preview-permissions" background-color="transparent" border="none"
-                text catalog.notice font-size=round(11 * ui) color="-exact-secondary-label"
+            // AltTab hides the search field until the first typed character; the input stays mounted so it keeps focus.
+            row position="relative" height=(query == "" ? 0 : round(28 * ui)) margin-bottom=(query == "" ? 0 : round(10 * ui)) opacity=(query == "" ? 0 : 1) overflow="hidden" justify-content="center" flex-shrink=0
+              row width=round(320 * ui) max-width="100%" height=round(28 * ui) gap=round(6 * ui) padding=`0px ${round(10 * ui)}px` align-items="center" border-radius=round(14 * ui) background-color="light-dark(#0000000f,#ffffff14)" border="0.5px solid light-dark(#0000001a,#ffffff1f)" box-sizing="border-box"
+                image "symbol:search" width=round(13 * ui) height=round(13 * ui) color="-exact-secondary-label"
+                input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search" aria-label="Search windows" appearance="none" outline="none" caret-color="-exact-label" border="none" background-color="transparent" color="light-dark(#000000cc,#ffffffd9)" flex=1 min-width=0 font-size=round(13 * ui)
+            scroll id="window-results" tabindex=0 outline="none" position="relative" flex=1 min-height=0
+              row flex-wrap="wrap" justify-content="center" align-content="flex-start" gap=1 width="100%"
+                for item, i in entries key=item.id
+                  column id=`entry-${item.id}` testId=`entry-${item.id}` press=activate(item.id) pointermove=hover(i) pointerdown=tileDown(i) role="option" aria-selected=(cursor == i) aria-label=`${item.subtitle}: ${item.title}` position="relative" width=item.tile height=catalog.tileHeight flex-shrink=0 padding=round(12 * ui) border-radius=round(18 * ui) align-items="center" box-sizing="border-box"
+                    if cursor == i or hovered == i
+                      row position="absolute" inset=0 border-radius=round(18 * ui) background-color="AccentColor" opacity=(cursor == i ? 0.2 : 0.1) aria-hidden=true pointer-events="none"
+                      row position="absolute" inset=0 border-radius=round(18 * ui) border="3px solid AccentColor" opacity=(cursor == i ? 1 : 0.7) box-sizing="border-box" aria-hidden=true pointer-events="none"
+                    row position="relative" width="100%" height=max(catalog.icon, ceil(catalog.font * 1.2)) gap=round(2 * ui) align-items="center" flex-shrink=0
+                      image item.symbol width=catalog.icon height=catalog.icon flex-shrink=0 object-fit="contain"
+                      text item.label font-size=catalog.font color="light-dark(#000000cc,#ffffffd9)" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex=1 min-width=0
+                      if item.status.includes("minimized")
+                        image "symbol:minus-circle" testId=`minimized-${item.id}` aria-label="Minimized" position="relative" flex-shrink=0 width=round(catalog.font * 0.85) height=round(catalog.font * 0.85) color="light-dark(#000000cc,#ffffffd9)"
+                      if item.status.includes("fullscreen")
+                        image "symbol:sf/plus.circle" testId=`fullscreen-${item.id}` aria-label="Full screen" position="relative" flex-shrink=0 width=round(catalog.font * 0.85) height=round(catalog.font * 0.85) color="light-dark(#000000cc,#ffffffd9)"
+                      if item.status.includes("hidden")
+                        image "symbol:sf/slash.circle" testId=`hidden-${item.id}` aria-label="Hidden" position="relative" flex-shrink=0 width=round(catalog.font * 0.85) height=round(catalog.font * 0.85) color="light-dark(#000000cc,#ffffffd9)"
+                      if item.space != ""
+                        image `symbol:sf/${item.space == "★" ? "star" : item.space}.circle` testId=`space-${item.id}` aria-label=`Space ${item.space}` position="relative" flex-shrink=0 width=round(catalog.font * 0.85) height=round(catalog.font * 0.85) color="light-dark(#000000cc,#ffffffd9)"
+                    column position="relative" margin-top=round(5 * ui) width=item.thumbWidth height=item.thumbHeight flex-shrink=0 align-items="center" justify-content="center"
+                      image (item.preview != "" ? item.preview : item.symbol) width="100%" height="100%" object-fit="contain"
+                    if item.status.includes("windowless")
+                      row position="absolute" left=0 right=0 bottom=round(5 * ui) justify-content="center" pointer-events="none"
+                        row testId=`windowless-${item.id}` aria-label="No open window" width=round(12 * ui) height=round(5 * ui) border-radius=round(2 * ui) background-color="light-dark(#00000066,#ffffff6d)"
+              if entries.length == 0
+                row width="100%" height=round(38 * ui) align-items="center" justify-content="center"
+                  text (catalog.notice == "" or catalog.notice.startsWith("Allow Screen") ? "No Window" : catalog.notice) testId="window-notice" font-size=round(13 * ui) color="-exact-secondary-label" text-align="center"
       else if mode == "clipboard"
         column testId="clippy-shelf" height="100%" position="relative" padding=clipPad gap=clipGap border-radius=clipRadius backgroundMaterial=(clipMaterial == "glass" ? "glass" : "none") background-color=(clipMaterial == "glass" ? "transparent" : "light-dark(#f5f5f5,#202020)") box-sizing="border-box"
           row height=round(38 * ui) flex-shrink=0 gap=round(8 * ui) align-items="center"

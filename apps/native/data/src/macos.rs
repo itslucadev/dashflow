@@ -17,7 +17,11 @@ use objc2_app_kit::{
     NSRunningApplication, NSWorkspace,
 };
 use objc2_foundation::{NSString, NSURL};
-use std::{collections::HashMap, ffi::c_void, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    ffi::c_void,
+    path::Path,
+};
 
 pub(crate) type AXElement = *const c_void;
 
@@ -60,9 +64,76 @@ pub struct Desktop {
     previews: super::previews::Previews,
     /// How many entries the last refresh listed, which sizes the panel.
     listed: usize,
+    /// The thumbnails or app-icons panel size from the last refresh.
+    grid_size: (f64, f64),
     /// The CGWindowIDs of the listed entries in tile order, so the preview can warm the windows
     /// next to the selected one.
     order: Vec<u32>,
+    /// Window elements found for windows `AXWindows` hides, by app.
+    hidden: HashMap<i32, Hidden>,
+}
+
+/// Other-Space windows of one app. Finding one costs a brute-force walk, so found elements are
+/// kept, and a wid the walk missed is retried only after `RETRY`, resuming at `cursor`.
+#[derive(Default)]
+struct Hidden {
+    found: HashMap<u32, CFType>,
+    missed: HashMap<u32, std::time::Instant>,
+    cursor: u64,
+}
+
+const RETRY: std::time::Duration = std::time::Duration::from_secs(30);
+
+impl Hidden {
+    /// The elements for `missing`, the app's WindowServer windows `AXWindows` left out.
+    fn acquire(&mut self, pid: i32, owner: AXElement, missing: &HashSet<u32>) -> Vec<CFType> {
+        self.found.retain(|wid, _| missing.contains(wid));
+        self.missed.retain(|wid, _| missing.contains(wid));
+        let mut wanted: HashSet<u32> = missing
+            .iter()
+            .copied()
+            .filter(|wid| !self.found.contains_key(wid))
+            .filter(|wid| self.missed.get(wid).is_none_or(|at| at.elapsed() >= RETRY))
+            .collect();
+        if !wanted.is_empty() {
+            // AppKit keeps the focused and main window out of the Space filter, so they cost
+            // no walk (Switchy's `windowsIncludingKeyAndMain`).
+            for name in ["AXFocusedWindow", "AXMainWindow"] {
+                if let Some(element) = attribute(owner, name)
+                    && let Some(wid) = spaces::window_id(element.as_CFTypeRef())
+                    && wanted.remove(&wid)
+                {
+                    self.found.insert(wid, element);
+                }
+            }
+        }
+        if !wanted.is_empty() {
+            // New windows start a fresh walk; retries resume where the last one stopped.
+            let from = if wanted.iter().any(|wid| !self.missed.contains_key(wid)) {
+                0
+            } else {
+                self.cursor
+            };
+            let (found, next) = spaces::windows_by_brute_force(pid, &wanted, from);
+            self.cursor = next;
+            for wid in wanted {
+                match found.get(&wid) {
+                    Some(element) => {
+                        self.missed.remove(&wid);
+                        self.found.insert(wid, element.clone());
+                    }
+                    None => {
+                        self.missed.insert(wid, std::time::Instant::now());
+                    }
+                }
+            }
+        }
+        let mut wids: Vec<&u32> = self.found.keys().collect();
+        wids.sort();
+        wids.into_iter()
+            .map(|wid| self.found[wid].clone())
+            .collect()
+    }
 }
 
 pub(crate) fn attribute(element: AXElement, name: &str) -> Option<CFType> {
@@ -208,6 +279,32 @@ impl Desktop {
         self.listed
     }
 
+    pub fn grid_size(&self) -> (f64, f64) {
+        self.grid_size
+    }
+
+    /// AltTab's tile geometry for the listed rows on the chosen display.
+    fn grid(&mut self, rows: &[Row], query: &str, config: &Config) -> switcher::grid::Layout {
+        let style = if config.style == "appIcons" {
+            switcher::grid::Style::AppIcons
+        } else {
+            switcher::grid::Style::Thumbnails
+        };
+        let screen = screen::choose(&config.screen_choice)
+            .map(|d| (d.bounds.w, d.bounds.h))
+            .unwrap_or((1440.0, 900.0));
+        let items: Vec<switcher::grid::Item> = rows
+            .iter()
+            .map(|row| switcher::grid::Item {
+                size: row.frame.map(|f| (f.w, f.h)),
+                windowless: row.windowless,
+            })
+            .collect();
+        let layout = switcher::grid::layout(style, &items, screen, !query.is_empty(), config.scale);
+        self.grid_size = (layout.width, layout.height);
+        layout
+    }
+
     pub fn restore(&self) -> Result<(), String> {
         let Some(app) = self.previous.as_ref() else {
             return Ok(());
@@ -295,14 +392,21 @@ impl Desktop {
             self.windows.clear();
             self.listed = 0;
             self.order.clear();
-            return super::catalog_pick(
+            let grid = self.grid(&[], query, config);
+            return super::catalog_grid(
                 vec![],
                 "Allow Dashflow in Accessibility Settings to list and switch windows. Then refresh.",
                 -1,
+                &grid,
             );
         }
         autoreleasepool(|_| {
             let spaces = spaces::snapshot();
+            let owned = spaces
+                .as_ref()
+                .map(spaces::windows_by_owner)
+                .unwrap_or_default();
+            let mut running = HashSet::new();
             let apps = NSWorkspace::sharedWorkspace().runningApplications();
             let old = std::mem::take(&mut self.windows);
             let mut rows: Vec<(Row, f64)> = Vec::new();
@@ -313,6 +417,7 @@ impl Desktop {
                 {
                     continue;
                 }
+                running.insert(pid);
                 let owner = application_element(pid);
                 // An unresponsive app must not stall the whole switcher indefinitely.
                 unsafe {
@@ -334,16 +439,57 @@ impl Desktop {
                 self.icons.entry(pid).or_insert_with(|| {
                     app.bundleURL()
                         .and_then(|u| u.path())
-                        .map(|p| super::images::app_icon(std::path::Path::new(&p.to_string())))
+                        .map(|p| {
+                            super::images::app_icon_sized(std::path::Path::new(&p.to_string()), 384)
+                        })
                         .unwrap_or_default()
                 });
-                let elements: Vec<CFType> = windows
+                let mut elements: Vec<CFType> = windows
                     .iter()
                     .map(|element| unsafe { CFType::wrap_under_get_rule(*element) })
                     .filter(|element| {
                         string_attribute(element.as_CFTypeRef(), "AXRole") == "AXWindow"
                     })
                     .collect();
+                // AXWindows lists only the current Space; WindowServer names the rest.
+                if let Some(all) = owned.by_owner.get(&pid) {
+                    let listed: HashSet<u32> = elements
+                        .iter()
+                        .filter_map(|element| spaces::window_id(element.as_CFTypeRef()))
+                        .collect();
+                    let missing: HashSet<u32> = all
+                        .iter()
+                        .copied()
+                        .filter(|wid| !listed.contains(wid))
+                        .collect();
+                    elements.extend(self.hidden.entry(pid).or_default().acquire(
+                        pid,
+                        owner.as_CFTypeRef(),
+                        &missing,
+                    ));
+                }
+                // Menu bar strips, HUDs and a fullscreen Space's black backdrop are AXWindows
+                // too; keep only switch destinations.
+                elements.retain(|element| {
+                    let raw = element.as_CFTypeRef();
+                    let (role, subrole, title) = (
+                        string_attribute(raw, "AXRole"),
+                        string_attribute(raw, "AXSubrole"),
+                        string_attribute(raw, "AXTitle"),
+                    );
+                    let surface = spaces::window_id(raw)
+                        .and_then(|wid| owned.surfaces.get(&wid).copied());
+                    spaces::admitted(
+                        surface,
+                        &spaces::Semantic {
+                            role: &role,
+                            subrole: &subrole,
+                            title: &title,
+                            main: bool_attribute(raw, "AXMain"),
+                            fullscreen: bool_attribute(raw, "AXFullScreen"),
+                        },
+                    )
+                });
                 if elements.is_empty() {
                     // Switchy lists an app without windows as one tile that launches it.
                     let id = format!("app:{pid}");
@@ -482,6 +628,7 @@ impl Desktop {
                     }
                 }
             }
+            self.hidden.retain(|pid, _| running.contains(pid));
             // Rank across every app, most recently focused first.
             rows.sort_by(|a, b| b.1.total_cmp(&a.1));
             let screen = config
@@ -518,10 +665,12 @@ impl Desktop {
             self.order = entries.iter().map(|row| row.wid).collect();
             self.previews
                 .request(entries.iter().map(|row| row.wid).collect());
-            super::catalog_pick(
+            let grid = self.grid(&entries, query, config);
+            super::catalog_grid(
                 entries
                     .into_iter()
-                    .map(|row| {
+                    .zip(grid.tiles.iter())
+                    .map(|(row, tile)| {
                         Value::record(vec![
                             Value::str(&row.id),
                             Value::str(&row.title),
@@ -548,6 +697,9 @@ impl Desktop {
                             } else {
                                 String::new()
                             }),
+                            Value::Number(tile.width),
+                            Value::Number(tile.thumb_width),
+                            Value::Number(tile.thumb_height),
                         ])
                     })
                     .collect(),
@@ -557,6 +709,7 @@ impl Desktop {
                     "Allow Screen Recording in System Settings for window previews."
                 },
                 pick,
+                &grid,
             )
         })
     }

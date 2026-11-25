@@ -8,6 +8,7 @@
 pub mod actions;
 pub mod exceptions;
 pub mod filter;
+pub mod grid;
 pub mod hotkey;
 pub mod preview;
 pub mod screen;
@@ -86,6 +87,10 @@ pub struct Config {
     pub screen_choice: String,
     pub space_labels: bool,
     pub status_icons: bool,
+    /// Interface size multiplier for fixed tile sizes.
+    pub scale: f64,
+    /// `titles`, `appIcons` or `thumbnails`.
+    pub style: String,
 }
 
 impl Default for Config {
@@ -108,6 +113,8 @@ impl Default for Config {
             screen_choice: "active".into(),
             space_labels: false,
             status_icons: true,
+            scale: 1.0,
+            style: "thumbnails".into(),
         }
     }
 }
@@ -197,6 +204,11 @@ impl Config {
             screen_choice: word(14)?.to_string(),
             space_labels: flag(15)?,
             status_icons: flag(16)?,
+            scale: match fields.get(17) {
+                Some(Value::Number(n)) if n.is_finite() => n.clamp(1.0, 1.2),
+                _ => return Err("Invalid switcher scale.".into()),
+            },
+            style: word(18)?.to_string(),
         })
     }
 }
