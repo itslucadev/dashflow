@@ -45,6 +45,7 @@ pub fn show(
     mode: &str,
     options: PanelOptions,
     window_count: usize,
+    searching: bool,
     display: Option<u32>,
 ) -> Result<(), String> {
     let mode = mode.to_owned();
@@ -52,9 +53,10 @@ pub fn show(
     // Schedule the AppKit work after that reply, never synchronously dispatch back.
     dispatch2::DispatchQueue::main().exec_async(move || {
         SURFACE.with(|surface| {
-            if let Err(error) = surface
-                .borrow_mut()
-                .show(&mode, &options, window_count, display)
+            if let Err(error) =
+                surface
+                    .borrow_mut()
+                    .show(&mode, &options, window_count, searching, display)
             {
                 eprintln!("Dashflow surface: {error}");
             }
@@ -207,6 +209,7 @@ impl Surface {
         mode: &str,
         options: &PanelOptions,
         window_count: usize,
+        searching: bool,
         display: Option<u32>,
     ) -> Result<(), String> {
         let main = MainThreadMarker::new().ok_or("The palette must open on the main thread.")?;
@@ -376,7 +379,13 @@ impl Surface {
             self.effect = Some(effect);
         }
         let effect = self.effect.as_ref().unwrap();
-        effect.setHidden(mode == "apps" || mode == "apps-compact" || mode == "clipboard");
+        // The launcher, Clippy and the window switcher draw their own glass in the view.
+        effect.setHidden(
+            mode == "apps"
+                || mode == "apps-compact"
+                || mode == "clipboard"
+                || mode.starts_with("windows"),
+        );
         effect.setMaterial(if mode == "clipboard" {
             NSVisualEffectMaterial::Popover
         } else {
@@ -448,7 +457,11 @@ impl Surface {
                 (w, h, options.radius, y)
             }
             "windows-titles" => {
-                let h = r(36.0) + r(34.0) + (window_count as f64).clamp(1.0, 8.0) * r(39.0);
+                // AltTab: 18pt padding, 38pt rows 1pt apart; the search field (28pt + 10pt) appears only
+                // once something is typed.
+                let rows = (window_count as f64).clamp(1.0, 8.0);
+                let search = if searching { r(38.0) } else { 0.0 };
+                let h = r(36.0) + search + rows * r(39.0) - 1.0;
                 (
                     (frame.size.width * 0.6).min(r(900.0)),
                     h,

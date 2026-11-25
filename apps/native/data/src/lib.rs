@@ -316,7 +316,7 @@ impl DataSource for Dashflow {
                         options.animate = false;
                         options.resize = true;
                     }
-                    let (count, display) = if mode.starts_with("windows") {
+                    let (count, searching, display) = if mode.starts_with("windows") {
                         let config =
                             switcher::Config::read(args.get(2)).map_err(DataError::BadArguments)?;
                         let query = args.get(3).and_then(Value::as_str).unwrap_or_default();
@@ -329,11 +329,11 @@ impl DataSource for Dashflow {
                         // Chosen here, off the main thread, from CoreGraphics; surface.rs maps it
                         // to an NSScreen on the main thread.
                         let display = switcher::screen::choose(&config.screen_choice).map(|d| d.id);
-                        (count, display)
+                        (count, !query.is_empty(), display)
                     } else {
-                        (0, None)
+                        (0, false, None)
                     };
-                    reply(surface::show(mode, options, count, display))
+                    reply(surface::show(mode, options, count, searching, display))
                 }
                 #[cfg(not(target_os = "macos"))]
                 {
