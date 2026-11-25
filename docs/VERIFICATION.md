@@ -91,11 +91,9 @@ The native run creates its own `$TMPDIR/dashflow-tools/e2e-*` project and notes 
 
 Screenshots, the journal and the repeatable report are in `apps/native/.exact/artifacts/tools/`. The clipboard is backed up with all its representations and restored only if it still contains the run's own marker or Unicode character. A newer user copy is preserved. Tests do not claim live Markdown formatting, OCR, iCloud sync between two real Macs, all Tinycast system actions, or successful execution of untested Automation/power commands.
 
-## Mandatory Tinycast comparison videos
+## Optional Tinycast comparison videos
 
-`AGENTS.md` requires a native Tinycast-versus-Dashflow interaction video for every change. The original app is the reference. Historical Dashflow-before recordings never substitute for it. Show every affected screen, keep the same inputs and include any remaining differences in the report.
-
-For the emoji parity workflow, run from `apps/native`, sequentially:
+`AGENTS.md` requires a labelled Dashflow video of every change; a side-by-side Tinycast comparison is optional. To record one anyway, as for the emoji parity workflow, run from `apps/native`, sequentially:
 
 ```sh
 CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun run check

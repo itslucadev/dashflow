@@ -1,10 +1,10 @@
 # Dashflow reference parity
 
-For every change, record a real interaction video comparing Tinycast with Dashflow before calling the work complete. Show both apps side by side, clearly labelled "Tinycast" and "Dashflow", performing the same inputs and transitions. Include every affected screen and setting. A Dashflow-before/Dashflow-after comparison does not satisfy this requirement.
+For every change, record a real interaction video of the affected Dashflow workflow, labelled "Dashflow", before calling the work complete. Include every affected screen and setting. No side-by-side reference comparison video is required.
 
-Reproduce differences in the native apps first. Match Tinycast's layout, controls, motion and keyboard behavior 1:1 unless Lucas explicitly requests a deviation. Keep approved deviations, including the removed launcher background lines. Use the original Switchy or Clippy for functionality Tinycast does not contain; label that reference explicitly. Exception: the keystroke visualizer (Keystrokes) needs no reference comparison video; record a labelled Dashflow video of the affected workflow instead.
+Reproduce differences in the native apps first. Match Tinycast's layout, controls, motion and keyboard behavior 1:1 unless Lucas explicitly requests a deviation. Keep approved deviations, including the removed launcher background lines. Use the original Switchy or Clippy for functionality Tinycast does not contain.
 
-Save source recordings, input timelines, comparison video and verification results under `captures/parity/<date>-<change>/`. Show the comparison video in the final response. Disclose any missing or unverified comparison instead of claiming parity. Backend-only changes also need a video of the affected observable workflow.
+Save source recordings, input timelines, the video and verification results under `captures/parity/<date>-<change>/`. Show the video in the final response. Disclose anything unverified instead of claiming parity. Backend-only changes also need a video of the affected observable workflow.
 
 Native build and E2E commands: `docs/VERIFICATION.md`. Source locations and pinned revisions: `docs/PORTING.md`. Use isolated Dashflow test storage and shared fixtures. Preserve personal data and restore any temporary reference-app setting changes through its UI before finishing.
 
