@@ -83,7 +83,8 @@ impl Panel {
             .split_once(',')
             .and_then(|(_, data)| STANDARD.decode(data).ok())
             .and_then(|bytes| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&bytes)));
-        self.panel.setAlphaValue(if image.is_some() { 1.0 } else { 0.0 });
+        self.panel
+            .setAlphaValue(if image.is_some() { 1.0 } else { 0.0 });
         self.view.setImage(image.as_deref());
     }
 }

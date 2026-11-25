@@ -239,7 +239,7 @@ fn app_icons(items: &[Item], screen: (f64, f64), searching: bool, s: f64) -> Lay
     let min_tile_w = f.width_max * 0.04 - INTER * 2.0;
     let width = (icon + edge * 2.0).max(min_tile_w).round();
     let tile_h = icon + edge * 2.0 + intra * 2.0 + line(font);
-    finish(
+    let mut layout = finish(
         Layout {
             icon: width - edge * 2.0,
             font,
@@ -256,5 +256,10 @@ fn app_icons(items: &[Item], screen: (f64, f64), searching: bool, s: f64) -> Lay
         },
         &f,
         s,
-    )
+    );
+    // AltTab (`TilesView.layoutParentViews`): the last row's label hangs into the bottom padding.
+    if !layout.tiles.is_empty() {
+        layout.height -= intra + line(font);
+    }
+    layout
 }

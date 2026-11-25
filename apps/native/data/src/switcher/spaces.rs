@@ -52,7 +52,9 @@ fn symbol<T: Copy>(name: &std::ffi::CStr) -> Option<T> {
 /// A full Retina frame of one window from WindowServer, Switchy's
 /// `WindowCaptureScreenshotsPrivateApi.oneTimeCapture`. Unlike ScreenCaptureKit it also captures
 /// windows on another Space, in an inactive fullscreen Space, or minimized.
-pub fn capture(wid: u32) -> Option<objc2_core_foundation::CFRetained<objc2_core_graphics::CGImage>> {
+pub fn capture(
+    wid: u32,
+) -> Option<objc2_core_foundation::CFRetained<objc2_core_graphics::CGImage>> {
     let connection: MainConnection = symbol(c"CGSMainConnectionID")?;
     let capture: CaptureWindows = symbol(c"CGSHWCaptureWindowList")?;
     let mut wid = wid;

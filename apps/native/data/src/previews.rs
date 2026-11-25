@@ -422,4 +422,3 @@ fn deliver(job: Job, url: String, partial: bool) {
         super::switcher::preview::updated(job.wid);
     }
 }
-

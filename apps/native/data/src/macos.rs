@@ -477,8 +477,8 @@ impl Desktop {
                         string_attribute(raw, "AXSubrole"),
                         string_attribute(raw, "AXTitle"),
                     );
-                    let surface = spaces::window_id(raw)
-                        .and_then(|wid| owned.surfaces.get(&wid).copied());
+                    let surface =
+                        spaces::window_id(raw).and_then(|wid| owned.surfaces.get(&wid).copied());
                     spaces::admitted(
                         surface,
                         &spaces::Semantic {
