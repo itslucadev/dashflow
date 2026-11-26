@@ -232,7 +232,7 @@ shape LoadedSettings
   systemActionsEnabled: bool
   showMenuBar: bool
   followCursor: bool
-  paletteDraggable: bool
+  launcherDraggable: bool
   emojiAlias: string
   notesFolder: string
   fileRoots: string
@@ -277,6 +277,7 @@ shape LoadedSettings
   keycastBackgroundKeys: string
   keycastModeKeys: string
   keycastPlaceKeys: string
+  compactShortcuts: string
   favorites: string[]
   login: bool
 shape SettingsFile
@@ -333,6 +334,20 @@ shape SurfaceOptions
   draggable: bool
   scale: number
   chrome: number
+  position: number[]
+  capsuleWidth: number
+  barHeight: number
+  barWidth: number
+shape LauncherStatus
+  shown: number
+  position: number[]
+  moved: number
+  resigned: number
+shape CompactCommand
+  id: string
+  title: string
+  icon: string
+  on: bool
 shape Motion
   prefersReducedMotion: bool
   prefersColorScheme: string
@@ -667,7 +682,7 @@ component Dashflow
   state interfaceSize = "standard" persist
   state showMenuBar = true persist
   state followCursor = false persist
-  state paletteDraggable = true persist
+  state launcherDraggable = true persist
   state hiddenApps: string[] = [] persist
   state applicationQuery = ""
   state clipShape = "round" persist
@@ -681,9 +696,22 @@ component Dashflow
   state recordingShortcut = ""
   state hadFocus = false
   state presentation = 0
-  state quickRevealed = false
+  state shortcutsRevealed = false
   state forceExpanded = false
   state compactSelection = -1
+  // Compact Shortcuts: the ids of compactCatalog shown beside the search capsule, in order.
+  state compactShortcuts: string[] = ["clipboard", "characters", "settings"] persist
+  // The launcher's dragged top edge relative to the visible frame, [x, y]; empty is the default
+  // position.
+  state launcherPosition: number[] = [] persist
+  // The same settings under their names before the Launcher rename: read once on mount by
+  // migrateLauncher, then reset to these declared values.
+  state paletteDraggable = true persist
+  state paletteX = -1 persist
+  state paletteY = -1 persist
+  state openedShown = 0
+  state movedSeen = 0
+  state resignedSeen = 0
   state keycastKeys = "" persist
   state keycastEnabled = false persist
   state keycastMode = "shortcuts" persist
@@ -872,7 +900,7 @@ component Dashflow
   resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
   resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="")
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
-  resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, paletteDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", excludedApps="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", favorites=[], login=false))
+  resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, launcherDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", excludedApps="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", compactShortcuts="", favorites=[], login=false))
   resource time = exactTime() as shape Time else empty(epochAtZero=0, utcOffset=0)
   resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="")
   resource boards = clipboardBoards() when clipboardEnabled as shape Board[] else empty()
@@ -880,6 +908,7 @@ component Dashflow
   resource denied = accessibilityDenied() when clipboardEnabled and mode == "clipboard" and opened as shape bool else empty()
   // Every stored pasteboard representation of the clip being inspected (Clippy's Inspect Clipboard Data).
   resource inspection = inspectClip(inspecting) when inspecting != "" as shape Inspection else empty(rows=[], types=[])
+  resource launcher = launcherStatus() as shape LauncherStatus else empty(shown=0, position=[], moved=0, resigned=0)
   resource motion = exactViewport() as shape Motion else empty(prefersReducedMotion=false, prefersColorScheme="light")
   resource page = exactPage() as shape Page else empty(visibilityState="visible", hasFocus=true)
   mutation resized as shape Reply
@@ -911,20 +940,27 @@ component Dashflow
   mutation dismissed as shape Reply
   derive collapsed = mode == "apps" and compactMode and not forceExpanded and query == ""
   derive solid = launcherTheme != "glass"
-  derive paletteScheme = launcherTheme != "glass" ? launcherTheme : appearance != "system" ? appearance : motion.prefersColorScheme
-  derive paletteFill = solid ? "light-dark(#f6f6f7,#1e1e1f)" : "light-dark(#ffffff8c,#00000066)"
-  // Tint of the large (expanded) glass panels. Large glass already lightens the backdrop, so the light tint is clear; the compact capsules are small and keep paletteFill.
-  derive paletteGlass = "light-dark(#ffffff00,#00000066)"
+  derive launcherScheme = launcherTheme != "glass" ? launcherTheme : appearance != "system" ? appearance : motion.prefersColorScheme
+  // Tinycast panelScrim alpha: white 0.55 light, black 0.40 dark.
+  derive scrimAlpha = launcherScheme == "dark" ? 0.4 : 0.55
+  derive launcherFill = solid ? "light-dark(#f6f6f7,#1e1e1f)" : "light-dark(#ffffff8c,#00000066)"
+  // Tint of the large (expanded) glass panels. Large glass already lightens the backdrop, so the light tint is clear; the compact capsules are small and keep launcherFill.
+  derive launcherGlass = "light-dark(#ffffff00,#00000066)"
   // The compact bar's morph runs only while the launcher is on screen: parking it after a hide is instant.
   derive morphing = animated and opened
-  derive barOut = quickRevealed or not animated
+  derive barOut = shortcutsRevealed or not animated
   // Tinycast InterfaceSize: 1 / 1.1 / 1.2, whole points like its scaledPoints.
   derive ui = interfaceSize == "large" ? 1.1 : interfaceSize == "larger" ? 1.2 : 1
   derive barH = round(56 * ui)
   derive barW = round(750 * ui)
   derive btnS = round(54 * ui)
   derive btnStride = round(64 * ui)
-  derive capW = barW - 3 * btnStride
+  derive compactCatalog = [CompactCommand(id="clipboard", title="Clipboard History", icon="symbol:sf/doc.on.clipboard", on=clipboardEnabled), CompactCommand(id="characters", title="Search Emoji & Symbols", icon="symbol:sf/face.smiling", on=charactersEnabled), CompactCommand(id="files", title="Search Files", icon="symbol:sf/folder", on=filesEnabled), CompactCommand(id="notes", title="Notes", icon="symbol:sf/note.text", on=notesEnabled), CompactCommand(id="system-settings", title="System Settings", icon="symbol:sf/gearshape", on=systemSettingsEnabled), CompactCommand(id="system-actions", title="System Actions", icon="symbol:sf/bolt", on=systemActionsEnabled), CompactCommand(id="settings", title="Dashflow Settings", icon="symbol:settings", on=true)]
+  derive compactChosen = compactShortcuts.map(id => compactCatalog.filter(c => c.id == id)).flat()
+  derive compactUnused = compactCatalog.filter(c => not compactShortcuts.includes(c.id))
+  // A shortcut whose feature is off keeps its row in Settings but leaves the bar.
+  derive barItems = compactChosen.filter(c => c.on)
+  derive capsuleWidth = barW - barItems.length * btnStride
   derive btnTop = round((barH - btnS) / 2)
   derive padC = round(4 * ui)
   derive animated = animationsEnabled and not motion.prefersReducedMotion
@@ -993,17 +1029,40 @@ component Dashflow
     refresh keycast
   task keycastUpdates when keycastEnabled
     every(200, sampleKeycast)
-  action revealQuick
-    quickRevealed = true
+  action revealShortcuts
+    shortcutsRevealed = true
   // As Tinycast does, the bar parks 300 ms after the launcher hides, so a summon within that
   // time keeps it revealed.
-  action parkQuick
-    quickRevealed = false
-  task quickPark when not opened
-    after(300, parkQuick)
-  task quickEntrance when opened and mode == "apps" and collapsed key=presentation
-    after(120, revealQuick)
+  action parkShortcuts
+    shortcutsRevealed = false
+  task shortcutsPark when not opened
+    after(300, parkShortcuts)
+  // The shortcuts emerge once the window is really on screen: its 200 ms fade and scale, then a
+  // 200 ms pause with the full bar.
+  task shortcutsEntrance when opened and mode == "apps" and collapsed and launcher.shown != openedShown key=presentation
+    after(400, revealShortcuts)
+  action keepPosition
+    movedSeen = launcher.moved
+    launcherPosition = launcher.position
+  task launcherMoved when launcher.moved != movedSeen
+    after(1, keepPosition)
+  // A click outside the launcher, also while Dashflow keeps focus elsewhere (a menu or dialog
+  // keeps it open: the native side reports only real resignations).
+  action resignedBlur
+    resignedSeen = launcher.resigned
+    dismissOnBlur()
+  task launcherResigned when launcher.resigned != resignedSeen
+    after(1, resignedBlur)
+  action migrateLauncher
+    if paletteX >= 0 and paletteY >= 0
+      launcherPosition = [paletteX, paletteY]
+    if not paletteDraggable
+      launcherDraggable = false
+    paletteDraggable = true
+    paletteX = -1
+    paletteY = -1
   action initialAppearance
+    migrateLauncher()
     setScheme(appearance)
     if not opened
       openLauncher()
@@ -1052,7 +1111,7 @@ component Dashflow
   derive clipRadius = round((clipShape == "sharp" ? 8 : clipShape == "soft" ? 18 : 28) * ui)
   derive cardWidth = round((clipSide ? 264 : cardSize == "small" ? 200 : cardSize == "medium" ? 232 : 264) * ui)
   derive cardHeight = round((clipSide ? 248 : cardSize == "small" ? 184 : cardSize == "medium" ? 216 : 248) * ui)
-  derive surfaceOptions = SurfaceOptions(width=clipWidth, cardHeight=cardHeight, cardWidth=cardWidth, padding=clipPad, gap=clipGap, location=clipLocation, margin=clipMargin, radius=clipRadius, columns=(clipSide ? clipColumns : 1), motion=clipMotion, animate=animated, followCursor=followCursor, draggable=paletteDraggable, scale=ui, chrome=clipChrome)
+  derive surfaceOptions = SurfaceOptions(width=clipWidth, cardHeight=cardHeight, cardWidth=cardWidth, padding=clipPad, gap=clipGap, location=clipLocation, margin=clipMargin, radius=clipRadius, columns=(clipSide ? clipColumns : 1), motion=clipMotion, animate=animated, followCursor=followCursor, draggable=launcherDraggable, scale=ui, chrome=clipChrome, position=launcherPosition, capsuleWidth=capsuleWidth, barHeight=barH, barWidth=barW)
   derive error = match activated { case some(r) => r.error, case none => "" }
   derive clipError = pasteFailed ? (match pasted { case some(r) => r.error, case none => "" }) : ""
   // Clippy's message chrome: the access banner and the inline paste error, 34 pt each and 6 pt apart,
@@ -1069,7 +1128,7 @@ component Dashflow
   // A banner appearing or going away after the shelf is shown re-lays the panel out once, in place.
   action resizeClip
     shownChrome = clipChrome
-    send resized = resizePalette("clipboard", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, "")
+    send resized = resizeSurface("clipboard", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, "")
   task clipResize when opened and mode == "clipboard" and clipChrome != shownChrome and not pending(presented)
     after(1, resizeClip)
   task clipboardMonitor when clipboardEnabled
@@ -1082,7 +1141,7 @@ component Dashflow
   action setFollowCursor(checked: bool)
     followCursor = checked
   action setDraggable(checked: bool)
-    paletteDraggable = checked
+    launcherDraggable = checked
   action editApplications(v: string)
     applicationQuery = v
   action showApplication(id: string, checked: bool)
@@ -1128,13 +1187,13 @@ component Dashflow
     compactSelection = -1
     selected = mode == "windows" and v == "" ? -1000000 : 0
     if mode == "apps" and compactMode and not forceExpanded and wasEmpty != (v == "")
-      send resized = resizePalette(v == "" ? "apps-compact" : "apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
+      send resized = resizeSurface(v == "" ? "apps-compact" : "apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
     else if mode == "windows" and switcherStyle == "titles"
-      send resized = resizePalette("windows-titles", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
+      send resized = resizeSurface("windows-titles", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
     else if mode == "windows" and switcherStyle == "appIcons"
-      send resized = resizePalette("windows-icons", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
+      send resized = resizeSurface("windows-icons", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
     else if mode == "windows"
-      send resized = resizePalette("windows", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
+      send resized = resizeSurface("windows", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
   action expandClipSearch
     clipSearchExpanded = true
     focus("clip-search")
@@ -1164,6 +1223,7 @@ component Dashflow
     query = ""
     forceExpanded = false
     compactSelection = -1
+    openedShown = launcher.shown
     presentation = presentation + 1
     selected = 0
     revision = revision + 1
@@ -1331,11 +1391,12 @@ component Dashflow
     if switcherShown and opened
       presentSurface()
   action presentSurface
-    focus()
+    // No focus() here: it would order the window front before surface.rs styles it as a panel
+    // (a titled, opaque window flashed on the first open). afterPresent focuses it once styled.
     let surface = mode == "settings" ? "settings" : mode == "clipboard" ? "clipboard" : mode == "windows" ? (switcherStyle == "titles" ? "windows-titles" : switcherStyle == "appIcons" ? "windows-icons" : "windows") : (collapsed ? "apps-compact" : "apps")
     if mode == "clipboard"
       shownChrome = clipChrome
-    send presented = presentPalette(surface, SurfaceOptions(surfaceOptions, animate=(mode != "settings" and animated)), switcherConfig, query)
+    send presented = presentSurface(surface, SurfaceOptions(surfaceOptions, animate=(mode != "settings" and animated)), switcherConfig, query)
   action sampleSwitcherDelay
     if performanceNow() - switcherSummoned >= switcherDelay
       switcherShown = true
@@ -1389,6 +1450,8 @@ component Dashflow
   task releaseSettled when releasePending and not pending(catalog)
     after(1, settleRelease)
   action afterPresent
+    // Exact's focus activates the app reliably; surface.rs's own activation can be refused by macOS.
+    focus()
     if mode == "settings"
       focus("tinycast-settings")
     else if mode == "clipboard"
@@ -1485,7 +1548,7 @@ component Dashflow
   action hideOverlay
     if mode == "windows" and switcherFadeOut and switcherShown and not closing
       closing = true
-      send faded = fadeOutPalette(0.25)
+      send faded = fadeOutSurface(0.25)
     else if mode == "clipboard" and animated and not closing
       // Clippy's exit animation: the shelf slides, scales or fades away before the window is hidden.
       closing = true
@@ -1627,19 +1690,19 @@ component Dashflow
         typeToSearch(k)
     else if collapsed and (k == "ArrowLeft" or k == "ArrowRight")
       preventDefault()
-      compactSelection = k == "ArrowRight" ? min(compactSelection + 1, 2) : max(compactSelection - 1, -1)
+      compactSelection = k == "ArrowRight" ? min(compactSelection + 1, barItems.length - 1) : max(compactSelection - 1, -1)
     else if collapsed and compactSelection >= 0 and (k == "ArrowDown" or k == "Enter")
       preventDefault()
       activateCompact(compactSelection)
     else if collapsed and k == "ArrowDown"
       preventDefault()
-      expandPalette()
+      expandLauncher()
     else if mode == "apps" and k == "Escape"
       preventDefault()
       if query != ""
         clearQuery()
       else if compactMode and forceExpanded
-        collapsePalette()
+        collapseLauncher()
       else
         cancel()
     else if mode == "apps" or mode == "windows"
@@ -1691,22 +1754,43 @@ component Dashflow
         cancel()
   action activateCompact(i: number)
     compactSelection = -1
-    if i == 0 and clipboardEnabled
+    match barItems.at(i)
+      case some(c)
+        runShortcut(c.id)
+      case none
+        compactSelection = -1
+  action runShortcut(id: string)
+    compactSelection = -1
+    if id == "clipboard"
       openClipboard()
-    else if i == 1 and switcherEnabled
-      openSwitcher()
-    else if i == 2
+    else if id == "settings"
       settings()
-  action expandPalette
+    else
+      openTool(id)
+  action addShortcut(id: string)
+    if compactShortcuts.length < 5 and not compactShortcuts.includes(id)
+      compactShortcuts = compactShortcuts.concat([id])
+  action replaceShortcut(from: string, to: string)
+    if not compactShortcuts.includes(to)
+      compactShortcuts = compactShortcuts.map(id => id == from ? to : id)
+  action removeShortcut(id: string)
+    compactShortcuts = compactShortcuts.filter(value => value != id)
+  action moveShortcut(i: number, step: number)
+    let j = i + step
+    if j >= 0 and j < compactShortcuts.length
+      let a = match compactShortcuts.at(i) { case some(v) => v, case none => "" }
+      let b = match compactShortcuts.at(j) { case some(v) => v, case none => "" }
+      compactShortcuts = compactShortcuts.map((id, k) => k == i ? b : k == j ? a : id)
+  action expandLauncher
     forceExpanded = true
     selected = 0
-    send resized = resizePalette("apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
-  action collapsePalette
+    send resized = resizeSurface("apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
+  action collapseLauncher
     forceExpanded = false
     selected = 0
     compactSelection = -1
-    send resized = resizePalette("apps-compact", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
-  // Clearing a query keeps the palette expanded, as Tinycast does: a second Escape collapses it.
+    send resized = resizeSurface("apps-compact", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
+  // Clearing a query keeps the launcher expanded, as Tinycast does: a second Escape collapses it.
   action clearQuery
     query = ""
     selected = 0
@@ -2128,8 +2212,8 @@ component Dashflow
       showMenuBar = s.showMenuBar
     if s.present.includes("followCursor")
       followCursor = s.followCursor
-    if s.present.includes("paletteDraggable")
-      paletteDraggable = s.paletteDraggable
+    if s.present.includes("launcherDraggable")
+      launcherDraggable = s.launcherDraggable
     if s.present.includes("emojiAlias")
       emojiAlias = s.emojiAlias
     if s.present.includes("notesFolder")
@@ -2218,13 +2302,15 @@ component Dashflow
       keycastModeKeys = s.keycastModeKeys
     if s.present.includes("keycastPlaceKeys")
       keycastPlaceKeys = s.keycastPlaceKeys
+    if s.present.includes("compactShortcuts")
+      compactShortcuts = s.compactShortcuts.split(",").filter(id => id != "")
     if s.present.includes("favorites")
       favorites = s.favorites
     if s.present.includes("login") and login.available and s.login != loginEnabled
       setLaunchAtLogin(s.login)
   derive loginEnabled = login.state == "enabled" or login.state == "requires-approval"
   // Every setting a backup and the settings file hold, as `key=value` lines.
-  derive allSettings = `tone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nlauncherKeys=${launcherKeys}\nswitcherKeys=${switcherKeys}\nswitcherKeys2=${switcherKeys2}\nclipboardKeys=${clipboardKeys}\nemojiKeys=${emojiKeys}\nlauncherEnabled=${launcherEnabled}\nswitcherEnabled=${switcherEnabled}\nclipboardEnabled=${clipboardEnabled}\nfilesEnabled=${filesEnabled}\nnotesEnabled=${notesEnabled}\ncharactersEnabled=${charactersEnabled}\nsystemSettingsEnabled=${systemSettingsEnabled}\nsystemActionsEnabled=${systemActionsEnabled}\nshowMenuBar=${showMenuBar}\nfollowCursor=${followCursor}\npaletteDraggable=${paletteDraggable}\nemojiAlias=${emojiAlias}\nnotesFolder=${notesFolder}\nfileRoots=${fileRoots}\nfileExclusions=${fileExclusions}\nfileEditor=${fileEditor}\nexcludedApps=${excludedApps}\nswitcherOrder=${switcherOrder}\nswitcherHidden=${switcherHidden}\nswitcherMinimized=${switcherMinimized}\nswitcherFullscreen=${switcherFullscreen}\nswitcherWindowless=${switcherWindowless}\nswitcherApps=${switcherApps}\nswitcherSpaces=${switcherSpaces}\nswitcherScreens=${switcherScreens}\nswitcherOrder2=${switcherOrder2}\nswitcherHidden2=${switcherHidden2}\nswitcherMinimized2=${switcherMinimized2}\nswitcherFullscreen2=${switcherFullscreen2}\nswitcherWindowless2=${switcherWindowless2}\nswitcherApps2=${switcherApps2}\nswitcherSpaces2=${switcherSpaces2}\nswitcherScreens2=${switcherScreens2}\nswitcherOnePerApp=${switcherOnePerApp}\nswitcherSeparateTabs=${switcherSeparateTabs}\nswitcherScreen=${switcherScreen}\nswitcherDelay=${switcherDelay}\nswitcherFadeOut=${switcherFadeOut}\nswitcherCursorFollow=${switcherCursorFollow}\nswitcherVimKeys=${switcherVimKeys}\nswitcherMouseHover=${switcherMouseHover}\nswitcherPreview=${switcherPreview}\nkeycastMode=${keycastMode}\nkeycastMouse=${keycastMouse}\nkeycastModifiers=${keycastModifiers}\nkeycastLetters=${keycastLetters}\nkeycastNavigation=${keycastNavigation}\nkeycastFunctions=${keycastFunctions}\nkeycastKeys=${keycastKeys}\nkeycastLargerKeys=${keycastLargerKeys}\nkeycastSmallerKeys=${keycastSmallerKeys}\nkeycastStyleKeys=${keycastStyleKeys}\nkeycastBackgroundKeys=${keycastBackgroundKeys}\nkeycastModeKeys=${keycastModeKeys}\nkeycastPlaceKeys=${keycastPlaceKeys}\nfavorites=${favorites.join("\t")}${login.available ? `\nlogin=${loginEnabled}` : ""}`
+  derive allSettings = `tone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nlauncherKeys=${launcherKeys}\nswitcherKeys=${switcherKeys}\nswitcherKeys2=${switcherKeys2}\nclipboardKeys=${clipboardKeys}\nemojiKeys=${emojiKeys}\nlauncherEnabled=${launcherEnabled}\nswitcherEnabled=${switcherEnabled}\nclipboardEnabled=${clipboardEnabled}\nfilesEnabled=${filesEnabled}\nnotesEnabled=${notesEnabled}\ncharactersEnabled=${charactersEnabled}\nsystemSettingsEnabled=${systemSettingsEnabled}\nsystemActionsEnabled=${systemActionsEnabled}\nshowMenuBar=${showMenuBar}\nfollowCursor=${followCursor}\nlauncherDraggable=${launcherDraggable}\nemojiAlias=${emojiAlias}\nnotesFolder=${notesFolder}\nfileRoots=${fileRoots}\nfileExclusions=${fileExclusions}\nfileEditor=${fileEditor}\nexcludedApps=${excludedApps}\nswitcherOrder=${switcherOrder}\nswitcherHidden=${switcherHidden}\nswitcherMinimized=${switcherMinimized}\nswitcherFullscreen=${switcherFullscreen}\nswitcherWindowless=${switcherWindowless}\nswitcherApps=${switcherApps}\nswitcherSpaces=${switcherSpaces}\nswitcherScreens=${switcherScreens}\nswitcherOrder2=${switcherOrder2}\nswitcherHidden2=${switcherHidden2}\nswitcherMinimized2=${switcherMinimized2}\nswitcherFullscreen2=${switcherFullscreen2}\nswitcherWindowless2=${switcherWindowless2}\nswitcherApps2=${switcherApps2}\nswitcherSpaces2=${switcherSpaces2}\nswitcherScreens2=${switcherScreens2}\nswitcherOnePerApp=${switcherOnePerApp}\nswitcherSeparateTabs=${switcherSeparateTabs}\nswitcherScreen=${switcherScreen}\nswitcherDelay=${switcherDelay}\nswitcherFadeOut=${switcherFadeOut}\nswitcherCursorFollow=${switcherCursorFollow}\nswitcherVimKeys=${switcherVimKeys}\nswitcherMouseHover=${switcherMouseHover}\nswitcherPreview=${switcherPreview}\nkeycastMode=${keycastMode}\nkeycastMouse=${keycastMouse}\nkeycastModifiers=${keycastModifiers}\nkeycastLetters=${keycastLetters}\nkeycastNavigation=${keycastNavigation}\nkeycastFunctions=${keycastFunctions}\nkeycastKeys=${keycastKeys}\nkeycastLargerKeys=${keycastLargerKeys}\nkeycastSmallerKeys=${keycastSmallerKeys}\nkeycastStyleKeys=${keycastStyleKeys}\nkeycastBackgroundKeys=${keycastBackgroundKeys}\nkeycastModeKeys=${keycastModeKeys}\nkeycastPlaceKeys=${keycastPlaceKeys}\ncompactShortcuts=${compactShortcuts.join(",")}\nfavorites=${favorites.join("\t")}${login.available ? `\nlogin=${loginEnabled}` : ""}`
   action adoptSettingsFile
     if settingsFileOn and settingsFile.revision > 0 and settingsFile.revision != fileAdopted
       if settingsFile.settings.ok
@@ -2422,42 +2508,42 @@ component Dashflow
   view
     main padding=(mode == "apps" and collapsed ? padC : 0) box-sizing="border-box" viewport-fit="cover" globalshortcut=shortcut keycapture=keyboard height="100%" width="100%" background-color="transparent" color="-exact-label" testId="dashflow"
       if mode == "apps"
-        column testId="launcher-palette" color-scheme=paletteScheme height="100%" position="relative" border-radius=(collapsed ? 0 : round(26 * ui)) background-color="transparent"
+        column testId="launcher" color-scheme=launcherScheme height="100%" position="relative" border-radius=(collapsed ? 0 : round(26 * ui)) background-color="transparent"
           if not collapsed and not solid
-            row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial="glass" -exact-glass-tint=paletteGlass aria-hidden=true pointer-events="none"
+            row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
           if not collapsed and solid
             row position="absolute" inset=0 border-radius=round(26 * ui) border="0.5px solid light-dark(#0000001f,#ffffff1f)" aria-hidden=true pointer-events="none"
-          column height="100%" width="100%" border-radius=(collapsed ? 0 : round(26 * ui)) background-color=(collapsed or not solid ? "transparent" : paletteFill)
+          column height="100%" width="100%" border-radius=(collapsed ? 0 : round(26 * ui)) background-color=(collapsed or not solid ? "transparent" : launcherFill)
             row height=barH flex-shrink=0 position="relative" align-items="center"
-              // Compact: one glass container holds the search capsule and the three button circles.
+              // Compact: one glass container holds the search capsule and the Compact Shortcuts circles.
               // The circles start parked inside the capsule's end, shrunk, and spring out while the
               // capsule shrinks, so they read as drops pulled out of it (Tinycast's CompactBar). A
               // grouped glass may only move and scale: a fade would lift it out of the container.
               if collapsed and not solid
                 row position="absolute" inset=0 glassGroup=8 aria-hidden=true pointer-events="none"
-                  row position="absolute" left=0 top=0 height=barH width=(barOut ? capW : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") backgroundMaterial="glass" -exact-glass-tint=paletteFill
-                  row position="absolute" left=(capW + btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1), scale 0s -exact-spring(204,24.56,1)" : "none") backgroundMaterial="glass" -exact-glass-tint=(compactSelection == 0 ? "light-dark(#00000066,#8c8c8c)" : paletteFill)
-                  row position="absolute" left=(capW + 2 * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${2 * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1) 55ms, scale 0s -exact-spring(204,24.56,1) 55ms" : "none") backgroundMaterial="glass" -exact-glass-tint=(compactSelection == 1 ? "light-dark(#00000066,#8c8c8c)" : paletteFill)
-                  row position="absolute" left=(capW + 3 * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${3 * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1) 110ms, scale 0s -exact-spring(204,24.56,1) 110ms" : "none") backgroundMaterial="glass" -exact-glass-tint=(compactSelection == 2 ? "light-dark(#00000066,#8c8c8c)" : paletteFill)
+                  row position="absolute" left=0 top=0 height=barH width=(barOut ? capsuleWidth : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") backgroundMaterial="glass"
+                  for c, i in barItems key=c.id
+                    row position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${(i + 1) * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? `translate 0s -exact-spring(204,24.56,1) ${i * 55}ms, scale 0s -exact-spring(204,24.56,1) ${i * 55}ms` : "none") backgroundMaterial="glass" -exact-glass-tint=(compactSelection == i ? "light-dark(#00000066,#8c8c8c)" : "transparent")
+                // One scrim over the merged shape, as Tinycast does: tinting each glass separately stacks
+                // the tint where shapes overlap, so the parked circles showed as a dot. The group opacity
+                // unions the opaque fills; parked circles and the selected one stay out of it.
+                row position="absolute" inset=0 aria-hidden=true pointer-events="none" opacity=scrimAlpha
+                  row position="absolute" left=0 top=0 height=barH width=(barOut ? capsuleWidth : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") background-color="light-dark(#ffffff,#000000)"
+                  for c, i in barItems key=c.id
+                    row position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${(i + 1) * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) opacity=(barOut and compactSelection != i ? 1 : 0) transition=(morphing ? `translate 0s -exact-spring(204,24.56,1) ${i * 55}ms, scale 0s -exact-spring(204,24.56,1) ${i * 55}ms, opacity 0s -exact-spring(204,24.56,1) ${i * 55}ms` : "none") background-color="light-dark(#ffffff,#000000)"
               if collapsed and solid
                 row position="absolute" inset=0 aria-hidden=true pointer-events="none"
-                  row position="absolute" left=(capW + btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1), scale 0s -exact-spring(204,24.56,1)" : "none") background-color=(compactSelection == 0 ? "light-dark(#00000066,#8c8c8c)" : paletteFill) border="0.5px solid light-dark(#0000001f,#ffffff1f)"
-                  row position="absolute" left=(capW + 2 * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${2 * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1) 55ms, scale 0s -exact-spring(204,24.56,1) 55ms" : "none") background-color=(compactSelection == 1 ? "light-dark(#00000066,#8c8c8c)" : paletteFill) border="0.5px solid light-dark(#0000001f,#ffffff1f)"
-                  row position="absolute" left=(capW + 3 * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${3 * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1) 110ms, scale 0s -exact-spring(204,24.56,1) 110ms" : "none") background-color=(compactSelection == 2 ? "light-dark(#00000066,#8c8c8c)" : paletteFill) border="0.5px solid light-dark(#0000001f,#ffffff1f)"
-                  row position="absolute" left=0 top=0 height=barH width=(barOut ? capW : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") background-color=paletteFill border="0.5px solid light-dark(#0000001f,#ffffff1f)"
-              row position="relative" height=barH width=(collapsed ? capW : "100%") flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
+                  for c, i in barItems key=c.id
+                    row position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${(i + 1) * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? `translate 0s -exact-spring(204,24.56,1) ${i * 55}ms, scale 0s -exact-spring(204,24.56,1) ${i * 55}ms` : "none") background-color=(compactSelection == i ? "light-dark(#00000066,#8c8c8c)" : launcherFill) border="0.5px solid light-dark(#0000001f,#ffffff1f)"
+                  row position="absolute" left=0 top=0 height=barH width=(barOut ? capsuleWidth : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") background-color=launcherFill border="0.5px solid light-dark(#0000001f,#ffffff1f)"
+              row position="relative" height=barH width=(collapsed ? capsuleWidth : "100%") flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
                 image "symbol:search" width=round(22 * ui) height=round(22 * ui) color="-exact-secondary-label"
                 input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search for apps and commands…" aria-label="Search applications" appearance="none" outline="none" border="none" background-color="transparent" font-size=round(20 * ui) flex=1 min-width=0
               if collapsed
-                button appearance="none" press=openClipboard disabled=(not clipboardEnabled) testId="quick-clipboard" aria-label="Clipboard History" position="absolute" left=(capW + btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
-                  row width=btnS height=btnS align-items="center" justify-content="center" translate=(barOut ? "0px 0px" : `-${btnStride}px 0px`) scale=(barOut ? 1 : 0.36) opacity=(barOut ? 1 : 0) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1), scale 0s -exact-spring(204,24.56,1), opacity 160ms ease-out 240ms" : "none")
-                    image "symbol:sf/doc.on.clipboard" width=round(18 * ui) height=round(18 * ui) color=(compactSelection == 0 ? "#ffffff" : "-exact-secondary-label")
-                button appearance="none" press=openSwitcher disabled=(not switcherEnabled) testId="quick-switcher" aria-label="Switch Windows" position="absolute" left=(capW + 2 * btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
-                  row width=btnS height=btnS align-items="center" justify-content="center" translate=(barOut ? "0px 0px" : `-${2 * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) opacity=(barOut ? 1 : 0) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1) 55ms, scale 0s -exact-spring(204,24.56,1) 55ms, opacity 160ms ease-out 295ms" : "none")
-                    image "symbol:sf/rectangle.3.group" width=round(18 * ui) height=round(18 * ui) color=(compactSelection == 1 ? "#ffffff" : "-exact-secondary-label")
-                button appearance="none" press=settings disabled=false testId="quick-settings" aria-label="Settings" position="absolute" left=(capW + 3 * btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
-                  row width=btnS height=btnS align-items="center" justify-content="center" translate=(barOut ? "0px 0px" : `-${3 * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) opacity=(barOut ? 1 : 0) transition=(morphing ? "translate 0s -exact-spring(204,24.56,1) 110ms, scale 0s -exact-spring(204,24.56,1) 110ms, opacity 160ms ease-out 350ms" : "none")
-                    image "symbol:settings" width=round(18 * ui) height=round(18 * ui) color=(compactSelection == 2 ? "#ffffff" : "-exact-secondary-label")
+                for c, i in barItems key=c.id
+                  button appearance="none" press=runShortcut(c.id) testId=`shortcut-${c.id}` aria-label=c.title title=c.title position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
+                    row width=btnS height=btnS align-items="center" justify-content="center" scale=(barOut ? 1 : 0.36) opacity=(barOut ? 1 : 0) filter=(barOut ? "blur(0px)" : "blur(4px)") transition=(morphing ? `scale 0s -exact-spring(204,24.56,1) ${i * 55}ms, opacity 160ms ease-out ${240 + i * 55}ms, filter 160ms ease-out ${240 + i * 55}ms` : "none")
+                      image c.icon width=round(18 * ui) height=round(18 * ui) color=(compactSelection == i ? "#ffffff" : "-exact-secondary-label")
             scroll display=(collapsed ? "none" : "block") flex=1 min-height=0 id="results" padding=`0px ${round(8 * ui)}px` role="listbox" aria-label="Applications" box-sizing="border-box"
               text (query == "" ? (favorites.length > 0 ? "Favorites & Suggestions" : "Suggestions") : "Results") padding=`${round(4 * ui)}px ${round(8 * ui)}px` font-size=round(12 * ui) font-weight=500 color="light-dark(#00000099,#ffffff99)"
               if entries.length == 0
@@ -2500,7 +2586,7 @@ component Dashflow
       else if mode == "windows"
         if switcherStyle == "titles"
           column testId="switchy-titles" height="100%" position="relative" padding=round(18 * ui) border-radius=round(16 * ui) box-sizing="border-box"
-            row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=paletteGlass aria-hidden=true pointer-events="none"
+            row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
             // AltTab hides the search field until the first typed character; the input stays mounted so it keeps focus.
             row position="relative" height=(query == "" ? 0 : round(28 * ui)) margin-bottom=(query == "" ? 0 : round(10 * ui)) opacity=(query == "" ? 0 : 1) overflow="hidden" justify-content="center" flex-shrink=0
               row width=round(320 * ui) max-width="100%" height=round(28 * ui) gap=round(6 * ui) padding=`0px ${round(10 * ui)}px` align-items="center" border-radius=round(14 * ui) background-color="light-dark(#0000000f,#ffffff14)" border="0.5px solid light-dark(#0000001a,#ffffff1f)" box-sizing="border-box"
@@ -2532,7 +2618,7 @@ component Dashflow
         else if switcherStyle == "appIcons"
           // AltTab app-icons style (large): 150pt icons on 6pt insets, the label only under the focused or hovered tile.
           column testId="switchy-icons" height="100%" position="relative" padding=round(28 * ui) padding-bottom=(entries.length == 0 ? round(28 * ui) : round(28 * ui) - (catalog.tileHeight - catalog.icon - round(12 * ui) - round(5 * ui))) border-radius=round(16 * ui) box-sizing="border-box"
-            row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=paletteGlass aria-hidden=true pointer-events="none"
+            row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
             // AltTab hides the search field until the first typed character; the input stays mounted so it keeps focus.
             row position="relative" height=(query == "" ? 0 : round(28 * ui)) margin-bottom=(query == "" ? 0 : round(10 * ui)) opacity=(query == "" ? 0 : 1) overflow="hidden" justify-content="center" flex-shrink=0
               row width=round(320 * ui) max-width="100%" height=round(28 * ui) gap=round(6 * ui) padding=`0px ${round(10 * ui)}px` align-items="center" border-radius=round(14 * ui) background-color="light-dark(#0000000f,#ffffff14)" border="0.5px solid light-dark(#0000001a,#ffffff1f)" box-sizing="border-box"
@@ -2557,7 +2643,7 @@ component Dashflow
         else
           // AltTab thumbnails style: switcher::grid sizes every tile, thumbnail and the panel from the screen.
           column testId="switchy-grid" height="100%" position="relative" padding=round(28 * ui) border-radius=round(16 * ui) box-sizing="border-box"
-            row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=paletteGlass aria-hidden=true pointer-events="none"
+            row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
             // AltTab hides the search field until the first typed character; the input stays mounted so it keeps focus.
             row position="relative" height=(query == "" ? 0 : round(28 * ui)) margin-bottom=(query == "" ? 0 : round(10 * ui)) opacity=(query == "" ? 0 : 1) overflow="hidden" justify-content="center" flex-shrink=0
               row width=round(320 * ui) max-width="100%" height=round(28 * ui) gap=round(6 * ui) padding=`0px ${round(10 * ui)}px` align-items="center" border-radius=round(14 * ui) background-color="light-dark(#0000000f,#ffffff14)" border="0.5px solid light-dark(#0000001a,#ffffff1f)" box-sizing="border-box"
@@ -2750,9 +2836,9 @@ component Dashflow
                           text t.size font-size=round(11 * ui) color="-exact-secondary-label" flex-shrink=0
                 text "Source app and time are Dashflow observations, not metadata supplied by the pasteboard." font-size=round(11 * ui) color="-exact-secondary-label" flex-shrink=0
       else if mode == "characters"
-        column testId="emoji-picker" color-scheme=paletteScheme height="100%" width="100%" position="relative" border-radius=round(26 * ui) background-color="transparent" keycapture=toolKeyboard
-          row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=paletteGlass aria-hidden=true pointer-events="none"
-          column height="100%" width="100%" position="relative" border-radius=round(26 * ui) background-color=(solid ? paletteFill : "transparent")
+        column testId="emoji-picker" color-scheme=launcherScheme height="100%" width="100%" position="relative" border-radius=round(26 * ui) background-color="transparent" keycapture=toolKeyboard
+          row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
+          column height="100%" width="100%" position="relative" border-radius=round(26 * ui) background-color=(solid ? launcherFill : "transparent")
             row height=round(46 * ui) flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px 0px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
               button press=backFromCharacters testId="tool-back" aria-label="Back" appearance="none" width=round(22 * ui) height=round(36 * ui) padding=0
                 image "symbol:back" width=round(22 * ui) height=round(22 * ui) font-size=round(18 * ui) font-weight=500 object-fit="none" color="-exact-secondary-label"
@@ -2831,7 +2917,7 @@ component Dashflow
                   row height=round(38 * ui) flex-shrink=0 padding=`${round(8 * ui)}px ${round(18 * ui)}px` box-sizing="border-box"
                     input id="emoji-menu-search" testId="emoji-menu-search" value=emojiMenuQuery input=editEmojiMenu placeholder="Search for actions…" aria-label="Search actions" font-size=round(13 * ui) appearance="none" border="none" outline="none" caret-color="-exact-label" background-color="transparent" flex=1
       else if mode != "settings"
-        column testId="tool-panel" color-scheme=paletteScheme height="100%" border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=paletteGlass background-color=(solid ? paletteFill : "transparent") keycapture=toolKeyboard
+        column testId="tool-panel" color-scheme=launcherScheme height="100%" border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=launcherGlass background-color=(solid ? launcherFill : "transparent") keycapture=toolKeyboard
           row height=round(52 * ui) padding=`${round(8 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" flex-shrink=0 box-sizing="border-box"
             button press=openLauncher aria-label="Back to launcher" testId="tool-back" appearance="none"
               image "symbol:back" width=round(16 * ui) height=round(16 * ui)
@@ -2983,7 +3069,41 @@ component Dashflow
                     input type="checkbox" switch checked=followCursor change=setFollowCursor testId="follow-cursor" aria-label="Follow the cursor across displays"
                   row
                     text "Drag to move the launcher" font-size=13 flex=1
-                    input type="checkbox" switch checked=paletteDraggable change=setDraggable testId="draggable" aria-label="Drag to move the launcher"
+                    input type="checkbox" switch checked=launcherDraggable change=setDraggable testId="draggable" aria-label="Drag to move the launcher"
+                // Tinycast CompactShortcutsSection: pick, order and remove up to five shortcuts.
+                section
+                  header
+                    text "Compact Shortcuts"
+                  for c, i in compactChosen key=c.id
+                    row gap=8 testId=`compact-row-${c.id}` opacity=(compactMode ? 1 : 0.4)
+                      button appearance="none" popovertarget=`compact-pick-${i}` disabled=(not compactMode) testId=`compact-pick-${c.id}` aria-label=`Shortcut ${i + 1}: ${c.title}` display="flex" align-items="center" gap=6 padding=0 border="none" background-color="transparent"
+                        image c.icon width=14 height=14 color=(c.on ? "-exact-label" : "-exact-secondary-label")
+                        text c.title font-size=13 color=(c.on ? "-exact-label" : "-exact-secondary-label")
+                        image "symbol:chooser" width=9 height=9 color="-exact-secondary-label"
+                      column id=`compact-pick-${i}` popover="auto" role="menu" aria-label="Choose shortcut"
+                        for o in compactCatalog.filter(o => o.id == c.id or not compactShortcuts.includes(o.id)) key=o.id
+                          button press=replaceShortcut(c.id, o.id) role="menuitemradio" aria-checked=(o.id == c.id) disabled=(not o.on and o.id != c.id) testId=`compact-choose-${i}-${o.id}` popovertarget=`compact-pick-${i}` popovertargetaction="hide"
+                            text o.title
+                      if not c.on
+                        text "Off" font-size=12 color="-exact-secondary-label" testId=`compact-off-${c.id}`
+                      row flex=1
+                      button press=moveShortcut(i, -1) disabled=(not compactMode or i == 0) testId=`compact-up-${c.id}` aria-label="Move Up" border="none" background-color="transparent"
+                        image "symbol:sf/chevron.up" width=12 height=12
+                      button press=moveShortcut(i, 1) disabled=(not compactMode or i == compactChosen.length - 1) testId=`compact-down-${c.id}` aria-label="Move Down" border="none" background-color="transparent"
+                        image "symbol:sf/chevron.down" width=12 height=12
+                      button press=removeShortcut(c.id) disabled=(not compactMode) testId=`compact-remove-${c.id}` aria-label="Remove" border="none" background-color="transparent"
+                        image "symbol:sf/minus.circle.fill" width=14 height=14 color="-exact-system-red"
+                  if compactShortcuts.length < 5
+                    row opacity=(compactMode ? 1 : 0.4)
+                      button popovertarget="compact-add" disabled=(not compactMode) testId="compact-add" aria-label="Add Shortcut" display="flex" align-items="center" gap=6
+                        image "symbol:add" width=12 height=12
+                        text "Add Shortcut"
+                      column id="compact-add" popover="auto" role="menu"
+                        for o in compactUnused key=o.id
+                          button press=addShortcut(o.id) disabled=(not o.on) testId=`compact-add-${o.id}` popovertarget="compact-add" popovertargetaction="hide"
+                            text o.title
+                  footer
+                    text (compactMode ? "Shown beside the search field in the Compact Bar, up to five. A shortcut whose feature is off stays here but leaves the bar." : "Used in the Compact window mode.")
               else if settingsTab == "Sync & Backup"
                 section
                   header

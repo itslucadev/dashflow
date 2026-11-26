@@ -17,6 +17,7 @@ fn main() {
         &target,
         &manifest,
         Some(dashflow_data::Dashflow::default().grants()),
+        exact_bake::hands_out_work!(dashflow_data::Dashflow::default()),
     )
     .expect("compute compatibility");
     std::fs::write(out.join("compat.json"), compat.to_json()).unwrap();

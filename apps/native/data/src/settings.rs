@@ -101,7 +101,7 @@ pub(crate) const LOCAL_KEYS: &[(&str, Kind)] = &[
     ("systemActionsEnabled", Kind::Flag),
     ("showMenuBar", Kind::Flag),
     ("followCursor", Kind::Flag),
-    ("paletteDraggable", Kind::Flag),
+    ("launcherDraggable", Kind::Flag),
     ("emojiAlias", Kind::Text),
     ("notesFolder", Kind::Long),
     ("fileRoots", Kind::Long),
@@ -186,6 +186,7 @@ pub(crate) const LOCAL_KEYS: &[(&str, Kind)] = &[
     ("keycastBackgroundKeys", Kind::Text),
     ("keycastModeKeys", Kind::Text),
     ("keycastPlaceKeys", Kind::Text),
+    ("compactShortcuts", Kind::Long),
 ];
 
 /// Launch at login: applied through the login-item service, not stored state.
@@ -285,6 +286,17 @@ pub(crate) fn same(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9
 }
 
+/// Keys renamed since earlier backups and settings files: (old, new).
+const RENAMED: &[(&str, &str)] = &[("paletteDraggable", "launcherDraggable")];
+
+/// The current name of `key`, which may be one an earlier version wrote.
+fn current(key: &str) -> &str {
+    RENAMED
+        .iter()
+        .find(|(old, _)| *old == key)
+        .map_or(key, |(_, new)| new)
+}
+
 fn kind(key: &str) -> Option<&'static Kind> {
     KEYS.iter()
         .chain(LOCAL_KEYS)
@@ -357,6 +369,7 @@ impl Settings {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
+            let key = current(key);
             if key == FAVORITES {
                 settings.favorites = Some(
                     value
@@ -436,10 +449,14 @@ impl Settings {
                     Some(flag) => settings.login = Some(flag),
                     None => rejected.push(key.clone()),
                 }
+            } else if current(key) != key && map.contains_key(current(key)) {
+                // An old name next to its new one: the new one wins.
+                continue;
             } else {
+                let key = current(key);
                 match kind(key).and_then(|kind| kind.read_json(value)) {
                     Some(item) => settings.set(key, item),
-                    None => rejected.push(key.clone()),
+                    None => rejected.push(key.to_string()),
                 }
             }
         }

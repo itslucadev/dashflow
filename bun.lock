@@ -31,9 +31,9 @@
     "apps/native": {
       "name": "native",
       "dependencies": {
-        "@exact/dock": "file:../../../exact/packages/dock",
-        "@exact/global-shortcuts": "file:../../../exact/packages/global-shortcuts",
-        "@exact/login-item": "file:../../../exact/packages/login-item",
+        "@exact/dock": "file:.exact/checkout/packages/dock",
+        "@exact/global-shortcuts": "file:.exact/checkout/packages/global-shortcuts",
+        "@exact/login-item": "file:.exact/checkout/packages/login-item",
       },
     },
     "apps/server": {
@@ -1387,11 +1387,11 @@
 
     "micromatch/picomatch": ["picomatch@2.3.2", "", {}, "sha512-V7+vQEJ06Z+c5tSye8S+nHUfI51xoXIXjHQ99cQtKUkQqqO1kO/KCJUfZXuB47h/YBlDhah2H3hdUGXn8ie0oA=="],
 
-    "native/@exact/dock": ["@exact/dock@file:../exact/packages/dock", {}],
+    "native/@exact/dock": ["@exact/dock@file:apps/native/.exact/checkout/packages/dock", {}],
 
-    "native/@exact/global-shortcuts": ["@exact/global-shortcuts@file:../exact/packages/global-shortcuts", {}],
+    "native/@exact/global-shortcuts": ["@exact/global-shortcuts@file:apps/native/.exact/checkout/packages/global-shortcuts", {}],
 
-    "native/@exact/login-item": ["@exact/login-item@file:../exact/packages/login-item", {}],
+    "native/@exact/login-item": ["@exact/login-item@file:apps/native/.exact/checkout/packages/login-item", {}],
 
     "next/@swc/helpers": ["@swc/helpers@0.5.23", "", { "dependencies": { "tslib": "^2.8.0" } }, "sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw=="],
 

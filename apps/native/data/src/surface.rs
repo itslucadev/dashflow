@@ -1,5 +1,6 @@
 //! The original utilities are floating, translucent overlays, not document windows.
 use super::panel_options::PanelOptions;
+use super::placement;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, rc::Retained, runtime::ProtocolObject};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSApplication, NSAutoresizingMaskOptions,
@@ -26,6 +27,48 @@ use std::{
 /// shelf that was shown again meanwhile (Clippy's generation token).
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// What the shared window shows; the Contract's `mode` string.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    #[default]
+    Settings,
+    /// The launcher's Result List.
+    Launcher,
+    /// The launcher's Compact Bar.
+    Compact,
+    Clipboard,
+    Switcher(Switcher),
+}
+
+/// The window switcher's AltTab layouts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Switcher {
+    Titles,
+    Icons,
+    Thumbnails,
+}
+
+impl Mode {
+    pub fn parse(mode: &str) -> Result<Self, String> {
+        Ok(match mode {
+            "settings" => Self::Settings,
+            "apps" => Self::Launcher,
+            "apps-compact" => Self::Compact,
+            "clipboard" => Self::Clipboard,
+            "windows-titles" => Self::Switcher(Switcher::Titles),
+            "windows-icons" => Self::Switcher(Switcher::Icons),
+            "windows" => Self::Switcher(Switcher::Thumbnails),
+            _ => return Err(format!("Unknown surface mode {mode}")),
+        })
+    }
+    pub fn is_launcher(self) -> bool {
+        matches!(self, Self::Launcher | Self::Compact)
+    }
+    pub fn is_switcher(self) -> bool {
+        matches!(self, Self::Switcher(_))
+    }
+}
+
 #[derive(Default)]
 pub struct Surface {
     effect: Option<Retained<NSVisualEffectView>>,
@@ -33,6 +76,8 @@ pub struct Surface {
     overlay: Rc<Cell<bool>>,
     observer: Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>,
     sidebar_spacer: Option<Retained<NSTitlebarAccessoryViewController>>,
+    /// The mode last shown, so a launcher resize keeps the bar's top edge where it is.
+    mode: Mode,
 }
 
 thread_local! {
@@ -42,14 +87,13 @@ thread_local! {
 /// `display` is the CoreGraphics id of the screen the window switcher chose (see
 /// `switcher::screen::choose`); it is resolved to an `NSScreen` here, on the main thread.
 pub fn show(
-    mode: &str,
+    mode: Mode,
     options: PanelOptions,
     window_count: usize,
     grid: (f64, f64),
     searching: bool,
     display: Option<u32>,
 ) -> Result<(), String> {
-    let mode = mode.to_owned();
     // The host may synchronously wait for its Rust data reply on the main queue.
     // Schedule the AppKit work after that reply, never synchronously dispatch back.
     dispatch2::DispatchQueue::main().exec_async(move || {
@@ -57,7 +101,7 @@ pub fn show(
             if let Err(error) =
                 surface
                     .borrow_mut()
-                    .show(&mode, &options, window_count, grid, searching, display)
+                    .show(mode, &options, window_count, grid, searching, display)
             {
                 eprintln!("Dashflow surface: {error}");
             }
@@ -207,7 +251,7 @@ pub fn dismiss_clipboard(options: PanelOptions) {
 impl Surface {
     pub fn show(
         &mut self,
-        mode: &str,
+        mode: Mode,
         options: &PanelOptions,
         window_count: usize,
         grid: (f64, f64),
@@ -227,7 +271,7 @@ impl Surface {
             .window
             .as_ref()
             .ok_or("The palette window is not ready.")?;
-        self.overlay.set(mode != "settings");
+        self.overlay.set(mode != Mode::Settings);
         // Any show cancels a dismissal still in flight.
         GENERATION.fetch_add(1, Ordering::SeqCst);
         if self.observer.is_none() {
@@ -268,7 +312,12 @@ impl Surface {
         if window.isMiniaturized() {
             window.deminiaturize(None);
         }
-        if mode == "settings" {
+        let launcher = mode.is_launcher();
+        if !launcher {
+            placement::disarm();
+        }
+        let previous = std::mem::replace(&mut self.mode, mode);
+        if mode == Mode::Settings {
             if let Some(effect) = &self.effect {
                 effect.setHidden(true);
             }
@@ -343,7 +392,6 @@ impl Surface {
         {
             window.removeTitlebarAccessoryViewControllerAtIndex(index as isize);
         }
-        window.setMovableByWindowBackground(options.draggable && mode.starts_with("apps"));
         // Keep Titled so NSWindow can become key; full-size content, hidden title and
         // hidden traffic lights remove document chrome without runtime class-swizzling.
         window.setStyleMask(NSWindowStyleMask::Titled | NSWindowStyleMask::FullSizeContentView);
@@ -382,17 +430,14 @@ impl Surface {
         }
         let effect = self.effect.as_ref().unwrap();
         // The launcher, Clippy and the window switcher draw their own glass in the view.
-        effect.setHidden(
-            mode == "apps"
-                || mode == "apps-compact"
-                || mode == "clipboard"
-                || mode.starts_with("windows"),
-        );
-        effect.setMaterial(if mode == "clipboard" {
+        effect.setHidden(mode != Mode::Settings);
+        effect.setMaterial(if mode == Mode::Clipboard {
             NSVisualEffectMaterial::Popover
         } else {
             NSVisualEffectMaterial::HUDWindow
         });
+        // Tinycast and Clippy fall back to the key window's screen (`NSScreen.main`).
+        let fallback = || NSScreen::mainScreen(main);
         let chosen = display.and_then(|id| {
             NSScreen::screens(main).iter().find(|s| {
                 s.deviceDescription()
@@ -403,10 +448,10 @@ impl Surface {
         });
         let screen = if let Some(screen) = chosen {
             Some(screen)
-        } else if options.resize && mode == "clipboard" && window.screen().is_some() {
+        } else if options.resize && mode == Mode::Clipboard && window.screen().is_some() {
             // A banner resize keeps the shelf on the screen it already opened on.
             window.screen()
-        } else if mode == "clipboard" || (options.follow_cursor && mode.starts_with("apps")) {
+        } else if mode == Mode::Clipboard || (options.follow_cursor && launcher) {
             // Clippy opens the shelf on the screen under the pointer (`screenUnderPointer`).
             // Falls back to the main screen when no screen contains the pointer.
             let pointer = NSEvent::mouseLocation();
@@ -419,16 +464,38 @@ impl Surface {
                         && pointer.y >= f.origin.y
                         && pointer.y < f.origin.y + f.size.height
                 })
-                .or_else(|| NSScreen::mainScreen(main))
+                .or_else(fallback)
         } else {
-            NSScreen::mainScreen(main)
+            fallback()
         }
         .ok_or("No display is available.")?;
         let frame = screen.visibleFrame();
         // Tinycast InterfaceSize: palette and panels scale in whole points; Settings never does.
         let r = |v: f64| (v * options.scale).round();
+        let pad = r(4.0);
+        let list = r(placement::LIST_HEIGHT);
+        // Tinycast PalettePlacement: one position for the Compact Bar and the Result List,
+        // anchored at the visible bar's top edge. A resize keeps the bar where it is.
+        let anchor = |w: f64| {
+            let current = window.frame();
+            if options.resize && previous.is_launcher() && window.isVisible() {
+                let inset = if previous == Mode::Compact { pad } else { 0.0 };
+                (
+                    current.origin.x + current.size.width / 2.0,
+                    current.origin.y + current.size.height - inset,
+                )
+            } else {
+                placement::place(
+                    frame,
+                    options.position.filter(|_| options.draggable),
+                    w,
+                    list,
+                )
+            }
+        };
+        let mut center: Option<f64> = None;
         let (w, h, radius, y) = match mode {
-            "clipboard" => {
+            Mode::Clipboard => {
                 let inset_w = (frame.size.width - 2.0 * options.margin).max(1.0);
                 let inset_h = (frame.size.height - 2.0 * options.margin).max(1.0);
                 let min_width = options.padding * 2.0
@@ -458,7 +525,7 @@ impl Surface {
                 };
                 (w, h, options.radius, y)
             }
-            "windows-titles" => {
+            Mode::Switcher(Switcher::Titles) => {
                 // AltTab: 18pt padding, 38pt rows 1pt apart; the search field (28pt + 10pt) appears only
                 // once something is typed.
                 let rows = (window_count as f64).clamp(1.0, 8.0);
@@ -471,7 +538,7 @@ impl Surface {
                     frame.origin.y + (frame.size.height - h) / 2.0,
                 )
             }
-            "windows-icons" | "windows" => {
+            Mode::Switcher(layout) => {
                 // AltTab app-icons and thumbnails: switcher::grid sized the panel from the
                 // tiles; only the screen bounds it here.
                 let w = grid.0.min(frame.size.width).max(1.0);
@@ -479,37 +546,39 @@ impl Surface {
                 (
                     w,
                     h,
-                    if mode == "windows" { r(43.0) } else { r(75.0) },
+                    if layout == Switcher::Thumbnails {
+                        r(43.0)
+                    } else {
+                        r(75.0)
+                    },
                     frame.origin.y + (frame.size.height - h) / 2.0,
                 )
             }
-            "apps-compact" => {
-                let h = r(56.0) + 2.0 * r(4.0);
-                (
-                    (r(750.0) + 2.0 * r(4.0)).min(frame.size.width - 32.0),
-                    h,
-                    0.0,
-                    frame.origin.y + frame.size.height * 0.82 - h,
-                )
+            Mode::Compact => {
+                let h = options.bar_height + 2.0 * pad;
+                let w = (options.bar_width + 2.0 * pad).min(frame.size.width - 32.0);
+                let (x, top) = anchor(w);
+                center = Some(x);
+                (w, h, 0.0, top + pad - h)
             }
-            _ => {
-                let h = r(475.0);
-                (
-                    r(750.0).min(frame.size.width - 32.0),
-                    h,
-                    r(26.0),
-                    frame.origin.y + frame.size.height * 0.82 - h,
-                )
+            Mode::Launcher | Mode::Settings => {
+                let h = list;
+                let w = options.bar_width.min(frame.size.width - 32.0);
+                let (x, top) = anchor(w);
+                center = Some(x);
+                (w, h, r(26.0), top - h)
             }
         };
         window.setMinSize(NSSize::new(1.0, 1.0));
         window.setFrame_display(
             NSRect::new(
                 NSPoint::new(
-                    if mode == "clipboard" && options.location == "left" {
+                    if mode == Mode::Clipboard && options.location == "left" {
                         frame.origin.x + options.margin
-                    } else if mode == "clipboard" && options.location == "right" {
+                    } else if mode == Mode::Clipboard && options.location == "right" {
                         frame.origin.x + frame.size.width - options.margin - w
+                    } else if let Some(x) = center {
+                        x - w / 2.0
                     } else {
                         frame.origin.x + (frame.size.width - w) / 2.0
                     },
@@ -542,12 +611,33 @@ impl Surface {
         }
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(true);
+        // Glass is drawn by the window server, so its pixels are transparent in the backing
+        // store and AppKit would pass presses on them through to the app behind. Setting it
+        // explicitly makes the whole launcher frame take presses.
         window.makeKeyAndOrderFront(None);
+        if launcher {
+            window.setIgnoresMouseEvents(false);
+            placement::arm(
+                window,
+                placement::Grip {
+                    enabled: options.draggable,
+                    compact: mode == Mode::Compact,
+                    searching,
+                    capsule_width: options.capsule_width,
+                    bar_height: options.bar_height,
+                    pad,
+                    scale: options.scale,
+                },
+            );
+            if !options.resize {
+                placement::shown();
+            }
+        }
         content.layoutSubtreeIfNeeded();
         if let Some(frame_view) = unsafe { content.superview() } {
             frame_view.setWantsLayer(true);
             if let Some(layer) = frame_view.layer() {
-                if mode == "apps-compact" {
+                if mode == Mode::Compact {
                     // Keep AppKit's key-window semantics, but clip its rectangular
                     // frame stroke outside the compact launcher's 4pt clear inset.
                     // The individual glass surfaces keep their own rounded edges.
@@ -588,16 +678,16 @@ impl Surface {
     fn enter(
         window: &NSWindow,
         content: &objc2_app_kit::NSView,
-        mode: &str,
+        mode: Mode,
         options: &PanelOptions,
         screen: NSRect,
     ) {
-        // Tinycast PanelTransition: 0.18s ease-out, scale 0.94 -> 1.
-        let clip = mode == "clipboard";
+        // Tinycast PanelTransition: ease-out, scale 0.94 -> 1, over 200 ms.
+        let clip = mode == Mode::Clipboard;
         let target = window.frame();
         let glide = clip && options.motion == "glide";
         let duration = if !clip {
-            0.18
+            0.2
         } else if options.motion == "fade" {
             0.22
         } else if options.motion == "spring" {

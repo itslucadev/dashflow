@@ -16,6 +16,8 @@ mod colors;
 #[cfg(target_os = "macos")]
 mod files;
 #[cfg(target_os = "macos")]
+mod guides;
+#[cfg(target_os = "macos")]
 mod icloud_settings;
 #[cfg(target_os = "macos")]
 mod images;
@@ -34,6 +36,8 @@ mod ocr;
 mod panel_options;
 #[cfg(target_os = "macos")]
 mod permissions;
+#[cfg(target_os = "macos")]
+mod placement;
 #[cfg(target_os = "macos")]
 mod previews;
 mod raycast;
@@ -174,7 +178,7 @@ fn catalog_grid(
 impl DataSource for Dashflow {
     fn grants(&self) -> &str {
         // `doc:/` covers the files picked for a backup or a Raycast export.
-        "device.global-shortcuts\ndevice.icloud\nfs.read doc:/\nfs.write doc:/"
+        "device.global-shortcuts\ndevice.cloudkit\ndevice.icloud-kv\nfs.read doc:/\nfs.write doc:/"
     }
 
     fn native(&self) -> Option<exact_runner::Native> {
@@ -239,7 +243,13 @@ impl DataSource for Dashflow {
                     switcher::actions::shortcut_ignored(&exceptions),
                 )));
             }
-            "fadeOutPalette" => {
+            "launcherStatus" => {
+                // Shows, drags and click-outside resignations announce this topic.
+                store.observe_topic(placement::TOPIC);
+                placement::watch(self.announce.clone());
+                return Ok(Answer::Now(placement::status()));
+            }
+            "fadeOutSurface" => {
                 let seconds = match args.first() {
                     Some(Value::Number(n)) if n.is_finite() => *n,
                     _ => return Err(DataError::BadArguments("Expected a duration.".into())),
@@ -341,20 +351,21 @@ impl DataSource for Dashflow {
                 let name = String::new();
                 Value::record(vec![Value::Bool(true), Value::str(""), Value::str(&name)])
             }
-            "presentPalette" | "resizePalette" => {
+            "presentSurface" | "resizeSurface" => {
                 #[cfg(target_os = "macos")]
                 {
-                    let mode = text(args, 0)?;
+                    let mode =
+                        surface::Mode::parse(text(args, 0)?).map_err(DataError::BadArguments)?;
                     let mut options =
                         panel_options::PanelOptions::read(args.get(1).ok_or_else(|| {
                             DataError::BadArguments("Missing SurfaceOptions".into())
                         })?)
                         .map_err(DataError::BadArguments)?;
-                    if source == "resizePalette" {
+                    if source == "resizeSurface" {
                         options.animate = false;
                         options.resize = true;
                     }
-                    let (count, grid, searching, display) = if mode.starts_with("windows") {
+                    let (count, grid, searching, display) = if mode.is_switcher() {
                         let config =
                             switcher::Config::read(args.get(2)).map_err(DataError::BadArguments)?;
                         let query = args.get(3).and_then(Value::as_str).unwrap_or_default();
@@ -369,7 +380,8 @@ impl DataSource for Dashflow {
                             display,
                         )
                     } else {
-                        (0, (0.0, 0.0), false, None)
+                        let query = args.get(3).and_then(Value::as_str).unwrap_or_default();
+                        (0, (0.0, 0.0), !query.is_empty(), None)
                     };
                     reply(surface::show(
                         mode, options, count, grid, searching, display,

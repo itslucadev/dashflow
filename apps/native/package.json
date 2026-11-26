@@ -9,8 +9,8 @@
     "test:e2e": "mkdir -p .exact/artifacts && bun exact.mjs test macos > .exact/artifacts/e2e.log 2>&1"
   },
   "dependencies": {
-    "@exact/dock": "file:../../../exact/packages/dock",
-    "@exact/global-shortcuts": "file:../../../exact/packages/global-shortcuts",
-    "@exact/login-item": "file:../../../exact/packages/login-item"
+    "@exact/dock": "file:.exact/checkout/packages/dock",
+    "@exact/global-shortcuts": "file:.exact/checkout/packages/global-shortcuts",
+    "@exact/login-item": "file:.exact/checkout/packages/login-item"
   }
 }

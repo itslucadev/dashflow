@@ -5,7 +5,7 @@ test "Clippy is a separate visual clipboard shelf"
   clock data
   expect tree has "clippy-shelf"
   expect tree has "clipboard-history"
-  expect tree missing "launcher-palette"
+  expect tree missing "launcher"
 
 test "copied text is captured, navigated, pinned, searched, and survives restart"
   tap "tray"

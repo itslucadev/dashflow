@@ -1,4 +1,5 @@
 [workspace]
+exclude = [".exact/checkout"]
 members = ["data", "apple"]
 resolver = "2"
 
@@ -17,8 +18,8 @@ incremental = true
 opt-level = 0
 
 [patch.crates-io]
-accesskit_windows = { path = "../../../exact/vendor/accesskit-windows" }
-taffy = { path = "../../../exact/vendor/taffy" }
-parley = { path = "../../../exact/vendor/parley" }
-fontique = { path = "../../../exact/vendor/fontique" }
-wgpu-hal = { path = "../../../exact/vendor/wgpu-hal" }
+accesskit_windows = { path = ".exact/checkout/vendor/accesskit-windows" }
+taffy = { path = ".exact/checkout/vendor/taffy" }
+parley = { path = ".exact/checkout/vendor/parley" }
+fontique = { path = ".exact/checkout/vendor/fontique" }
+wgpu-hal = { path = ".exact/checkout/vendor/wgpu-hal" }

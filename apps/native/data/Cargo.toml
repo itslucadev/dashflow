@@ -6,7 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-exact-runner = { path = "../../../../exact/runner" }
+exact-runner = { path = "../.exact/checkout/runner" }
 plist = "1.10"
 base64 = "0.22"
 rusqlite = { version = "0.41", features = ["bundled"] }
@@ -94,6 +94,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
   "NSView",
   "NSScreen",
   "NSEvent",
+  "NSHapticFeedback",
   "NSVisualEffectView",
   "NSColor",
   "NSAppearance",
@@ -120,6 +121,7 @@ objc2-quartz-core = { version = "0.3", default-features = false, features = [
   "CAAnimation",
   "CAMediaTimingFunction",
   "CAShapeLayer",
+  "CATransaction",
   "CAGradientLayer",
   "objc2-core-foundation",
   "objc2-core-graphics",

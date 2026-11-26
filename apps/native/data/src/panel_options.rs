@@ -18,6 +18,14 @@ pub struct PanelOptions {
     pub scale: f64,
     /// Height of the message banners shown above the cards (Clippy's `messageChromeHeight`).
     pub chrome: f64,
+    /// The launcher's dragged position relative to the visible frame; `None` for the default.
+    pub position: Option<(f64, f64)>,
+    /// The Compact Bar's search capsule width, the part a press can drag.
+    pub capsule_width: f64,
+    /// The Compact Bar's height, also the Result List header's.
+    pub bar_height: f64,
+    /// The Compact Bar's width with its Compact Shortcuts out.
+    pub bar_width: f64,
     /// A resize of the shown panel: stays on the window's current screen.
     pub resize: bool,
 }
@@ -58,6 +66,19 @@ impl PanelOptions {
             draggable: flag(12)?,
             scale,
             chrome: number(14)?.clamp(0.0, (80.0 * scale).round()),
+            position: match fields.get(15) {
+                Some(Value::List(items)) => match items.as_slice() {
+                    [] => None,
+                    [Value::Number(x), Value::Number(y)] if x.is_finite() && y.is_finite() => {
+                        Some((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)))
+                    }
+                    _ => return Err("Invalid SurfaceOptions position".into()),
+                },
+                _ => return Err("Invalid SurfaceOptions position".into()),
+            },
+            capsule_width: number(16)?.max(0.0),
+            bar_height: number(17)?.max(0.0),
+            bar_width: number(18)?.max(0.0),
             resize: false,
         })
     }
