@@ -31,7 +31,7 @@ All settings use Tinycast’s settings design: sidebar, navigation toolbar and g
 
 | Source | Revision | License |
 | --- | --- | --- |
-| https://github.com/expo/exact | 91b75214c50c4ffa60d2cd49dbbd2410a76e05e9 plus https://github.com/itslucadev/exact/commit/f13bc4c48d07fa6f5e0fe56c6c025ef7240078f2 (grouped-glass fix, upstream issue expo/exact#1866) | MIT |
+| https://github.com/expo/exact | a3970a4184767ab8217a8c07ea185e54e036d879 | MIT |
 | https://github.com/abue-ammar/tinycast | 6fa8ba1225be0777ef769f1816bffc7da213f91d | AGPL-3.0-or-later |
 | https://github.com/itslucadev/switchy | 31df4277644d4f76d64d57e104e4a0679d8b97b8 | GPL-3.0 |
 | https://github.com/cjpais/Handy | Not yet pinned for port | MIT |

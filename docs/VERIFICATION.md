@@ -1,6 +1,6 @@
 # Native design and workflow verification
 
-Environment: Apple Silicon, macOS 26.6.2, Xcode 27.2, Rust 1.99.1, Bun 1.4.4. Exact revision: `f13bc4c48d07fa6f5e0fe56c6c025ef7240078f2` on itslucadev/exact branch `macos-grouped-glass-transform` (91b75214c plus the grouped-glass fix, expo/exact#1866; updated 2026-11-26).
+Environment: Apple Silicon, macOS 26.6.2, Xcode 27.2, Rust 1.99.1, Bun 1.4.4. Exact revision: `a3970a4184767ab8217a8c07ea185e54e036d879` (updated 2026-11-27).
 
 ## Repeat
 
