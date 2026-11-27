@@ -41,6 +41,9 @@ All settings use Tinycast’s settings design: sidebar, navigation toolbar and g
 Local Exact patches (apply in the Exact checkout with `git apply`; reapply after every Exact update until upstream has them):
 
 - `docs/exact-patches/status-item-18pt.patch`: draws a custom vector status item 18 points high at its viewBox aspect instead of the 13-point menu font. Without it the menu bar glyph shrinks to 31 x 24 points; verified size is 42 x 24 (`captures/parity/2026-11-27-icon-size/`).
+- `docs/exact-patches/grouped-form-popup.patch`: draws a grouped-form `select` as System Settings' grouped Form picker (label-colour choice, 20pt circle with up-down chevron, no pill). Without it settings pop-ups fall back to AppKit's grey inline pill (`captures/parity/2026-11-27-settings-popups-restore/`).
+
+Any local Exact change must land here as a patch file before updating Exact; uncommitted checkout edits are lost on update.
 
 See `THIRD_PARTY_NOTICES.md`. The app's license is AGPL-3.0-or-later. Record exact provenance for any copied code, assets and redistributed model weights.
 
