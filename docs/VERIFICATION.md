@@ -1,6 +1,6 @@
 # Native design and workflow verification
 
-Environment: Apple Silicon, macOS 26.6.2, Xcode 27.2, Rust 1.99.1, Bun 1.4.4. Exact revision: `a3970a4184767ab8217a8c07ea185e54e036d879` (updated 2026-11-27).
+Environment: Apple Silicon, macOS 26.6.2, Xcode 27.2, Rust 1.99.1, Bun 1.4.4. Exact revision: `a3970a4184767ab8217a8c07ea185e54e036d879` (updated 2026-11-27), plus the local patches listed in `docs/PORTING.md` (apply with `git apply` in the Exact checkout before building).
 
 ## Repeat
 

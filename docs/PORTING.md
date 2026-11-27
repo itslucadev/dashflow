@@ -38,6 +38,10 @@ All settings use Tinycast’s settings design: sidebar, navigation toolbar and g
 | https://github.com/vorssaint/vorssaint-utils | Not yet pinned for port | GPL-3.0-or-later |
 | Clippy | Local source, no verified remote | Verify before copying code |
 
+Local Exact patches (apply in the Exact checkout with `git apply`; reapply after every Exact update until upstream has them):
+
+- `docs/exact-patches/status-item-18pt.patch`: draws a custom vector status item 18 points high at its viewBox aspect instead of the 13-point menu font. Without it the menu bar glyph shrinks to 31 x 24 points; verified size is 42 x 24 (`captures/parity/2026-11-27-icon-size/`).
+
 See `THIRD_PARTY_NOTICES.md`. The app's license is AGPL-3.0-or-later. Record exact provenance for any copied code, assets and redistributed model weights.
 
 ## Delivery sequence and parity gates

@@ -19,6 +19,7 @@
   },
   "host": {
     "macos": {
+      "icon": "assets/branding/Dashflow.icon",
       "minimumOS": "26.0",
       "activationPolicy": "accessory",
       "window": {
