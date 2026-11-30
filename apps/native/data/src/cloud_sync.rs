@@ -21,24 +21,26 @@ use exact_runner::{Native, Value};
 use objc2::{
     AnyThread, ClassType, DefinedClass, Message, define_class, msg_send,
     rc::{Retained, autoreleasepool},
-    runtime::{AnyObject, NSObjectProtocol, ProtocolObject},
+    runtime::{AnyObject, Bool, NSObjectProtocol, ProtocolObject},
 };
 use objc2_app_kit::{
     NSApplicationDidBecomeActiveNotification, NSWorkspace, NSWorkspaceDidWakeNotification,
 };
 use objc2_cloud_kit::{
-    CKAccountStatus, CKAsset, CKContainer, CKRecord, CKRecordID, CKRecordValue, CKRecordZone,
-    CKRecordZoneID, CKSyncEngine, CKSyncEngineAccountChangeType, CKSyncEngineConfiguration,
-    CKSyncEngineDelegate, CKSyncEngineEvent, CKSyncEngineEventType,
-    CKSyncEngineFetchChangesOptions, CKSyncEngineFetchChangesScope,
-    CKSyncEnginePendingDatabaseChange, CKSyncEnginePendingRecordZoneChange,
-    CKSyncEnginePendingRecordZoneChangeType, CKSyncEnginePendingZoneSave,
-    CKSyncEngineRecordZoneChangeBatch, CKSyncEngineSendChangesContext,
+    CKAccountStatus, CKAsset, CKContainer, CKDatabase, CKErrorCode,
+    CKFetchRecordZoneChangesConfiguration, CKFetchRecordZoneChangesOperation, CKRecord, CKRecordID,
+    CKRecordValue, CKRecordZone, CKRecordZoneID, CKServerChangeToken, CKSyncEngine,
+    CKSyncEngineAccountChangeType, CKSyncEngineConfiguration, CKSyncEngineDelegate,
+    CKSyncEngineEvent, CKSyncEngineEventType, CKSyncEngineFetchChangesOptions,
+    CKSyncEngineFetchChangesScope, CKSyncEnginePendingDatabaseChange,
+    CKSyncEnginePendingRecordZoneChange, CKSyncEnginePendingRecordZoneChangeType,
+    CKSyncEnginePendingZoneSave, CKSyncEngineRecordZoneChangeBatch, CKSyncEngineSendChangesContext,
     CKSyncEngineStateSerialization,
 };
 use objc2_foundation::{
-    NSArray, NSData, NSDate, NSError, NSKeyedArchiver, NSKeyedUnarchiver, NSNotification,
-    NSNotificationCenter, NSNumber, NSObject, NSSet, NSString, NSURL,
+    NSArray, NSData, NSDate, NSDictionary, NSError, NSKeyedArchiver, NSKeyedUnarchiver,
+    NSNotification, NSNotificationCenter, NSNumber, NSObject, NSQualityOfService, NSSet, NSString,
+    NSURL,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
@@ -48,7 +50,7 @@ use std::{
     ptr::NonNull,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicI64, Ordering},
+        atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering},
         mpsc::{Receiver, RecvTimeoutError, Sender, channel},
     },
     time::Duration,
@@ -96,6 +98,11 @@ fn constant(name: &std::ffi::CStr, fallback: &str) -> Retained<NSString> {
 
 fn error_domain() -> Retained<NSString> {
     constant(c"CKErrorDomain", "CKErrorDomain")
+}
+
+/// A CloudKit error with this code.
+fn is_ck_error(error: &NSError, code: CKErrorCode) -> bool {
+    error.code() == code.0 && error.domain().to_string() == error_domain().to_string()
 }
 
 const QOS_CLASS_UTILITY: u32 = 0x11;
@@ -147,6 +154,21 @@ static RETENTION: Mutex<String> = Mutex::new(String::new());
 /// Serializes workers, so a worker that is stopping has released the engine before the next starts.
 static RUN: Mutex<()> = Mutex::new(());
 static WORKER: Mutex<Option<Sender<Msg>>> = Mutex::new(None);
+/// A zone pull is in flight; the next trigger waits for it instead of starting a second one.
+static PULLING: AtomicBool = AtomicBool::new(false);
+/// Bumped when what a pull in flight would write no longer belongs: the worker stopped, the account
+/// changed or the zone was lost. A pull applies nothing once the value it started with is gone.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Makes every pull in flight stale. Called with the database lock held where the caller also
+/// resets sync state, so a pull either finished before the reset or sees the new generation.
+fn invalidate_pulls() {
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+}
+
+fn is_current(generation: u64) -> bool {
+    GENERATION.load(Ordering::SeqCst) == generation
+}
 
 enum Msg {
     Local,
@@ -232,22 +254,32 @@ pub fn configure(on: bool, retention: &str, native: &Native) {
             *worker = Some(tx);
         }
     } else if let Some(tx) = worker.take() {
+        invalidate_pulls();
         let _ = tx.send(Msg::Stop);
+    }
+}
+
+/// Hands a message to the running worker. A no-op while sync is off.
+fn tell(message: Msg) {
+    if let Some(tx) = lock(&WORKER).as_ref() {
+        let _ = tx.send(message);
     }
 }
 
 /// "Sync now": fetch the zone and send what is pending. A no-op while sync is off.
 pub fn sync_now() {
-    if let Some(tx) = lock(&WORKER).as_ref() {
-        let _ = tx.send(Msg::SyncNow);
-    }
+    tell(Msg::SyncNow);
+}
+
+/// The clipboard shelf opened: fetch what the other Macs changed. Without push notifications this
+/// is when fresh clips matter; the accessory app rarely becomes active. A no-op while sync is off.
+pub fn fetch_now() {
+    tell(Msg::Fetch);
 }
 
 /// A local change was committed: hand it to the engine. A no-op while sync is off.
 pub fn local_changed() {
-    if let Some(tx) = lock(&WORKER).as_ref() {
-        let _ = tx.send(Msg::Local);
-    }
+    tell(Msg::Local);
 }
 
 // ----------------------------------------------------------------------------------------------
@@ -334,16 +366,17 @@ fn work(rx: &Receiver<Msg>, native: &Native) {
     // The configuration holds the delegate weakly, so this binding keeps it alive.
     let delegate = SyncDelegate::new(ctx.clone());
     // SAFETY: Documented CloudKit initializers; the container identifier is the app's entitlement.
-    let (container, engine) = unsafe {
+    let (container, database, engine) = unsafe {
         let container = CKContainer::containerWithIdentifier(&NSString::from_str(CONTAINER));
+        let database = container.privateCloudDatabase();
         let configuration = CKSyncEngineConfiguration::initWithDatabase_stateSerialization_delegate(
             CKSyncEngineConfiguration::alloc(),
-            &container.privateCloudDatabase(),
+            &database,
             state.as_deref(),
             ProtocolObject::from_ref(&*delegate),
         );
         let engine = CKSyncEngine::initWithConfiguration(CKSyncEngine::alloc(), &configuration);
-        (container, engine)
+        (container, database, engine)
     };
     lock(&STATUS).running = true;
     native.changed(STATUS_TOPIC);
@@ -358,6 +391,8 @@ fn work(rx: &Receiver<Msg>, native: &Native) {
         flush_pending(&ctx, &engine);
     }
     fetch(&engine);
+    // The latest pull started; cancelled on stop, as the engine's cancel does not reach it.
+    let mut operation = pull(&ctx, &database);
 
     let observers = observe(rx_sender(), &container, native);
     loop {
@@ -373,11 +408,13 @@ fn work(rx: &Receiver<Msg>, native: &Native) {
                     send(&engine);
                 }
                 fetch(&engine);
+                operation = pull(&ctx, &database).or(operation);
             }
             Err(RecvTimeoutError::Timeout) => {
                 refresh_account(&container, native);
                 flush_pending(&ctx, &engine);
                 fetch(&engine);
+                operation = pull(&ctx, &database).or(operation);
             }
             Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break,
         }
@@ -389,6 +426,15 @@ fn work(rx: &Receiver<Msg>, native: &Native) {
         let center = if *on_workspace { &workspace } else { &center };
         // SAFETY: The token was returned by `addObserverForName:...` on this center.
         unsafe { center.removeObserver(upcast(&**token)) };
+    }
+    // Whatever a pull in flight still delivers is dropped; its completion releases `PULLING`.
+    {
+        let _db = lock(&ctx.db);
+        invalidate_pulls();
+    }
+    // Cancelling a finished operation does nothing.
+    if let Some(operation) = operation {
+        operation.cancel();
     }
     // SAFETY: Documented; stops in-flight operations before the engine is released.
     unsafe { engine.cancelOperationsWithCompletionHandler(None) };
@@ -462,11 +508,9 @@ fn observe(tx: Sender<Msg>, container: &CKContainer, native: &Native) -> Vec<Obs
     observers
 }
 
-/// Fetches the clipboard zone, named explicitly in the scope. CKSyncEngine still only fetches zones
-/// it believes changed (a silent push marks them); with existing state and no push it logs "no zone
-/// IDs needing to be fetched". On one Mac the E2E could not show the scoped call pulling a second
-/// process's deletion, so the fallbacks (start, activation, wake, timer, "Sync now") are a best
-/// effort next to the pushes, and delivery on a second Mac is still to be verified.
+/// Lets the engine fetch what it knows changed in the clipboard zone. Without a silent push (the app
+/// has no push entitlement) the engine believes nothing changed and returns without asking the
+/// server, so `pull` is what brings another Mac's changes to a running app.
 fn fetch(engine: &CKSyncEngine) {
     // The completion handler only reports why a fetch failed; successful fetches surface as events.
     let block = RcBlock::new(|error: *mut NSError| {
@@ -532,9 +576,16 @@ fn refresh_account(container: &CKContainer, native: &Native) {
 // State persistence
 // ----------------------------------------------------------------------------------------------
 
+/// The `sync_state` row of the engine's serialized state.
+const ENGINE_STATE: i64 = 1;
+
 fn load_state(db: &Connection) -> Option<Retained<CKSyncEngineStateSerialization>> {
     let data: Vec<u8> = db
-        .query_row("SELECT data FROM sync_state WHERE id=1", [], |r| r.get(0))
+        .query_row(
+            "SELECT data FROM sync_state WHERE id=?1",
+            [ENGINE_STATE],
+            |r| r.get(0),
+        )
         .ok()?;
     let data = NSData::with_bytes(&data);
     // SAFETY: Secure unarchiving restricted to the serialization class.
@@ -555,9 +606,259 @@ fn store_state(ctx: &Ctx, state: &CKSyncEngineStateSerialization) {
     };
     let Ok(data) = data else { return };
     let _ = lock(&ctx.db).execute(
-        "INSERT OR REPLACE INTO sync_state(id,data) VALUES(1,?1)",
-        [data.to_vec()],
+        "INSERT OR REPLACE INTO sync_state(id,data) VALUES(?1,?2)",
+        params![ENGINE_STATE, data.to_vec()],
     );
+}
+
+/// The pull's own change token for the clipboard zone, next to the engine's state, so an
+/// account change, which clears `sync_state`, starts the pull over too.
+const PULL_TOKEN: i64 = 2;
+
+fn load_pull_token(db: &Connection) -> Option<Retained<CKServerChangeToken>> {
+    let data: Vec<u8> = db
+        .query_row(
+            "SELECT data FROM sync_state WHERE id=?1",
+            [PULL_TOKEN],
+            |r| r.get(0),
+        )
+        .ok()?;
+    let data = NSData::with_bytes(&data);
+    // SAFETY: Secure unarchiving restricted to the token class.
+    let object = unsafe {
+        NSKeyedUnarchiver::unarchivedObjectOfClass_fromData_error(
+            CKServerChangeToken::class(),
+            &data,
+        )
+    }
+    .ok()?;
+    object.downcast::<CKServerChangeToken>().ok()
+}
+
+fn store_pull_token(db: &Connection, token: Option<&CKServerChangeToken>) {
+    let Some(token) = token else {
+        let _ = db.execute("DELETE FROM sync_state WHERE id=?1", [PULL_TOKEN]);
+        return;
+    };
+    // SAFETY: The token is `NSSecureCoding`.
+    let data = unsafe {
+        NSKeyedArchiver::archivedDataWithRootObject_requiringSecureCoding_error(upcast(token), true)
+    };
+    if let Ok(data) = data {
+        let _ = db.execute(
+            "INSERT OR REPLACE INTO sync_state(id,data) VALUES(?1,?2)",
+            params![PULL_TOKEN, data.to_vec()],
+        );
+    }
+}
+
+/// What a pull received since the last applied batch.
+#[derive(Default)]
+struct Pulled {
+    records: Vec<Retained<CKRecord>>,
+    deletions: Vec<(String, String)>,
+}
+
+// SAFETY: The records are only handed between the operation's serial callbacks and read, never
+// mutated, once applied.
+unsafe impl Send for Pulled {}
+
+/// Pulls the clipboard zone's changes since the pull's own token and applies them like the
+/// engine's fetches (idempotent with them: `apply_record` keeps the newer side). CKSyncEngine only
+/// fetches zones a silent push marked as changed, and pushes need the push entitlement, which the
+/// app does not have; even with it they are not guaranteed. Runs on start, activation, wake,
+/// "Sync now" and the timer. The first pull without a token reads the whole zone once. Returns the
+/// operation it started, `None` while another pull is in flight.
+fn pull(
+    ctx: &Arc<Ctx>,
+    database: &CKDatabase,
+) -> Option<Retained<CKFetchRecordZoneChangesOperation>> {
+    if PULLING.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    let started = clipboard::now();
+    let (token, generation) = {
+        let db = lock(&ctx.db);
+        (load_pull_token(&db), GENERATION.load(Ordering::SeqCst))
+    };
+    let zone = zone_id();
+    let pulled = Arc::new(Mutex::new(Pulled::default()));
+    let commit = Arc::new(pull_commit(ctx.clone(), pulled.clone(), generation));
+    // SAFETY: Documented CloudKit operation; the blocks own what they capture and CloudKit passes
+    // valid (or nil where nullable) arguments for the duration of each call.
+    unsafe {
+        let configuration = CKFetchRecordZoneChangesConfiguration::new();
+        configuration.setPreviousServerChangeToken(token.as_deref());
+        let configurations = NSDictionary::from_retained_objects(&[&*zone], &[configuration]);
+        let operation =
+            CKFetchRecordZoneChangesOperation::initWithRecordZoneIDs_configurationsByRecordZoneID(
+                CKFetchRecordZoneChangesOperation::alloc(),
+                &NSArray::from_retained_slice(&[zone]),
+                Some(&configurations),
+            );
+        let changed = {
+            let pulled = pulled.clone();
+            RcBlock::new(
+                move |_: NonNull<CKRecordID>, record: *mut CKRecord, _: *mut NSError| {
+                    if let Some(record) = record.as_ref() {
+                        lock(&pulled).records.push(record.retain());
+                    }
+                },
+            )
+        };
+        operation.setRecordWasChangedBlock(Some(&changed));
+        let deleted = {
+            let pulled = pulled.clone();
+            RcBlock::new(move |id: NonNull<CKRecordID>, kind: NonNull<NSString>| {
+                let name = id.as_ref().recordName().to_string();
+                lock(&pulled)
+                    .deletions
+                    .push((name, kind.as_ref().to_string()));
+            })
+        };
+        operation.setRecordWithIDWasDeletedBlock(Some(&deleted));
+        let updated = {
+            let commit = commit.clone();
+            RcBlock::new(
+                move |_: NonNull<CKRecordZoneID>,
+                      token: *mut CKServerChangeToken,
+                      _: *mut NSData| {
+                    commit(token.as_ref());
+                },
+            )
+        };
+        operation.setRecordZoneChangeTokensUpdatedBlock(Some(&updated));
+        let zone_done = {
+            let ctx = ctx.clone();
+            RcBlock::new(
+                move |_: NonNull<CKRecordZoneID>,
+                      token: *mut CKServerChangeToken,
+                      _: *mut NSData,
+                      _: Bool,
+                      error: *mut NSError| {
+                    match error.as_ref() {
+                        None => commit(token.as_ref()),
+                        Some(error) => pull_zone_failed(&ctx, &pulled, generation, error),
+                    }
+                },
+            )
+        };
+        operation.setRecordZoneFetchCompletionBlock(Some(&zone_done));
+        let done = {
+            let ctx = ctx.clone();
+            RcBlock::new(move |error: *mut NSError| {
+                PULLING.store(false, Ordering::SeqCst);
+                let current = is_current(generation);
+                match error.as_ref() {
+                    Some(error) => log(&format!("pull failed: {}", describe(error))),
+                    None if !current => log("pull done, stale"),
+                    None => {
+                        log("pull done");
+                        // Universal Clipboard copies no synced clip replaced by now came from a
+                        // device without Dashflow sync; they are uploaded like normal clips.
+                        // Checked again under the lock that an account change also takes.
+                        let promoted = {
+                            let db = lock(&ctx.db);
+                            if is_current(generation) {
+                                clipboard::promote_remote_copies(&db, started)
+                            } else {
+                                Ok(0)
+                            }
+                        };
+                        match promoted {
+                            Ok(0) => {}
+                            Ok(promoted) => {
+                                log(&format!("promoted {promoted} Universal Clipboard copies"));
+                                local_changed();
+                            }
+                            Err(error) => set_error(&ctx.native, error),
+                        }
+                        synced(&ctx.native);
+                    }
+                }
+                // What this pull brought was dropped; a running worker pulls again for the
+                // account or zone it now has.
+                if !current {
+                    tell(Msg::Fetch);
+                }
+            })
+        };
+        operation.setFetchRecordZoneChangesCompletionBlock(Some(&done));
+        // Utility and Default become discretionary while the app is in the background, which an
+        // accessory app nearly always is: the system then defers the pull for hours (seen on a
+        // MacBook on battery). UserInitiated is never discretionary; a network error fails the pull
+        // and the next fetch trigger tries again.
+        operation.setQualityOfService(NSQualityOfService::UserInitiated);
+        database.addOperation(&operation);
+        Some(operation)
+    }
+}
+
+/// Applies what a pull received since the last batch, then keeps the token that covers it, both
+/// under one database lock and only while the pull's generation is current.
+fn pull_commit(
+    ctx: Arc<Ctx>,
+    pulled: Arc<Mutex<Pulled>>,
+    generation: u64,
+) -> impl Fn(Option<&CKServerChangeToken>) {
+    move |token| {
+        let batch = std::mem::take(&mut *lock(&pulled));
+        let any = !batch.records.is_empty() || !batch.deletions.is_empty();
+        let failure = {
+            let db = lock(&ctx.db);
+            if !is_current(generation) {
+                log("pull: stale batch dropped");
+                return;
+            }
+            log(&format!(
+                "pulled: {} modifications, {} deletions",
+                batch.records.len(),
+                batch.deletions.len()
+            ));
+            let failure = if any {
+                apply_batch(&db, &batch.records, &batch.deletions)
+            } else {
+                None
+            };
+            if token.is_some() {
+                store_pull_token(&db, token);
+            }
+            failure
+        };
+        if any {
+            applied(&ctx, failure);
+        }
+    }
+}
+
+/// A pull of the zone failed. An expired token or a zone the user deleted starts the next pull
+/// over with the whole zone; the engine recreates a missing zone when it next sends.
+fn pull_zone_failed(ctx: &Ctx, pulled: &Mutex<Pulled>, generation: u64, error: &NSError) {
+    let expired = is_ck_error(error, CKErrorCode::ChangeTokenExpired);
+    let deleted = is_ck_error(error, CKErrorCode::UserDeletedZone);
+    if expired || deleted {
+        *lock(pulled) = Pulled::default();
+        let db = lock(&ctx.db);
+        if !is_current(generation) {
+            return;
+        }
+        store_pull_token(&db, None);
+        if deleted {
+            // The stored system fields name records that are gone; a save on top of them would be
+            // answered with unknownItem, which deletes the clip here. Saves start fresh instead.
+            let _ = db.execute("DELETE FROM sync_records", []);
+        }
+        log(if expired {
+            "pull: change token expired, reset"
+        } else {
+            "pull: zone deleted by the user, reset"
+        });
+    } else if is_ck_error(error, CKErrorCode::ZoneNotFound) {
+        // Nothing uploaded yet; the engine saves the zone.
+        log("pull: zone not found");
+    } else if is_current(generation) {
+        set_error(&ctx.native, describe(error));
+    }
 }
 
 fn encode_system_fields(record: &CKRecord) -> Vec<u8> {
@@ -717,7 +1018,7 @@ fn enqueue_all(ctx: &Ctx, engine: &CKSyncEngine) {
         let _ = db.execute(
             "INSERT OR IGNORE INTO sync_pending(record_name,record_type,op)
              SELECT uuid,'Clip','save' FROM clips
-             WHERE uuid<>'' AND (captured>=?1 OR id IN (SELECT clip FROM pins))",
+             WHERE uuid<>'' AND remote<>1 AND (captured>=?1 OR id IN (SELECT clip FROM pins))",
             [cutoff],
         );
         let _ = db.execute(
@@ -979,6 +1280,13 @@ fn build_record(ctx: &Ctx, id: &CKRecordID) -> Option<Retained<CKRecord>> {
         .ok()?
         .filter_map(Result::ok)
         .collect();
+    // A promoted Universal Clipboard copy (`remote=2`), so the copying Mac's own clip still
+    // replaces it on every Mac (see `clipboard::settle_synced`).
+    let copy: i64 = db
+        .query_row("SELECT remote=2 FROM clips WHERE id=?1", [row.id], |r| {
+            r.get(0)
+        })
+        .unwrap_or(0);
     drop(db);
     put_date(&record, "captured", row.captured * 1000);
     put_date(&record, "modified", row.modified);
@@ -997,6 +1305,7 @@ fn build_record(ctx: &Ctx, id: &CKRecordID) -> Option<Retained<CKRecord>> {
     put_number(&record, "width", row.numbers[1]);
     put_number(&record, "height", row.numbers[2]);
     put_strings(&record, "boards", &boards);
+    put_number(&record, "copy", copy);
     if !items.is_empty() || text.len() > INLINE_TEXT {
         let path = ctx.assets.join(format!("{name}-{}.bin", row.modified));
         if pack(&path, &text, &items).is_ok() {
@@ -1143,16 +1452,19 @@ fn apply_clip(
     }
     let string = |key: &str| get_string(record, key).unwrap_or_default();
     let bundle = string("bundle");
+    // Uploaded as a promoted Universal Clipboard copy; an edit anywhere makes it a normal clip.
+    let copy = get_number(record, "copy") == 1;
     let id = match local {
         Some((id, _)) => {
             db.execute(
                 "UPDATE clips SET captured=?2,kind=?3,text=?4,uti=?5,preview=?6,source=?7,title=?8,language=?9,
-                 pages=?10,width=?11,height=?12,color=?13,bundle=?14,modified=?15 WHERE id=?1",
+                 pages=?10,width=?11,height=?12,color=?13,bundle=?14,modified=?15,remote=?16 WHERE id=?1",
                 params![
                     id, captured, string("kind"), text, string("uti"), string("preview"),
                     string("source"), string("title"), string("language"),
                     get_number(record, "pages"), get_number(record, "width"),
-                    get_number(record, "height"), string("color"), bundle, modified
+                    get_number(record, "height"), string("color"), bundle, modified,
+                    if copy { 2 } else { 0 }
                 ],
             )
             .map_err(|e| e.to_string())?;
@@ -1184,6 +1496,18 @@ fn apply_clip(
                 )
                 .map_err(|e| e.to_string())?;
             }
+        }
+    }
+    // The same copy, already here over Universal Clipboard, gives way to the synced clip, and a
+    // copy the user deleted here stays deleted. This may queue CloudKit deletes, unlike the rest of
+    // applying a record (see `settle_synced`), so the worker is woken to send them.
+    if local.is_none() {
+        let settled = clipboard::settle_synced(db, id, name, copy, !boards.is_empty())?;
+        if settled.queued {
+            local_changed();
+        }
+        if !settled.kept {
+            return Ok(Applied::Skipped);
         }
     }
     db.execute("DELETE FROM pins WHERE clip=?1", [id])
@@ -1243,7 +1567,34 @@ fn apply_board(db: &Connection, record: &CKRecord, id: &str) -> Result<Applied, 
     Ok(Applied::Stored)
 }
 
-/// Applies a record from the server without queuing anything, so nothing echoes back.
+/// The server modified the stored version after this one: a pull can deliver a record the engine
+/// has already fetched or saved in a newer version. Applying it would roll back the stored system
+/// fields and cost the next save a conflict round-trip.
+fn is_stale(db: &Connection, record: &CKRecord, name: &str) -> bool {
+    let stored: Option<Vec<u8>> = db
+        .query_row(
+            "SELECT system_fields FROM sync_records WHERE record_name=?1",
+            [name],
+            |r| r.get(0),
+        )
+        .optional()
+        .ok()
+        .flatten();
+    let modified = |record: &CKRecord| {
+        // SAFETY: Plain accessor.
+        unsafe { record.modificationDate() }.map(|date| date.timeIntervalSince1970())
+    };
+    match (
+        stored.and_then(|data| decode_system_fields(&data)),
+        modified(record),
+    ) {
+        (Some(stored), Some(incoming)) => modified(&stored).is_some_and(|stored| stored > incoming),
+        _ => false,
+    }
+}
+
+/// Applies a record from the server without queuing anything, so nothing echoes back. A version
+/// older than the stored one is ignored.
 fn apply_record(
     db: &Connection,
     record: &CKRecord,
@@ -1257,6 +1608,7 @@ fn apply_record(
         )
     };
     let applied = match kind.as_str() {
+        _ if is_stale(db, record, &name) => return Ok(()),
         CLIP => apply_clip(db, record, &name, icons)?,
         BOARD => apply_board(db, record, &name)?,
         _ => return Ok(()),
@@ -1290,14 +1642,7 @@ fn delete_local(db: &Connection, name: &str, kind: &str) -> Result<(), String> {
         .optional()
         .map_err(|e| e.to_string())?
     {
-        for sql in [
-            "DELETE FROM pins WHERE clip=?1",
-            "DELETE FROM clip_reps WHERE clip=?1",
-            "DELETE FROM clip_text WHERE clip=?1",
-            "DELETE FROM clips WHERE id=?1",
-        ] {
-            db.execute(sql, [id]).map_err(|e| e.to_string())?;
-        }
+        clipboard::remove_clip(db, id)?;
     }
     db.execute("DELETE FROM sync_pending WHERE record_name=?1", [name])
         .map_err(|e| e.to_string())?;
@@ -1328,14 +1673,21 @@ fn handle_event(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent
             }
             CKSyncEngineEventType::AccountChange => match event.accountChangeEvent().changeType() {
                 CKSyncEngineAccountChangeType::SignIn => {
+                    // A pull from before the sign-in had no account to read from.
+                    {
+                        let _db = lock(&ctx.db);
+                        invalidate_pulls();
+                    }
                     save_zone(engine);
                     enqueue_all(ctx, engine);
                 }
                 other => {
                     // Signed out or another account: forget the engine's state and the record
                     // metadata, keep the local data. A new account gets everything again.
+                    // A pull in flight belongs to the old account and writes nothing more.
                     {
                         let db = lock(&ctx.db);
+                        invalidate_pulls();
                         let _ =
                             db.execute_batch("DELETE FROM sync_state; DELETE FROM sync_records;");
                     }
@@ -1354,7 +1706,13 @@ fn handle_event(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent
                 if lost {
                     // The zone was deleted or purged remotely. The local data stays; it is uploaded
                     // again into a fresh zone.
-                    let _ = lock(&ctx.db).execute("DELETE FROM sync_records", []);
+                    // A pull in flight read the old zone and writes nothing more.
+                    {
+                        let db = lock(&ctx.db);
+                        invalidate_pulls();
+                        let _ = db.execute("DELETE FROM sync_records", []);
+                        store_pull_token(&db, None);
+                    }
                     save_zone(engine);
                     enqueue_all(ctx, engine);
                 }
@@ -1378,46 +1736,68 @@ fn handle_event(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent
     }
 }
 
-/// Upserts and deletes in one transaction, stores the system fields and never queues an echo.
 fn fetched_changes(ctx: &Ctx, event: &CKSyncEngineEvent) {
-    // SAFETY: Valid for a `FetchedRecordZoneChanges` event.
-    let (modifications, deletions) = unsafe {
+    // SAFETY: Valid for a `FetchedRecordZoneChanges` event; plain accessors.
+    let (records, deletions) = unsafe {
         let event = event.fetchedRecordZoneChangesEvent();
-        (event.modifications(), event.deletions())
+        let records: Vec<_> = event.modifications().iter().collect();
+        let deletions: Vec<_> = event
+            .deletions()
+            .iter()
+            .map(|deletion| {
+                (
+                    deletion.recordID().recordName().to_string(),
+                    deletion.recordType().to_string(),
+                )
+            })
+            .collect();
+        (records, deletions)
     };
     log(&format!(
         "fetched: {} modifications, {} deletions",
-        modifications.count(),
-        deletions.count()
+        records.len(),
+        deletions.len()
     ));
+    apply_changes(ctx, &records, &deletions);
+}
+
+/// Upserts and deletes (record name, type) in one transaction, stores the system fields and never
+/// queues an echo. Shared by the engine's fetches and `pull`.
+fn apply_changes(ctx: &Ctx, records: &[Retained<CKRecord>], deletions: &[(String, String)]) {
+    if records.is_empty() && deletions.is_empty() {
+        return;
+    }
+    let failure = apply_batch(&lock(&ctx.db), records, deletions);
+    applied(ctx, failure);
+}
+
+/// The transaction of `apply_changes`, for a caller that holds the database lock. Returns the last
+/// failure.
+fn apply_batch(
+    db: &Connection,
+    records: &[Retained<CKRecord>],
+    deletions: &[(String, String)],
+) -> Option<String> {
     let mut failure: Option<String> = None;
     {
-        let db = lock(&ctx.db);
         let Ok(transaction) = db.unchecked_transaction() else {
-            return;
+            return Some("Could not start a transaction".into());
         };
         let mut icons = HashMap::new();
         // Pinboards first, so a clip's pins find their board.
         for boards_first in [true, false] {
-            for record in modifications.iter() {
+            for record in records {
                 // SAFETY: Plain accessor.
                 let is_board = unsafe { record.recordType() }.to_string() == BOARD;
                 if is_board == boards_first
-                    && let Err(error) = apply_record(&transaction, &record, &mut icons)
+                    && let Err(error) = apply_record(&transaction, record, &mut icons)
                 {
                     failure = Some(error);
                 }
             }
         }
-        for deletion in deletions.iter() {
-            // SAFETY: Plain accessors.
-            let (name, kind) = unsafe {
-                (
-                    deletion.recordID().recordName().to_string(),
-                    deletion.recordType().to_string(),
-                )
-            };
-            if let Err(error) = delete_local(&transaction, &name, &kind) {
+        for (name, kind) in deletions {
+            if let Err(error) = delete_local(&transaction, name, kind) {
                 failure = Some(error);
             }
         }
@@ -1425,16 +1805,19 @@ fn fetched_changes(ctx: &Ctx, event: &CKSyncEngineEvent) {
             failure = Some(error.to_string());
         }
         // Clears representations, pins and link metadata of what is gone.
-        let _ = clipboard::prune(&db, &retention());
+        let _ = clipboard::prune(db, &retention());
     }
+    failure
+}
+
+/// After a batch was applied: reports its failure and has the shelf and the pinboards read again.
+fn applied(ctx: &Ctx, failure: Option<String>) {
     if let Some(error) = failure {
         set_error(&ctx.native, error);
     }
-    if modifications.count() + deletions.count() > 0 {
-        // The shelf and the pinboards read again; clips without text or link metadata are
-        // scheduled for OCR and metadata by the history read.
-        ctx.native.changed(TOPIC);
-    }
+    // The shelf and the pinboards read again; clips without text or link metadata are scheduled
+    // for OCR and metadata by the history read.
+    ctx.native.changed(TOPIC);
 }
 
 fn sent_changes(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent) {
@@ -1484,7 +1867,7 @@ fn sent_changes(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent
                 }
                 match error.code() {
                     // serverRecordChanged: adopt the server's record; the newer `modified` wins.
-                    14 => {
+                    code if code == CKErrorCode::ServerRecordChanged.0 => {
                         let server = error
                             .userInfo()
                             .objectForKey(&constant(
@@ -1506,12 +1889,12 @@ fn sent_changes(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent
                         }
                     }
                     // unknownItem: the record was deleted remotely, so delete it here too.
-                    11 => {
+                    code if code == CKErrorCode::UnknownItem.0 => {
                         let _ = delete_local(&db, &name, &kind);
                         changed = true;
                     }
                     // zoneNotFound: create the zone again and send everything.
-                    26 => {
+                    code if code == CKErrorCode::ZoneNotFound.0 => {
                         drop(db);
                         save_zone(engine);
                         enqueue_all(ctx, engine);
@@ -1534,9 +1917,9 @@ fn sent_changes(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent
             let deletes = event.failedRecordDeletes();
             for id in deletes.allKeys().iter() {
                 let name = id.recordName().to_string();
-                let unknown = deletes.objectForKey(&id).is_some_and(|e| {
-                    e.domain().to_string() == error_domain().to_string() && e.code() == 11
-                });
+                let unknown = deletes
+                    .objectForKey(&id)
+                    .is_some_and(|e| is_ck_error(&e, CKErrorCode::UnknownItem));
                 if unknown {
                     let _ = db.execute(
                         "DELETE FROM sync_pending WHERE record_name=?1 AND op='delete'",

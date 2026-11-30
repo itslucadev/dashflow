@@ -914,6 +914,7 @@ component Dashflow
   mutation resized as shape Reply
   mutation settingsPushed as shape Reply
   mutation iCloudSynced as shape Reply
+  mutation iCloudFetched as shape Reply
   mutation exported as shape Told then afterExport
   mutation inspected as shape BackupContents then afterInspect
   mutation backupImported as shape LoadedSettings then afterBackupImport
@@ -1386,6 +1387,8 @@ component Dashflow
     refresh clips
     refresh denied
     send target = rememberTarget()
+    if icloudSync
+      send iCloudFetched = fetchICloud()
   action afterRemember
     pasteTargetName = match target { case some(t) => t.name, case none => "" }
     if switcherShown and opened

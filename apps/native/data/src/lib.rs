@@ -433,6 +433,11 @@ impl DataSource for Dashflow {
             #[cfg(target_os = "macos")]
             "pushSettings" => reply(icloud_settings::push(text(args, 0)?)),
             #[cfg(target_os = "macos")]
+            "fetchICloud" => {
+                cloud_sync::fetch_now();
+                reply(Ok(()))
+            }
+            #[cfg(target_os = "macos")]
             "syncICloud" => {
                 icloud_settings::sync_now(&self.announce);
                 reply(Ok(()))

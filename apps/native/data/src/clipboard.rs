@@ -92,7 +92,8 @@ fn queue_change(db: &Connection, name: &str, record_type: &str, op: &str) -> Res
     Ok(())
 }
 
-/// Stamps the clips matching `condition` as modified now and queues them for upload.
+/// Stamps the clips matching `condition` as modified now and queues them for upload. An edit makes
+/// a Universal Clipboard copy a normal clip.
 fn touch_clips(
     db: &Connection,
     condition: &str,
@@ -100,7 +101,7 @@ fn touch_clips(
 ) -> Result<(), String> {
     db.execute(
         &format!(
-            "UPDATE clips SET modified=(?{n}) WHERE {condition}",
+            "UPDATE clips SET modified=(?{n}),remote=0 WHERE {condition}",
             n = args.len() + 1
         ),
         rusqlite::params_from_iter(
@@ -120,7 +121,8 @@ fn touch_clips(
     Ok(())
 }
 
-/// Queues the deletion of the clips matching `condition`; call before the rows are removed.
+/// Queues the deletion of the clips matching `condition`; call before the rows are removed. A
+/// local-only Universal Clipboard copy (`remote=1`) was never uploaded, so it queues nothing.
 fn queue_clip_deletes(
     db: &Connection,
     condition: &str,
@@ -130,7 +132,7 @@ fn queue_clip_deletes(
         return Ok(());
     }
     db.execute(
-        &format!("INSERT OR REPLACE INTO sync_pending(record_name,record_type,op) SELECT uuid,'Clip','delete' FROM clips WHERE uuid<>'' AND {condition}"),
+        &format!("INSERT OR REPLACE INTO sync_pending(record_name,record_type,op) SELECT uuid,'Clip','delete' FROM clips WHERE uuid<>'' AND remote<>1 AND {condition}"),
         rusqlite::params_from_iter(args.iter().copied()),
     )
     .map_err(|e| e.to_string())?;
@@ -164,7 +166,7 @@ pub(super) fn directory() -> PathBuf {
 }
 
 /// Columns added after the first release. Existing rows keep their data and read the defaults.
-const ADDED_COLUMNS: [(&str, &str); 9] = [
+const ADDED_COLUMNS: [(&str, &str); 10] = [
     ("title", "TEXT NOT NULL DEFAULT ''"),
     ("language", "TEXT NOT NULL DEFAULT ''"),
     ("pages", "INTEGER NOT NULL DEFAULT 0"),
@@ -176,6 +178,13 @@ const ADDED_COLUMNS: [(&str, &str); 9] = [
     // The CloudKit record name, and when the clip last changed (milliseconds) for last-writer-wins.
     ("uuid", "TEXT NOT NULL DEFAULT ''"),
     ("modified", "INTEGER NOT NULL DEFAULT 0"),
+    // How the clip relates to Universal Clipboard (see `COPY_WINDOW`). 0: a normal clip.
+    // 1: a copy that came in over Universal Clipboard, local only and never uploaded, since the
+    // Mac it was copied on syncs its own clip. 2: such a copy no synced clip replaced within
+    // `PROMOTE_GRACE` (the device that copied it has no Dashflow sync), uploaded like a normal
+    // clip but still replaced by the copying Mac's own clip if that arrives later. Any edit (a
+    // pin, a rename) makes a copy a normal clip.
+    ("remote", "INTEGER NOT NULL DEFAULT 0"),
 ];
 
 /// Board columns added after the first release. An empty color reads as the board's default.
@@ -217,7 +226,9 @@ fn migrate(db: &Connection) -> Result<(), String> {
     db.execute_batch(&format!(
         "UPDATE clips SET uuid={UUID_SQL} WHERE uuid='';
          UPDATE clips SET modified=captured*1000 WHERE modified=0;
-         CREATE UNIQUE INDEX IF NOT EXISTS clips_uuid ON clips(uuid);"
+         CREATE UNIQUE INDEX IF NOT EXISTS clips_uuid ON clips(uuid);
+         CREATE TABLE IF NOT EXISTS clip_tombstones(id INTEGER PRIMARY KEY,
+           captured INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, fingerprint BLOB);"
     ))
     .map_err(|e| e.to_string())?;
     // Clippy's built-in pinboards exist once. A built-in the user deleted must stay deleted, so
@@ -290,6 +301,16 @@ pub(super) fn retention_days(key: &str) -> i64 {
     }
 }
 
+/// How far apart (seconds, either way) the capture times of a Universal Clipboard copy and the
+/// copying Mac's own clip may be for the two to count as one copy. Universal Clipboard delivers
+/// within seconds and the clocks are NTP synced; how late the synced clip arrives does not matter,
+/// since both sides keep their own capture time.
+const COPY_WINDOW: i64 = 5 * 60;
+
+/// How long (seconds) a Universal Clipboard copy waits for the copying Mac's own clip before it is
+/// uploaded itself. The copying Mac uploads seconds after its capture.
+const PROMOTE_GRACE: i64 = 2 * 60;
+
 /// A runaway guard for unpinned clips; Clippy itself has no count limit.
 const UNPINNED_LIMIT: i64 = 2000;
 
@@ -303,7 +324,23 @@ pub(super) fn prune(db: &Connection, retention: &str) -> Result<(), String> {
         params![cutoff, UNPINNED_LIMIT],
     )
     .map_err(|e| e.to_string())?;
+    // A synced clip older than the retention is never stored, so its tombstone is no longer needed.
+    db.execute("DELETE FROM clip_tombstones WHERE captured < ?1", [cutoff])
+        .map_err(|e| e.to_string())?;
     remove_orphans(db)
+}
+
+/// Removes one clip with its representations, extracted text and pins. Queues nothing.
+pub(super) fn remove_clip(db: &Connection, id: i64) -> Result<(), String> {
+    for sql in [
+        "DELETE FROM pins WHERE clip=?1",
+        "DELETE FROM clip_reps WHERE clip=?1",
+        "DELETE FROM clip_text WHERE clip=?1",
+        "DELETE FROM clips WHERE id=?1",
+    ] {
+        db.execute(sql, [id]).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// Drops representations, pins, extracted text and link metadata whose clip no longer exists.
@@ -618,6 +655,275 @@ fn read_items(pb: &NSPasteboard) -> Vec<Item> {
         .collect()
 }
 
+// ----------------------------------------------------------------------------------------------
+// Universal Clipboard copies
+// ----------------------------------------------------------------------------------------------
+
+/// Whether a clip's text alone identifies its content, for when one side has no stored payload.
+/// Images ("public.png image"), PDF data ("PDF document"), rich text (whose text drops the
+/// formatting) and unsupported data are defined by their payload, so they never match on text.
+fn text_identifies(kind: &str, text: &str) -> bool {
+    match kind {
+        "Text" | "Code" | "Link" | "Color" | "File" => true,
+        // A PDF file's text is its file URL.
+        "PDF" => text.starts_with("file:"),
+        _ => false,
+    }
+}
+
+/// A SHA-256 of a payload (every item, type and bytes, each length-prefixed). It is stored in
+/// tombstones, so it must stay the same across launches and app updates. `None` for no payload.
+fn fingerprint(items: &[Item]) -> Option<Vec<u8>> {
+    use sha2::Digest as _;
+    if items.is_empty() {
+        return None;
+    }
+    let mut hash = sha2::Sha256::new();
+    hash.update((items.len() as u64).to_le_bytes());
+    for item in items {
+        hash.update((item.len() as u64).to_le_bytes());
+        for rep in item {
+            hash.update((rep.uti.len() as u64).to_le_bytes());
+            hash.update(rep.uti.as_bytes());
+            hash.update((rep.data.len() as u64).to_le_bytes());
+            hash.update(&rep.data);
+        }
+    }
+    Some(hash.finalize().to_vec())
+}
+
+/// What decides whether two clips are one copy: one made on another device, here once over
+/// Universal Clipboard and once synced from the Mac it was copied on.
+struct CopyKey {
+    captured: i64,
+    kind: String,
+    text: String,
+    fingerprint: Option<Vec<u8>>,
+}
+
+impl CopyKey {
+    fn of(db: &Connection, id: i64) -> Result<Option<CopyKey>, String> {
+        let Some((captured, kind, text)) = db
+            .query_row(
+                "SELECT captured,kind,text FROM clips WHERE id=?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(None);
+        };
+        Ok(Some(CopyKey {
+            captured,
+            kind,
+            text,
+            fingerprint: fingerprint(&stored_items(db, id)?),
+        }))
+    }
+
+    /// The one rule for both directions (a copy arriving after the synced clip, and a synced clip
+    /// arriving after the copy) and for tombstones: the same kind and text, captured within
+    /// `COPY_WINDOW` of each other, and the same payload when both store one. Without a payload on
+    /// one side only a kind whose text identifies the content matches. When in doubt the two stay
+    /// apart: a duplicate is recoverable, a lost clip is not.
+    fn matches(&self, other: &CopyKey) -> bool {
+        self.kind == other.kind
+            && self.text == other.text
+            && (self.captured - other.captured).abs() <= COPY_WINDOW
+            && match (&self.fingerprint, &other.fingerprint) {
+                (Some(a), Some(b)) => a == b,
+                _ => text_identifies(&self.kind, &self.text),
+            }
+    }
+
+    /// The (id, remote, uuid) of the clips other than `except`, with a `remote` state passing
+    /// `states`, that are the same copy.
+    fn copies(
+        &self,
+        db: &Connection,
+        states: &str,
+        except: i64,
+    ) -> Result<Vec<(i64, i64, String)>, String> {
+        let mut statement = db
+            .prepare(&format!(
+                "SELECT id,remote,uuid FROM clips WHERE kind=?1 AND text=?2
+                 AND captured BETWEEN ?3 AND ?4 AND id<>?5 AND ({states})"
+            ))
+            .map_err(|e| e.to_string())?;
+        let rows = statement
+            .query_map(
+                params![
+                    self.kind,
+                    self.text,
+                    self.captured - COPY_WINDOW,
+                    self.captured + COPY_WINDOW,
+                    except
+                ],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<(i64, i64, String)>, _>>()
+            .map_err(|e| e.to_string())?;
+        let mut copies = Vec::new();
+        for row in rows {
+            if CopyKey::of(db, row.0)?.is_some_and(|other| self.matches(&other)) {
+                copies.push(row);
+            }
+        }
+        Ok(copies)
+    }
+
+    /// Whether the user deleted this copy here (see `bury_copies`).
+    fn buried(&self, db: &Connection) -> Result<bool, String> {
+        let mut statement = db
+            .prepare(
+                "SELECT captured,kind,text,fingerprint FROM clip_tombstones
+                 WHERE kind=?1 AND text=?2 AND captured BETWEEN ?3 AND ?4",
+            )
+            .map_err(|e| e.to_string())?;
+        let tombstones = statement
+            .query_map(
+                params![
+                    self.kind,
+                    self.text,
+                    self.captured - COPY_WINDOW,
+                    self.captured + COPY_WINDOW
+                ],
+                |r| {
+                    Ok(CopyKey {
+                        captured: r.get(0)?,
+                        kind: r.get(1)?,
+                        text: r.get(2)?,
+                        fingerprint: r.get(3)?,
+                    })
+                },
+            )
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        Ok(tombstones.iter().any(|tombstone| self.matches(tombstone)))
+    }
+}
+
+/// Records a tombstone for each Universal Clipboard copy matching `condition`; call before the
+/// rows are removed. The copying Mac's own clip may arrive later, and the deletion must stick.
+/// Tombstones stay until they pass the retention (`prune`): a copy can arrive from more than one
+/// Mac.
+fn bury_copies(
+    db: &Connection,
+    condition: &str,
+    args: &[&dyn rusqlite::ToSql],
+) -> Result<(), String> {
+    let mut statement = db
+        .prepare(&format!(
+            "SELECT id FROM clips WHERE remote<>0 AND {condition}"
+        ))
+        .map_err(|e| e.to_string())?;
+    let ids = statement
+        .query_map(rusqlite::params_from_iter(args.iter().copied()), |r| {
+            r.get::<_, i64>(0)
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    for id in ids {
+        if let Some(key) = CopyKey::of(db, id)? {
+            db.execute(
+                "INSERT INTO clip_tombstones(captured,kind,text,fingerprint) VALUES(?1,?2,?3,?4)",
+                params![key.captured, key.kind, key.text, key.fingerprint],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// What `settle_synced` did.
+pub(super) struct Settled {
+    /// The synced clip stays.
+    pub(super) kept: bool,
+    /// A CloudKit delete was queued.
+    pub(super) queued: bool,
+}
+
+/// A clip synced from another Mac was just stored as `id` under record `name`; `copy` when that
+/// Mac uploaded it as a promoted Universal Clipboard copy, `pinned` when it carries pins.
+///
+/// Applying a record normally queues nothing, so nothing echoes back. This deliberately queues
+/// CloudKit deletes, so every Mac ends up with one copy: for a synced clip that matches a
+/// tombstone (the user deleted that copy here; a pinned clip was acted on elsewhere and stays),
+/// for this Mac's promoted copies that give way to it, and for the loser between two promoted
+/// copies of one copy (the larger record name loses, on every Mac alike). The caller must wake
+/// the worker (`local_changed`) when anything was queued.
+pub(super) fn settle_synced(
+    db: &Connection,
+    id: i64,
+    name: &str,
+    copy: bool,
+    pinned: bool,
+) -> Result<Settled, String> {
+    let Some(key) = CopyKey::of(db, id)? else {
+        return Ok(Settled {
+            kept: false,
+            queued: false,
+        });
+    };
+    let copies = key.copies(db, "remote<>0", id)?;
+    let beaten = (!pinned && key.buried(db)?)
+        || (copy
+            && copies
+                .iter()
+                .any(|(_, remote, uuid)| *remote == 2 && uuid.as_str() < name));
+    if beaten {
+        remove_clip(db, id)?;
+        queue_change(db, name, "Clip", "delete")?;
+        return Ok(Settled {
+            kept: false,
+            queued: true,
+        });
+    }
+    let mut queued = false;
+    for (copy_id, remote, uuid) in copies {
+        if remote == 2 {
+            queue_change(db, &uuid, "Clip", "delete")?;
+            queued = true;
+        }
+        remove_clip(db, copy_id)?;
+    }
+    if copy {
+        db.execute("UPDATE clips SET remote=2 WHERE id=?1", [id])
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(Settled { kept: true, queued })
+}
+
+/// Uploads the Universal Clipboard copies captured before `before - PROMOTE_GRACE` that no synced
+/// clip replaced: they came from a device without Dashflow sync (an iPhone, or a Mac with sync
+/// off). They stay marked as copies (`remote=2`), so the copying Mac's own clip still replaces
+/// them if it arrives later. `before` is when a pull that succeeded started. Returns how many.
+pub(super) fn promote_remote_copies(db: &Connection, before: i64) -> Result<usize, String> {
+    let cutoff = before - PROMOTE_GRACE;
+    let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
+    if tracking() {
+        transaction
+            .execute(
+                "INSERT OR REPLACE INTO sync_pending(record_name,record_type,op)
+                 SELECT uuid,'Clip','save' FROM clips WHERE uuid<>'' AND remote=1 AND captured<?1",
+                [cutoff],
+            )
+            .map_err(|e| e.to_string())?;
+    }
+    let promoted = transaction
+        .execute(
+            "UPDATE clips SET remote=2 WHERE remote=1 AND captured<?1",
+            [cutoff],
+        )
+        .map_err(|e| e.to_string())?;
+    transaction.commit().map_err(|e| e.to_string())?;
+    Ok(promoted)
+}
+
 fn same_payload(a: &[Item], b: &[Item]) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|(x, y)| {
@@ -675,15 +981,17 @@ pub(super) struct Row {
     pub(super) source: String,
     pub(super) icon: String,
     pub(super) bundle: String,
+    /// A copy that came in over Universal Clipboard: stored with `remote=1` and not queued.
+    pub(super) remote: bool,
 }
 
-/// Inserts a clip with its representations and queues it for iCloud, inside the caller's
-/// transaction. Returns the new clip id.
+/// Inserts a clip with its representations and queues it for iCloud (unless it is a Universal
+/// Clipboard copy), inside the caller's transaction. Returns the new clip id.
 pub(super) fn insert(db: &Connection, row: &Row, items: &[Item]) -> Result<i64, String> {
     let entry = &row.entry;
     db.execute(
-        &format!("INSERT INTO clips(captured,kind,text,uti,data,preview,source,icon,title,language,pages,width,height,color,bundle,uuid,modified) VALUES(?1,?2,?3,'',x'',?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,{UUID_SQL},?14)"),
-        params![row.captured, entry.kind, entry.text, entry.preview, row.source, row.icon, entry.title, entry.language, entry.pages, entry.width, entry.height, entry.color, row.bundle, now_ms()],
+        &format!("INSERT INTO clips(captured,kind,text,uti,data,preview,source,icon,title,language,pages,width,height,color,bundle,uuid,modified,remote) VALUES(?1,?2,?3,'',x'',?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,{UUID_SQL},?14,?15)"),
+        params![row.captured, entry.kind, entry.text, entry.preview, row.source, row.icon, entry.title, entry.language, entry.pages, entry.width, entry.height, entry.color, row.bundle, now_ms(), row.remote],
     ).map_err(|e| e.to_string())?;
     let id = db.last_insert_rowid();
     for (index, item) in items.iter().enumerate() {
@@ -697,7 +1005,7 @@ pub(super) fn insert(db: &Connection, row: &Row, items: &[Item]) -> Result<i64, 
     }
     db.execute(
         "INSERT OR REPLACE INTO sync_pending(record_name,record_type,op) SELECT uuid,'Clip','save' FROM clips WHERE id=?1 AND ?2",
-        params![id, tracking()],
+        params![id, tracking() && !row.remote],
     )
     .map_err(|e| e.to_string())?;
     Ok(id)
@@ -832,6 +1140,12 @@ impl Clipboard {
         {
             return Ok(());
         }
+        // Universal Clipboard marks what it brings from another device.
+        let remote = pb.types().is_some_and(|types| {
+            types
+                .iter()
+                .any(|s| s.to_string() == "com.apple.is-remote-clipboard")
+        });
         let items = read_items(&pb);
         let size: usize = items.iter().flatten().map(|rep| rep.data.len()).sum();
         if items.is_empty() || size == 0 || size > MAX_PAYLOAD {
@@ -858,13 +1172,29 @@ impl Clipboard {
         {
             return Ok(());
         }
+        let captured = now();
+        // With iCloud on, the copying Mac's own clip may already have synced here.
+        if remote
+            && tracking()
+            && !(CopyKey {
+                captured,
+                kind: entry.kind.into(),
+                text: entry.text.clone(),
+                fingerprint: fingerprint(&items),
+            })
+            .copies(db, "1=1", 0)?
+            .is_empty()
+        {
+            return Ok(());
+        }
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
         let row = Row {
-            captured: now(),
+            captured,
             entry,
             source: source_name,
             icon,
             bundle,
+            remote,
         };
         insert(&transaction, &row, &items)?;
         transaction.commit().map_err(|e| e.to_string())?;
@@ -1435,11 +1765,17 @@ impl Clipboard {
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
         let mut removed = 0usize;
         for bundle in bundles {
+            bury_copies(&transaction, "bundle=?1", &[&bundle])?;
             queue_clip_deletes(&transaction, "bundle=?1", &[&bundle])?;
             removed += transaction
                 .execute("DELETE FROM clips WHERE bundle=?1", [bundle])
                 .map_err(|e| e.to_string())?;
             if let Some(name) = installed_name(bundle) {
+                bury_copies(
+                    &transaction,
+                    "bundle='' AND lower(source)=lower(?1)",
+                    &[&name],
+                )?;
                 queue_clip_deletes(
                     &transaction,
                     "bundle='' AND lower(source)=lower(?1)",
@@ -1460,18 +1796,15 @@ impl Clipboard {
     }
 
     pub fn delete(&mut self, id: &str) -> Result<(), String> {
+        // Not a stored clip id: nothing to delete, as before.
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(());
+        };
         let db = self.db()?;
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
+        bury_copies(&transaction, "id=?1", &[&id])?;
         queue_clip_deletes(&transaction, "id=?1", &[&id])?;
-        transaction
-            .execute("DELETE FROM pins WHERE clip=?1", [id])
-            .map_err(|e| e.to_string())?;
-        transaction
-            .execute("DELETE FROM clip_reps WHERE clip=?1", [id])
-            .map_err(|e| e.to_string())?;
-        transaction
-            .execute("DELETE FROM clips WHERE id=?1", [id])
-            .map_err(|e| e.to_string())?;
+        remove_clip(&transaction, id)?;
         remove_orphans(&transaction)?;
         transaction.commit().map_err(|e| e.to_string())?;
         super::cloud_sync::local_changed();
@@ -1609,6 +1942,7 @@ pub(super) fn import_raycast(
             source: "Raycast".into(),
             icon: String::new(),
             bundle: "com.raycast.macos".into(),
+            remote: false,
         };
         let id = insert(&transaction, &row, &items)?;
         if clip.pinned {
@@ -1646,17 +1980,19 @@ mod tests {
         // A 1x1 PNG.
         let png = BASE64_PNG;
         std::fs::write(&image, base64_decode(png)).unwrap();
+        // One clock reading, so the assertion below cannot straddle a second boundary.
+        let start = now();
         let clips = [
             Clip {
                 text: Some("pinned note".into()),
                 image: None,
-                created: (now() - 60) * 1000,
+                created: (start - 60) * 1000,
                 pinned: true,
             },
             Clip {
                 text: None,
                 image: Some(image.to_string_lossy().into_owned()),
-                created: (now() - 30) * 1000,
+                created: (start - 30) * 1000,
                 pinned: false,
             },
         ];
@@ -1678,7 +2014,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["Text", "Image"]
         );
-        assert_eq!(rows[0].2, now() - 60);
+        assert_eq!(rows[0].2, start - 60);
         let text = stored_items(&db, rows[0].0).unwrap();
         assert_eq!(text[0][0].uti, "public.utf8-plain-text");
         assert_eq!(text[0][0].data, b"pinned note");

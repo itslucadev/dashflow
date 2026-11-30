@@ -458,6 +458,7 @@ fn import_clips(
             source: text("source"),
             icon: text("icon"),
             bundle: text("bundle"),
+            remote: false,
         };
         let id = clipboard::insert(&transaction, &row, &items)?;
         for board in clip["boards"].as_array().into_iter().flatten() {
@@ -677,6 +678,7 @@ mod tests {
             source: "Notes".into(),
             icon: String::new(),
             bundle: "com.apple.Notes".into(),
+            remote: false,
         };
         let id = clipboard::insert(&db, &row, &items).unwrap();
         let board = clipboard::board_named(&db, "Work", "red").unwrap();

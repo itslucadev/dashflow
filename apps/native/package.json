@@ -6,7 +6,7 @@
     "dev": "bun exact.mjs mac --run",
     "check-types": "bun exact.mjs contract build app.contract --json",
     "check": "bun exact.mjs contract build app.contract --json && cargo fmt --all -- --check && cargo clippy --workspace --lib --profile host-dev -- -D warnings",
-    "test:e2e": "mkdir -p .exact/artifacts && bun exact.mjs test macos > .exact/artifacts/e2e.log 2>&1"
+    "test:e2e": "sh scripts/e2e.sh"
   },
   "dependencies": {
     "@exact/dock": "file:.exact/checkout/packages/dock",
