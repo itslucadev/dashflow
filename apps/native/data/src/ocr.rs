@@ -160,7 +160,16 @@ fn extract(db: &Connection, job: &Job) -> Option<String> {
     let text = match job.kind.as_str() {
         "Image" => {
             let items = super::clipboard::stored_items(db, job.id).ok()?;
-            let data = ["public.png", "public.tiff"].iter().find_map(|uti| {
+            let data = [
+                "public.png",
+                "public.tiff",
+                "public.jpeg",
+                "public.heic",
+                "com.compuserve.gif",
+                "org.webmproject.webp",
+            ]
+            .iter()
+            .find_map(|uti| {
                 items
                     .iter()
                     .flatten()

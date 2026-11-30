@@ -25,7 +25,7 @@ pub struct Clipboard {
 }
 
 /// The representations Clippy captures, in its order.
-const SUPPORTED: [&str; 10] = [
+const SUPPORTED: [&str; 14] = [
     "public.utf8-plain-text",
     "public.url",
     "public.file-url",
@@ -34,6 +34,11 @@ const SUPPORTED: [&str; 10] = [
     "com.apple.flat-rtfd",
     "public.png",
     "public.tiff",
+    // Original image formats, so a card can name the format and a paste returns the original.
+    "public.jpeg",
+    "public.heic",
+    "com.compuserve.gif",
+    "org.webmproject.webp",
     "com.adobe.pdf",
     "com.apple.cocoa.pasteboard.color",
 ];
@@ -371,6 +376,101 @@ fn installed_name(bundle: &str) -> Option<String> {
         })
 }
 
+type Looks = std::sync::Mutex<std::collections::HashMap<String, (String, String)>>;
+
+/// Rasterizing icons and finding their color is too slow for every 500 ms read, so each app's
+/// and each file's look is worked out once per run.
+fn looks() -> &'static Looks {
+    static LOOKS: std::sync::OnceLock<Looks> = std::sync::OnceLock::new();
+    LOOKS.get_or_init(Default::default)
+}
+
+fn cached(key: String, make: impl FnOnce() -> (String, String)) -> (String, String) {
+    if let Some(look) = looks().lock().ok().and_then(|l| l.get(&key).cloned()) {
+        return look;
+    }
+    let look = make();
+    if let Ok(mut l) = looks().lock() {
+        l.insert(key, look.clone());
+    }
+    look
+}
+
+/// The card header's app icon, sharp at its large size, and its accent color: from the
+/// installed app when the bundle is known, else from the icon stored with the clip.
+fn app_look(bundle: &str, stored: &str) -> (String, String) {
+    let key = if bundle.is_empty() {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        stored.hash(&mut hasher);
+        format!("icon:{:x}", hasher.finish())
+    } else {
+        format!("app:{bundle}")
+    };
+    cached(key, || {
+        let installed = (!bundle.is_empty())
+            .then(|| {
+                NSWorkspace::sharedWorkspace()
+                    .URLForApplicationWithBundleIdentifier(&NSString::from_str(bundle))
+            })
+            .flatten()
+            .and_then(|url| url.path())
+            .map(|path| NSWorkspace::sharedWorkspace().iconForFile(&path));
+        let image = installed.or_else(|| images::from_data_url(stored));
+        match image {
+            Some(image) => (
+                images::raster(&image, 160, 160),
+                images::accent(&image).unwrap_or_else(|| NEUTRAL.into()),
+            ),
+            None => (stored.to_string(), NEUTRAL.into()),
+        }
+    })
+}
+
+/// The header of a clip from an unknown app.
+const NEUTRAL: &str = "#8e8e93";
+
+/// A File clip's location (the first file's path, home as `~`, or how many files) and the first
+/// file's Finder icon.
+fn file_look(text: &str) -> (String, String) {
+    let urls: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
+    let Some(path) = urls.first().and_then(|u| web::file_path(u)) else {
+        return (text.lines().next().unwrap_or("").to_string(), String::new());
+    };
+    let mut shown = path.to_string_lossy().into_owned();
+    if let Some(home) = std::env::var_os("HOME").map(|h| h.to_string_lossy().into_owned())
+        && let Some(rest) = shown.strip_prefix(&home)
+    {
+        shown = format!("~{rest}");
+    }
+    if urls.len() > 1 {
+        shown = format!("{shown} and {} more", urls.len() - 1);
+    }
+    let icon = cached(format!("file:{}", path.display()), || {
+        (images::app_icon_sized(&path, 160), String::new())
+    })
+    .0;
+    (shown, icon)
+}
+
+/// The image's original format, from its richest stored representation.
+fn image_format(uti: &str, text: &str) -> &'static str {
+    let uti = if uti.is_empty() {
+        text.split(' ').next().unwrap_or("")
+    } else {
+        uti
+    };
+    match uti {
+        "public.jpeg" => "JPEG",
+        "public.heic" => "HEIC",
+        "com.compuserve.gif" => "GIF",
+        "org.webmproject.webp" => "WebP",
+        "public.png" => "PNG",
+        "public.tiff" => "TIFF",
+        _ => "",
+    }
+}
+
 const DUPLICATE_BOARD: &str = "A pinboard with this name already exists.";
 
 /// Clippy's "abbreviated date, standard time", in the system locale.
@@ -554,7 +654,14 @@ pub(super) fn describe(items: &[Item]) -> Entry {
         entry.pages = pages as i64;
         return entry;
     }
-    for uti in ["public.png", "public.tiff"] {
+    for uti in [
+        "public.png",
+        "public.tiff",
+        "public.jpeg",
+        "public.heic",
+        "com.compuserve.gif",
+        "org.webmproject.webp",
+    ] {
         let Some(data) = first(items, uti) else {
             continue;
         };
@@ -1320,7 +1427,11 @@ impl Clipboard {
                 COALESCE((SELECT SUM(length(data)) FROM clip_reps WHERE clip=c.id),length(c.data)),
                 EXISTS(SELECT 1 FROM pins WHERE clip=c.id),
                 m.url,COALESCE(m.title,''),COALESCE(m.icon,''),COALESCE(m.image,''),
-                COALESCE((SELECT group_concat(board,char(10)) FROM pins WHERE clip=c.id),'')
+                COALESCE((SELECT group_concat(board,char(10)) FROM pins WHERE clip=c.id),''),
+                c.bundle,
+                CASE WHEN c.kind='Image' THEN COALESCE((SELECT uti FROM clip_reps WHERE clip=c.id AND uti IN
+                    ('public.jpeg','public.heic','com.compuserve.gif','org.webmproject.webp','public.png','public.tiff')
+                    ORDER BY CASE uti WHEN 'public.png' THEN 1 WHEN 'public.tiff' THEN 2 ELSE 0 END LIMIT 1),'') ELSE '' END
                 FROM clips c LEFT JOIN link_meta m ON c.kind='Link' AND m.url=c.text
                 WHERE (?1='clipboard' OR EXISTS(SELECT 1 FROM pins WHERE clip=c.id AND board=?1))
                 AND (?2='' OR instr(lower(c.title||' '||c.text||' '||c.kind||' '||c.language||' '||c.color||' '||c.source),lower(?2))>0
@@ -1349,6 +1460,9 @@ impl Clipboard {
                 let link_icon: String = r.get(17)?;
                 let link_image: String = r.get(18)?;
                 let boards: String = r.get(19)?;
+                let bundle: String = r.get(20)?;
+                let format: String = r.get(21)?;
+                let (icon, accent) = app_look(&bundle, &icon);
                 let age = (now() - captured).max(0);
                 let relative = if age < 60 {
                     "Just now".into()
@@ -1376,9 +1490,17 @@ impl Clipboard {
                 } else {
                     None
                 };
-                let host = if is_link { web::host(&text) } else { None };
-                // Clippy's footer: language, pages, pixels, color, characters, host, extension, size.
-                let counted = matches!(kind.as_str(), "Text" | "Rich Text" | "Code");
+                // The card shows the bare domain: google.com, not www.google.com.
+                let host = if is_link {
+                    web::host(&text)
+                        .map(|h| h.strip_prefix("www.").map(str::to_string).unwrap_or(h))
+                } else {
+                    None
+                };
+                // The footer under the card's content, centred: characters for text, the language
+                // for code. Images and PDFs show theirs as a pill over the preview; links and files
+                // show a title and a location instead.
+                let counted = matches!(kind.as_str(), "Text" | "Rich Text");
                 let metadata = if let Some(language) = language {
                     language.name().to_string()
                 } else if pages > 0 {
@@ -1388,20 +1510,28 @@ impl Clipboard {
                         format!("{pages} pages")
                     }
                 } else if width > 0 && height > 0 {
-                    format!("{width} \u{d7} {height}")
-                } else if let Some(swatch) = &swatch {
-                    swatch.hex()
+                    let format = image_format(&format, &text);
+                    if format.is_empty() {
+                        format!("{width} \u{d7} {height}")
+                    } else {
+                        format!("{width} \u{d7} {height} \u{b7} {format}")
+                    }
                 } else if counted {
-                    format!("{} chars", text.chars().count())
-                } else if let Some(host) = &host {
-                    host.clone()
-                } else if let Some(extension) = matches!(kind.as_str(), "File" | "PDF")
-                    .then(|| web::extension(&text))
-                    .flatten()
-                {
-                    extension.to_uppercase()
+                    let count = text.chars().count();
+                    if count == 1 {
+                        "1 character".into()
+                    } else {
+                        format!("{count} characters")
+                    }
+                } else if kind == "Color" || is_link || kind == "File" {
+                    String::new()
                 } else {
                     byte_count(size)
+                };
+                let (path, file_icon) = if kind == "File" {
+                    file_look(&text)
+                } else {
+                    (String::new(), String::new())
                 };
                 let runs = match language {
                     Some(language) => code::runs(language, &text)
@@ -1447,6 +1577,9 @@ impl Clipboard {
                             .map(Value::str)
                             .collect(),
                     ),
+                    Value::str(&accent),
+                    Value::str(&path),
+                    Value::str(&file_icon),
                 ]))
             })
             .map_err(|e| e.to_string())?;

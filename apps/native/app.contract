@@ -141,6 +141,9 @@ shape Clip
   linkImage: string
   runs: Run[]
   pinnedBoards: string[]
+  accent: string
+  path: string
+  fileIcon: string
 shape ClipboardSnapshot
   entries: Clip[]
   notice: string
@@ -1112,6 +1115,8 @@ component Dashflow
   derive clipRadius = round((clipShape == "sharp" ? 8 : clipShape == "soft" ? 18 : 28) * ui)
   derive cardWidth = round((clipSide ? 264 : cardSize == "small" ? 200 : cardSize == "medium" ? 232 : 264) * ui)
   derive cardHeight = round((clipSide ? 248 : cardSize == "small" ? 184 : cardSize == "medium" ? 216 : 248) * ui)
+  // Text lines that fit between the card header and footer.
+  derive clipLines = max(2, floor((cardHeight - round(94 * ui)) / round(17 * ui)))
   derive surfaceOptions = SurfaceOptions(width=clipWidth, cardHeight=cardHeight, cardWidth=cardWidth, padding=clipPad, gap=clipGap, location=clipLocation, margin=clipMargin, radius=clipRadius, columns=(clipSide ? clipColumns : 1), motion=clipMotion, animate=animated, followCursor=followCursor, draggable=launcherDraggable, scale=ui, chrome=clipChrome, position=launcherPosition, capsuleWidth=capsuleWidth, barHeight=barH, barWidth=barW)
   derive error = match activated { case some(r) => r.error, case none => "" }
   derive clipError = pasteFailed ? (match pasted { case some(r) => r.error, case none => "" }) : ""
@@ -2546,7 +2551,7 @@ component Dashflow
                 for c, i in barItems key=c.id
                   button appearance="none" press=runShortcut(c.id) testId=`shortcut-${c.id}` aria-label=c.title title=c.title position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
                     row width=btnS height=btnS align-items="center" justify-content="center" scale=(barOut ? 1 : 0.36) opacity=(barOut ? 1 : 0) filter=(barOut ? "blur(0px)" : "blur(4px)") transition=(morphing ? `scale 0s -exact-spring(204,24.56,1) ${i * 55}ms, opacity 160ms ease-out ${240 + i * 55}ms, filter 160ms ease-out ${240 + i * 55}ms` : "none")
-                      image c.icon width=round(18 * ui) height=round(18 * ui) color=(compactSelection == i ? "#ffffff" : "-exact-secondary-label")
+                      image c.icon width=round(18 * ui) height=round(18 * ui) color=(compactSelection == i ? "light-dark(#ffffff,#ffffff)" : "-exact-secondary-label")
             scroll display=(collapsed ? "none" : "block") flex=1 min-height=0 id="results" padding=`0px ${round(8 * ui)}px` role="listbox" aria-label="Applications" box-sizing="border-box"
               text (query == "" ? (favorites.length > 0 ? "Favorites & Suggestions" : "Suggestions") : "Results") padding=`${round(4 * ui)}px ${round(8 * ui)}px` font-size=round(12 * ui) font-weight=500 color="light-dark(#00000099,#ffffff99)"
               if entries.length == 0
@@ -2680,7 +2685,8 @@ component Dashflow
                   text (catalog.notice == "" or catalog.notice.startsWith("Allow Screen") ? "No Window" : catalog.notice) testId="window-notice" font-size=round(13 * ui) color="-exact-secondary-label" text-align="center"
       else if mode == "clipboard"
         column testId="clippy-shelf" height="100%" position="relative" padding=clipPad gap=clipGap border-radius=clipRadius backgroundMaterial=(clipMaterial == "glass" ? "glass" : "none") background-color=(clipMaterial == "glass" ? "transparent" : "light-dark(#f5f5f5,#202020)") box-sizing="border-box"
-          row height=round(38 * ui) flex-shrink=0 gap=round(8 * ui) align-items="center"
+          // Search, pinboards and add sit centred above the cards, as in Paste.
+          row height=round(38 * ui) flex-shrink=0 gap=round(8 * ui) align-items="center" justify-content="center" testId="clip-toolbar"
             if clipSearchExpanded
               row flex-shrink=0 align-items="center" gap=round(6 * ui) padding=`0px ${round(11 * ui)}px` height=round(30 * ui) width=(clipSide ? round(150 * ui) : round(240 * ui)) border-radius=round(15 * ui) background-color="light-dark(#00000014,#ffffff14)" box-sizing="border-box" testId="clip-search-capsule"
                 image "symbol:search" width=round(13 * ui) height=round(13 * ui) color="-exact-secondary-label"
@@ -2691,7 +2697,7 @@ component Dashflow
             else
               button press=expandClipSearch testId="search-clipboard" aria-label="Search Clipboard" width=round(30 * ui) height=round(30 * ui) border="none" background-color="transparent"
                 image "symbol:search" width=round(16 * ui) height=round(16 * ui) color="-exact-secondary-label"
-            scroll overflow-x="auto" overflow-y="hidden" flex=1 min-width=0
+            scroll overflow-x="auto" overflow-y="hidden" flex-shrink=1 min-width=0
               row gap=round(4 * ui) align-items="center"
                 for b in boards key=b.id
                   if renamingBoard == b.id
@@ -2702,7 +2708,7 @@ component Dashflow
                     button appearance="none" flex-shrink=0 press=selectBoard(b.id) contextPopover="board-menu" contextmenu=aimBoard(b.id) testId=`board-${b.id}` border="none" border-radius=round(15 * ui) height=round(30 * ui) padding=`0px ${round(11 * ui)}px` background-color=(board == b.id ? "light-dark(#00000024,#ffffff24)" : "transparent")
                       row gap=round(6 * ui) align-items="center"
                         if b.id == "clipboard"
-                          image "symbol:sf/clock.arrow.circlepath" width=round(13 * ui) height=round(13 * ui) color=(board == b.id ? "-exact-label" : "-exact-secondary-label")
+                          image "symbol:history" width=round(13 * ui) height=round(13 * ui) color=(board == b.id ? "-exact-label" : "-exact-secondary-label")
                         else
                           text "●" color=b.hex font-size=round(10 * ui)
                         text b.name font-size=round(13 * ui) white-space="nowrap" font-weight=500 color=(board == b.id ? "-exact-label" : "-exact-secondary-label")
@@ -2735,26 +2741,31 @@ component Dashflow
                   text (clipEmptyKind == "history" ? "No Clipboard History" : clipEmptyKind == "search" ? "No Search Results" : "Empty Pinboard") font-size=round(17 * ui) font-weight=600 testId="clipboard-empty"
                   text (clipEmptyKind == "history" ? "Copy something in another app to add it here." : clipEmptyKind == "search" ? "Try a different title, source app, kind, or phrase." : "Pin a clipboard card here from its context menu.") font-size=round(13 * ui) color="-exact-secondary-label" text-align="center"
               for c, i in cards key=c.id
-                column id=`clip-${c.id}` testId=`clip-${c.id}` press=clickClip(i) dblclick=doubleClickClip(i) hover=hoverClip(i) contextPopover="clippy-card-menu" contextmenu=chooseClip(i) role="option" aria-selected=(clipSelected == i) aria-label=`${c.title}, ${c.kind}, ${c.metadata}, copied from ${c.source}` width=cardWidth height=cardHeight flex-shrink=0 box-sizing="border-box" border-radius=round(22 * ui) overflow="hidden" background-color=(c.kind == "Color" ? c.color : "light-dark(#fafafaf0,#292929f0)") border-style="solid" position="relative" border-width=1 border-color=(c.kind == "Color" ? `${c.ink}33` : "light-dark(#0000001a,#ffffff1a)")
-                  row height=round(52 * ui) flex-shrink=0 padding=`0px ${round(12 * ui)}px` gap=round(8 * ui) align-items="center" background-color=(c.kind == "Code" ? "light-dark(#873ed1c2,#873ed1c2)" : c.kind == "Color" ? `${c.ink}1a` : "light-dark(#00000012,#ffffff12)") box-sizing="border-box"
-                    column flex=1 gap=2 min-width=0
-                      text c.kind font-size=round(13 * ui) font-weight=600 color=(c.kind == "Code" ? "light-dark(#ffffff,#ffffff)" : c.kind == "Color" ? c.ink : "-exact-label")
-                      text c.age font-size=round(11 * ui) color=(c.kind == "Code" ? "light-dark(#ffffffb8,#ffffffb8)" : c.kind == "Color" ? `${c.ink}b8` : "-exact-secondary-label")
+                column id=`clip-${c.id}` testId=`clip-${c.id}` press=clickClip(i) dblclick=doubleClickClip(i) hover=hoverClip(i) contextPopover="clippy-card-menu" contextmenu=chooseClip(i) role="option" aria-selected=(clipSelected == i) aria-label=`${c.title}, ${c.kind}, copied from ${c.source}` width=cardWidth height=cardHeight flex-shrink=0 box-sizing="border-box" border-radius=round(22 * ui) overflow="hidden" background-color=(c.kind == "Color" ? c.color : "light-dark(#fafafa,#2a2a2a)") border-style="solid" position="relative" border-width=1 border-color=(c.kind == "Color" ? `${c.ink}33` : "light-dark(#0000001a,#ffffff1a)")
+                  // The header takes the source app's color, its icon large and cut off at the corner.
+                  row position="relative" overflow="hidden" height=round(52 * ui) flex-shrink=0 padding=`0px ${c.icon != "" ? round(64 * ui) : round(12 * ui)}px 0px ${round(12 * ui)}px` gap=round(6 * ui) align-items="center" background-color=c.accent box-sizing="border-box" testId=`clip-header-${c.id}`
+                    column flex=1 gap=round(1 * ui) min-width=0
+                      text c.kind font-size=round(14 * ui) font-weight=600 color="light-dark(#ffffff,#ffffff)" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                      text c.age font-size=round(11 * ui) font-weight=500 color="light-dark(#ffffffc7,#ffffffc7)" white-space="nowrap"
                     if c.pinned
-                      image "symbol:sf/pin.fill" width=round(12 * ui) height=round(12 * ui)
+                      image "symbol:sf/pin.fill" width=round(12 * ui) height=round(12 * ui) color="light-dark(#ffffff,#ffffff)"
                     if c.icon != ""
-                      image c.icon width=round(20 * ui) height=round(20 * ui) object-fit="contain"
+                      image c.icon position="absolute" top=round(-5 * ui) right=round(-9 * ui) width=round(66 * ui) height=round(66 * ui) object-fit="contain" aria-hidden=true testId=`clip-app-icon-${c.id}`
                   if c.kind == "Image" and c.preview != ""
-                    image c.preview flex=1 min-height=0 width="100%" object-fit="cover" testId=`clip-image-${c.id}`
-                  else if c.kind == "Image"
-                    column flex=1 min-height=0 justify-content="center" align-items="center"
-                      text "Image preview unavailable" font-size=round(13 * ui) color="-exact-secondary-label"
+                    column position="relative" flex=1 min-height=0 width="100%"
+                      image c.preview width="100%" height="100%" object-fit="cover" testId=`clip-image-${c.id}`
+                      if c.metadata != ""
+                        row position="absolute" left=0 right=0 bottom=round(10 * ui) justify-content="center" pointer-events="none"
+                          text c.metadata testId=`clip-pill-${c.id}` padding=`${round(3 * ui)}px ${round(9 * ui)}px` border-radius=round(10 * ui) background-color="light-dark(#00000080,#00000080)" color="light-dark(#ffffff,#ffffff)" font-size=round(11 * ui) font-weight=500 white-space="nowrap"
                   else if c.kind == "PDF" and c.preview != ""
-                    row flex=1 min-height=0 width="100%" background-color="#ffffff" justify-content="center" align-items="center"
+                    column position="relative" flex=1 min-height=0 width="100%" background-color="light-dark(#ffffff,#ffffff)"
                       image c.preview width="100%" height="100%" object-fit="contain" testId=`clip-pdf-${c.id}`
-                  else if c.kind == "PDF"
+                      if c.metadata != ""
+                        row position="absolute" left=0 right=0 bottom=round(10 * ui) justify-content="center" pointer-events="none"
+                          text c.metadata testId=`clip-pill-${c.id}` padding=`${round(3 * ui)}px ${round(9 * ui)}px` border-radius=round(10 * ui) background-color="light-dark(#00000080,#00000080)" color="light-dark(#ffffff,#ffffff)" font-size=round(11 * ui) font-weight=500 white-space="nowrap"
+                  else if c.kind == "Image" or c.kind == "PDF"
                     column flex=1 min-height=0 justify-content="center" align-items="center"
-                      text "PDF preview unavailable" font-size=round(13 * ui) color="-exact-secondary-label"
+                      text (c.kind == "Image" ? "Image preview unavailable" : "PDF preview unavailable") font-size=round(13 * ui) color="-exact-secondary-label"
                   else if c.kind == "Color"
                     column flex=1 min-height=0 justify-content="center" align-items="center"
                       text c.text testId=`clip-color-${c.id}` font-size=round(20 * ui) font-weight=700 font-family="ui-monospace" color=c.ink
@@ -2764,28 +2775,24 @@ component Dashflow
                         for r in c.runs key=r.id
                           text r.text white-space="pre-wrap" font-size=round(12 * ui) font-family="ui-monospace" color=r.color
                   else if c.kind == "Link"
-                    column flex=1 min-height=0 width="100%" padding=round(6 * ui) gap=round(6 * ui) box-sizing="border-box" overflow="hidden" testId=`clip-link-${c.id}`
-                      if c.linkImage != ""
-                        image c.linkImage flex=1 min-height=0 width="100%" object-fit="cover" border-radius=round(10 * ui) testId=`clip-link-image-${c.id}`
-                      else
-                        column flex=1 min-height=0 justify-content="center" align-items="center" padding=round(10 * ui)
-                          text c.text line-clamp=3 font-size=round(13 * ui) color="-exact-secondary-label" overflow-wrap="anywhere"
-                      row gap=round(8 * ui) align-items="center" flex-shrink=0 padding=`0px ${round(4 * ui)}px`
-                        if c.linkIcon != ""
-                          image c.linkIcon width=round(24 * ui) height=round(24 * ui) object-fit="contain"
-                        column flex=1 min-width=0 gap=1
-                          text (c.linkTitle != "" ? c.linkTitle : c.title) line-clamp=2 font-size=round(13 * ui) font-weight=600
-                          text c.host font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden"
+                    if c.linkImage != ""
+                      image c.linkImage flex=1 min-height=0 width="100%" object-fit="cover" testId=`clip-link-image-${c.id}`
+                    else
+                      column flex=1 min-height=0 justify-content="center" align-items="center" testId=`clip-link-${c.id}`
+                        image (c.linkIcon != "" ? c.linkIcon : "symbol:sf/globe") width=round(48 * ui) height=round(48 * ui) object-fit="contain" color="-exact-secondary-label"
                   else if c.kind == "File"
-                    column flex=1 min-height=0 padding=round(10 * ui) gap=round(4 * ui) overflow="hidden" box-sizing="border-box"
-                      text c.title testId=`clip-title-${c.id}` font-size=round(13 * ui) font-weight=600 line-clamp=1
-                      text c.text testId=`clip-text-${c.id}` line-clamp=5 font-size=round(13 * ui) color="-exact-secondary-label" overflow-wrap="anywhere"
+                    column flex=1 min-height=0 justify-content="center" align-items="center" testId=`clip-file-${c.id}`
+                      image (c.fileIcon != "" ? c.fileIcon : "symbol:sf/doc") width=round(80 * ui) height=round(80 * ui) object-fit="contain" color="-exact-secondary-label"
                   else
-                    text c.text testId=`clip-text-${c.id}` flex=1 min-height=0 padding=round(10 * ui) overflow="hidden" line-clamp=5 font-size=round(14 * ui) box-sizing="border-box"
-                  row height=round(32 * ui) flex-shrink=0 padding=`0px ${round(12 * ui)}px` align-items="center" box-sizing="border-box"
-                    text c.metadata font-size=round(11 * ui) color=(c.kind == "Color" ? `${c.ink}b8` : "-exact-secondary-label") flex=1
-                    if c.source != ""
-                      text c.source font-size=round(10 * ui) color=(c.kind == "Color" ? `${c.ink}b8` : "-exact-secondary-label") white-space="nowrap" overflow="hidden" max-width=round(90 * ui)
+                    text c.text testId=`clip-text-${c.id}` flex=1 min-height=0 padding=`${round(12 * ui)}px ${round(14 * ui)}px 0px` overflow="hidden" line-clamp=clipLines white-space="pre-wrap" overflow-wrap="anywhere" font-size=round(13 * ui) box-sizing="border-box"
+                  // Links and files name their page or file and where it lives; the rest a centred detail.
+                  if c.kind == "Link" or c.kind == "File"
+                    column flex-shrink=0 gap=round(1 * ui) padding=`${round(8 * ui)}px ${round(14 * ui)}px ${round(10 * ui)}px` box-sizing="border-box"
+                      text (c.kind == "Link" ? (c.linkTitle != "" ? c.linkTitle : c.title) : c.title) testId=`clip-title-${c.id}` font-size=round(12 * ui) font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                      text (c.kind == "Link" ? c.host : c.path) testId=`clip-location-${c.id}` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                  else if c.metadata != "" and c.kind != "Image" and c.kind != "PDF"
+                    row height=round(30 * ui) flex-shrink=0 justify-content="center" align-items="center"
+                      text c.metadata testId=`clip-footer-${c.id}` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap"
                   // Clippy strokes the card's edge 5 pt wide, centred, so 2.5 pt show inside and nothing moves.
                   if clipSelected == i or clipHover == i
                     column position="absolute" inset=0 border-radius=round(22 * ui) border-style="solid" border-width=(2.5 * ui) border-color="light-dark(#007aff,#0a84ff)" box-sizing="border-box" pointer-events="none" testId=`clip-ring-${c.id}`

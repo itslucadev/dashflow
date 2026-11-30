@@ -48,18 +48,6 @@ pub fn last_component(url: &str) -> String {
     percent_decode(name)
 }
 
-/// The path extension of a single URL (`URL(string:)?.pathExtension`); `None` for text that is
-/// not one URL, such as a list of file URLs.
-pub fn extension(url: &str) -> Option<String> {
-    if url.is_empty() || url.chars().any(char::is_whitespace) {
-        return None;
-    }
-    let path = url.split(['?', '#']).next().unwrap_or(url);
-    let name = path.rsplit('/').next().unwrap_or(path);
-    let (stem, extension) = name.rsplit_once('.')?;
-    (!stem.is_empty() && !extension.is_empty()).then(|| extension.to_string())
-}
-
 /// The host of an absolute URL (`URL.host()`).
 pub fn host(url: &str) -> Option<String> {
     let rest = url.split_once("://")?.1;
