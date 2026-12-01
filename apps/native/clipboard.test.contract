@@ -16,20 +16,20 @@ test "copied text is captured, navigated, pinned, searched, and survives restart
   expect tree has "tinycast-settings"
   tap "settings-Clipboard"
   clock data
-  type "excluded-apps" "DASHFLOW-E2E-CLIPBOARD-74291"
-  type "excluded-apps" key "Meta+a"
-  type "excluded-apps" key "Meta+c"
+  type "settings-search" "DASHFLOW-E2E-CLIPBOARD-74291"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
   clock +600
   clock data
   expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74291"
-  type "excluded-apps" "DASHFLOW-E2E-CLIPBOARD-74292"
-  type "excluded-apps" key "Meta+a"
-  type "excluded-apps" key "Meta+c"
+  type "settings-search" "DASHFLOW-E2E-CLIPBOARD-74292"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
   clock +600
   clock data
   expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74292"
   expect state clips.entries.1.text == "DASHFLOW-E2E-CLIPBOARD-74291"
-  type "excluded-apps" ""
+  type "settings-search" ""
   type "tinycast-settings" key "Escape"
   tap "tray"
   tap "tray-clipboard"
