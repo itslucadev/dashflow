@@ -163,10 +163,10 @@ pub fn dismiss_clipboard(options: PanelOptions) {
         let motion = options.motion.as_str();
         // Shorter than the entrance: a close is the system's response, an open the user's wait.
         let duration: f64 = match motion {
-            "fade" => 0.13,
-            "spring" => 0.20,
-            "glide" => 0.16,
-            _ => 0.15,
+            "fade" => 0.14,
+            "spring" => 0.18,
+            "glide" => 0.18,
+            _ => 0.16,
         };
         let current = window.frame();
         let visible = window
@@ -176,7 +176,10 @@ pub fn dismiss_clipboard(options: PanelOptions) {
             .unwrap_or(current);
         let glide = motion == "glide";
         let gone = Surface::edge(current, visible, &options.location);
-        let curve = CAMediaTimingFunction::functionWithControlPoints(0.23, 1.0, 0.32, 1.0);
+        // AppKit's ease-out, not the entrance's steeper curve: 160 ms of the latter is 80 % gone in
+        // its first frame, a cut with a hint of motion. Tinycast's panel exit eases out too.
+        let curve =
+            CAMediaTimingFunction::functionWithName(unsafe { kCAMediaTimingFunctionEaseOut });
         let layer = window.contentView().and_then(|view| view.layer());
         if let Some(layer) = &layer
             && (motion == "zoom" || motion == "spring")
@@ -221,6 +224,9 @@ pub fn dismiss_clipboard(options: PanelOptions) {
             if let Some(layer) = finished.contentView().and_then(|view| view.layer()) {
                 layer.removeAnimationForKey(&NSString::from_str("dashflow.exit"));
             }
+            // Invisible until the contract hides it: an alpha-0 window still takes presses that
+            // belong to the app behind it. The next show takes presses again.
+            finished.setIgnoresMouseEvents(true);
         });
         NSAnimationContext::runAnimationGroup_completionHandler(&changes, Some(&completion));
     });
@@ -591,6 +597,7 @@ impl Surface {
         if animate {
             Self::stage(window, mode, options, target, frame);
         }
+        window.setIgnoresMouseEvents(false);
         // A status-menu invocation needs explicit accessory-app activation as well
         // as first-responder focus; cooperative activate() can leave typing in Finder.
         if app.isHidden() {
