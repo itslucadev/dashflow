@@ -15,7 +15,7 @@ use objc2_foundation::{
 };
 use objc2_quartz_core::{
     CABasicAnimation, CALayer, CAMediaTiming, CAMediaTimingFunction, CASpringAnimation,
-    kCAMediaTimingFunctionEaseInEaseOut, kCAMediaTimingFunctionEaseOut,
+    kCAMediaTimingFunctionEaseOut,
 };
 use std::{
     cell::Cell,
@@ -139,6 +139,8 @@ pub fn fade_out(seconds: f64) {
 /// Fade fades out, glide slides the panel back off its edge, zoom and spring shrink and fade.
 /// The contract hides the window once the animation is done (`endClose`); a show that happens
 /// meanwhile bumps the generation so this dismissal's completion leaves the new shelf alone.
+/// Every exit fades: AppKit keeps a titled window's bar on screen, so a glide is clamped 32 pt
+/// short of the edge, and a shelf that only slid would sit there until `endClose` hides it.
 pub fn dismiss_clipboard(options: PanelOptions) {
     dispatch2::DispatchQueue::main().exec_async(move || {
         let Some(main) = MainThreadMarker::new() else {
@@ -159,10 +161,12 @@ pub fn dismiss_clipboard(options: PanelOptions) {
         };
         let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
         let motion = options.motion.as_str();
+        // Shorter than the entrance: a close is the system's response, an open the user's wait.
         let duration: f64 = match motion {
-            "fade" => 0.22,
-            "spring" => 0.30,
-            _ => 0.28,
+            "fade" => 0.13,
+            "spring" => 0.20,
+            "glide" => 0.16,
+            _ => 0.15,
         };
         let current = window.frame();
         let visible = window
@@ -171,45 +175,27 @@ pub fn dismiss_clipboard(options: PanelOptions) {
             .map(|s| s.visibleFrame())
             .unwrap_or(current);
         let glide = motion == "glide";
-        let mut gone = current;
-        if glide {
-            match options.location.as_str() {
-                "top" => gone.origin.y = visible.origin.y + visible.size.height,
-                "left" => gone.origin.x = visible.origin.x - current.size.width,
-                "right" => gone.origin.x = visible.origin.x + visible.size.width,
-                "center" => gone.origin.y -= (current.size.height * 0.12).max(24.0),
-                _ => gone.origin.y = visible.origin.y - current.size.height,
-            }
-        }
+        let gone = Surface::edge(current, visible, &options.location);
+        let curve = CAMediaTimingFunction::functionWithControlPoints(0.23, 1.0, 0.32, 1.0);
         let layer = window.contentView().and_then(|view| view.layer());
         if let Some(layer) = &layer
             && (motion == "zoom" || motion == "spring")
         {
-            let from = 1.0;
             let to = if motion == "zoom" { 0.90 } else { 0.94 };
             let key = NSString::from_str("transform.scale");
-            let curve = CAMediaTimingFunction::functionWithName(unsafe {
-                kCAMediaTimingFunctionEaseInEaseOut
-            });
             let key_name = NSString::from_str("dashflow.exit");
+            // No fromValue: a close during the entrance starts from the scale on screen.
             if motion == "spring" {
                 let spring = CASpringAnimation::animationWithKeyPath(Some(&key));
-                unsafe {
-                    spring.setFromValue(Some(&NSNumber::new_f64(from)));
-                    spring.setToValue(Some(&NSNumber::new_f64(to)));
-                }
+                unsafe { spring.setToValue(Some(&NSNumber::new_f64(to))) };
                 spring.setMass(1.0);
                 spring.setStiffness(520.0);
                 spring.setDamping(42.0);
                 spring.setDuration(duration.min(spring.settlingDuration()));
-                spring.setTimingFunction(Some(&curve));
                 layer.addAnimation_forKey(&spring, Some(&key_name));
             } else {
                 let scale = CABasicAnimation::animationWithKeyPath(Some(&key));
-                unsafe {
-                    scale.setFromValue(Some(&NSNumber::new_f64(from)));
-                    scale.setToValue(Some(&NSNumber::new_f64(to)));
-                }
+                unsafe { scale.setToValue(Some(&NSNumber::new_f64(to))) };
                 scale.setDuration(duration);
                 scale.setTimingFunction(Some(&curve));
                 layer.addAnimation_forKey(&scale, Some(&key_name));
@@ -221,19 +207,11 @@ pub fn dismiss_clipboard(options: PanelOptions) {
                 // SAFETY: AppKit passes a live context for the duration of the block.
                 let context = unsafe { context.as_ref() };
                 context.setDuration(duration);
-                let curve = if glide {
-                    CAMediaTimingFunction::functionWithControlPoints(0.23, 1.0, 0.32, 1.0)
-                } else {
-                    CAMediaTimingFunction::functionWithName(unsafe {
-                        kCAMediaTimingFunctionEaseInEaseOut
-                    })
-                };
                 context.setTimingFunction(Some(&curve));
                 if glide {
-                    moving.animator().setFrame_display(gone, true);
-                } else {
-                    moving.animator().setAlphaValue(0.0);
+                    moving.animator().setFrame_display(gone, false);
                 }
+                moving.animator().setAlphaValue(0.0);
             });
         let finished = window.retain();
         let completion = block2::RcBlock::new(move || {
@@ -576,24 +554,22 @@ impl Surface {
             }
         };
         window.setMinSize(NSSize::new(1.0, 1.0));
-        window.setFrame_display(
-            NSRect::new(
-                NSPoint::new(
-                    if mode == Mode::Clipboard && options.location == "left" {
-                        frame.origin.x + options.margin
-                    } else if mode == Mode::Clipboard && options.location == "right" {
-                        frame.origin.x + frame.size.width - options.margin - w
-                    } else if let Some(x) = center {
-                        x - w / 2.0
-                    } else {
-                        frame.origin.x + (frame.size.width - w) / 2.0
-                    },
-                    y,
-                ),
-                NSSize::new(w, h),
+        let target = NSRect::new(
+            NSPoint::new(
+                if mode == Mode::Clipboard && options.location == "left" {
+                    frame.origin.x + options.margin
+                } else if mode == Mode::Clipboard && options.location == "right" {
+                    frame.origin.x + frame.size.width - options.margin - w
+                } else if let Some(x) = center {
+                    x - w / 2.0
+                } else {
+                    frame.origin.x + (frame.size.width - w) / 2.0
+                },
+                y,
             ),
-            true,
+            NSSize::new(w, h),
         );
+        window.setFrame_display(target, true);
         // A frame/style transition can recreate AppKit's standard buttons.
         for kind in [
             NSWindowButton::CloseButton,
@@ -609,6 +585,11 @@ impl Surface {
         if let Some(layer) = content.layer() {
             layer.setCornerRadius(radius);
             layer.setMasksToBounds(false);
+        }
+        let animate = options.animate
+            && !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+        if animate {
+            Self::stage(window, mode, options, target, frame);
         }
         // A status-menu invocation needs explicit accessory-app activation as well
         // as first-responder focus; cooperative activate() can leave typing in Finder.
@@ -664,10 +645,8 @@ impl Surface {
         if let Some(layer) = content.layer() {
             layer.removeAnimationForKey(&NSString::from_str("dashflow.exit"));
         }
-        if options.animate
-            && !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
-        {
-            Self::enter(window, &content, mode, options, frame);
+        if animate {
+            Self::enter(window, &content, mode, options, target);
         } else {
             let cancel = block2::RcBlock::new(|context: std::ptr::NonNull<NSAnimationContext>| {
                 unsafe { context.as_ref() }.setDuration(0.0);
@@ -681,56 +660,69 @@ impl Surface {
         Ok(())
     }
 
+    /// The frame just past the screen edge a glide uses. A bottom shelf starts below the visible
+    /// frame and is dismissed to the same frame; AppKit clamps a titled window short of it.
+    fn edge(target: NSRect, screen: NSRect, location: &str) -> NSRect {
+        let mut gone = target;
+        match location {
+            "top" => gone.origin.y = screen.origin.y + screen.size.height,
+            "left" => gone.origin.x = screen.origin.x - target.size.width,
+            "right" => gone.origin.x = screen.origin.x + screen.size.width,
+            "center" => gone.origin.y -= (target.size.height * 0.12).max(24.0),
+            _ => gone.origin.y = screen.origin.y - target.size.height,
+        }
+        gone
+    }
+
+    /// Places and fades the window before it is ordered front. Ordered front at its final frame,
+    /// the shelf was on screen there, opaque, for the frames before the first animation tick.
+    fn stage(
+        window: &NSWindow,
+        mode: Mode,
+        options: &PanelOptions,
+        target: NSRect,
+        screen: NSRect,
+    ) {
+        if mode == Mode::Clipboard && options.motion == "glide" {
+            window.setFrame_display(Self::edge(target, screen, &options.location), false);
+        }
+        window.setAlphaValue(0.0);
+    }
+
     fn enter(
         window: &NSWindow,
         content: &objc2_app_kit::NSView,
         mode: Mode,
         options: &PanelOptions,
-        screen: NSRect,
+        target: NSRect,
     ) {
-        // Tinycast PanelTransition: ease-out, scale 0.94 -> 1, over 200 ms.
         let clip = mode == Mode::Clipboard;
-        let target = window.frame();
         let glide = clip && options.motion == "glide";
         let duration = if !clip {
             0.2
-        } else if options.motion == "fade" {
+        } else if glide {
             0.22
+        } else if options.motion == "fade" {
+            0.18
         } else if options.motion == "spring" {
-            0.30
+            0.24
         } else {
-            0.28
+            0.2
         };
-        if glide {
-            let mut start = target;
-            match options.location.as_str() {
-                "top" => start.origin.y = screen.origin.y + screen.size.height,
-                "left" => start.origin.x = screen.origin.x - target.size.width,
-                "right" => start.origin.x = screen.origin.x + screen.size.width,
-                "center" => start.origin.y -= (target.size.height * 0.12).max(24.0),
-                _ => start.origin.y = screen.origin.y - target.size.height,
-            }
-            window.setFrame_display(start, true);
-        }
-        window.setAlphaValue(if glide { 1.0 } else { 0.0 });
         let changes = block2::RcBlock::new(|context: std::ptr::NonNull<NSAnimationContext>| {
             let context = unsafe { context.as_ref() };
             context.setDuration(duration);
+            // One ease-out curve for the frame and the fade of a glide; Tinycast's panel fade
+            // and scale both ease out as well.
             let curve = if glide {
                 CAMediaTimingFunction::functionWithControlPoints(0.23, 1.0, 0.32, 1.0)
             } else {
-                CAMediaTimingFunction::functionWithName(unsafe {
-                    if clip {
-                        kCAMediaTimingFunctionEaseInEaseOut
-                    } else {
-                        kCAMediaTimingFunctionEaseOut
-                    }
-                })
+                CAMediaTimingFunction::functionWithName(unsafe { kCAMediaTimingFunctionEaseOut })
             };
             context.setTimingFunction(Some(&curve));
             window.animator().setAlphaValue(1.0);
             if glide {
-                window.animator().setFrame_display(target, true);
+                window.animator().setFrame_display(target, false);
             }
         });
         let settled = window.retain();
@@ -751,9 +743,6 @@ impl Surface {
                 spring.setStiffness(520.0);
                 spring.setDamping(42.0);
                 spring.setDuration(duration.min(spring.settlingDuration()));
-                spring.setTimingFunction(Some(&CAMediaTimingFunction::functionWithName(unsafe {
-                    kCAMediaTimingFunctionEaseOut
-                })));
                 layer.addAnimation_forKey(&spring, Some(&NSString::from_str("dashflow.entrance")));
                 return;
             }
