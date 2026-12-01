@@ -6,7 +6,7 @@ use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSApplication, NSAutoresizingMaskOptions,
     NSColor, NSScreen, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
     NSVisualEffectView, NSWindow, NSWindowButton, NSWindowCollectionBehavior,
-    NSWindowDidUpdateNotification, NSWindowOrderingMode, NSWindowStyleMask,
+    NSWindowDidUpdateNotification, NSWindowOrderingMode, NSWindowSharingType, NSWindowStyleMask,
     NSWindowTitleVisibility, NSWorkspace,
 };
 use objc2_app_kit::{NSEvent, NSLayoutAttribute, NSTitlebarAccessoryViewController, NSView};
@@ -316,6 +316,12 @@ impl Surface {
         if !launcher {
             placement::disarm();
         }
+        // The one window serves every mode: only the Clipboard Panel can leave screen captures.
+        window.setSharingType(if mode == Mode::Clipboard && !options.share_visible {
+            NSWindowSharingType::None
+        } else {
+            NSWindowSharingType::ReadOnly
+        });
         let previous = std::mem::replace(&mut self.mode, mode);
         if mode == Mode::Settings {
             if let Some(effect) = &self.effect {

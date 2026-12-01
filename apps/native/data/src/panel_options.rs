@@ -28,6 +28,8 @@ pub struct PanelOptions {
     pub bar_width: f64,
     /// A resize of the shown panel: stays on the window's current screen.
     pub resize: bool,
+    /// Whether the Clipboard Panel appears to others while the screen is shared or recorded.
+    pub share_visible: bool,
 }
 impl PanelOptions {
     pub fn read(value: &Value) -> Result<Self, String> {
@@ -80,6 +82,7 @@ impl PanelOptions {
             bar_height: number(17)?.max(0.0),
             bar_width: number(18)?.max(0.0),
             resize: false,
+            share_visible: flag(19)?,
         })
     }
     pub fn side(&self) -> bool {

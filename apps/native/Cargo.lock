@@ -526,6 +526,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-quartz-core",
  "objc2-screen-capture-kit",
+ "objc2-uniform-type-identifiers",
  "plist",
  "regex",
  "rusqlite",
@@ -1672,6 +1673,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
+ "objc2-uniform-type-identifiers",
 ]
 
 [[package]]

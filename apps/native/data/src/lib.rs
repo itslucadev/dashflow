@@ -14,6 +14,8 @@ mod code;
 #[cfg(target_os = "macos")]
 mod colors;
 #[cfg(target_os = "macos")]
+mod excluded_apps;
+#[cfg(target_os = "macos")]
 mod files;
 #[cfg(target_os = "macos")]
 mod guides;
@@ -405,6 +407,11 @@ impl DataSource for Dashflow {
                     text(args, 1)?,
                     text(args, 2)?,
                     text(args, 3)?,
+                    clipboard::Privacy {
+                        confidential: !matches!(args.get(4), Some(Value::Bool(false))),
+                        transient: !matches!(args.get(5), Some(Value::Bool(false))),
+                        previews: !matches!(args.get(6), Some(Value::Bool(false))),
+                    },
                     &self.announce,
                 ) {
                     Ok(entries) => Value::record(vec![entries, Value::str("")]),
@@ -497,6 +504,19 @@ impl DataSource for Dashflow {
                 .clipboard
                 .inspect(text(args, 0)?)
                 .unwrap_or_else(|_| Value::record(vec![Value::list(vec![]), Value::list(vec![])])),
+            #[cfg(target_os = "macos")]
+            "excludedApplications" => excluded_apps::list(text(args, 0)?),
+            #[cfg(target_os = "macos")]
+            "pickedApplication" => {
+                // The open panel announces this topic when the person chooses an app.
+                store.observe_topic(excluded_apps::TOPIC);
+                excluded_apps::picked()
+            }
+            #[cfg(target_os = "macos")]
+            "chooseApplication" => {
+                excluded_apps::choose(&self.announce);
+                reply(Ok(()))
+            }
             #[cfg(target_os = "macos")]
             "purgeApps" => match self.clipboard.purge_apps(text(args, 0)?) {
                 Ok(removed) => Value::record(vec![Value::Number(removed as f64), Value::str("")]),

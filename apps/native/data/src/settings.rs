@@ -18,8 +18,8 @@ pub(crate) enum Kind {
     Long,
 }
 
-/// The iCloud-synced keys, in the order of the `SyncedSettings` shape in `app.contract`. Appearance
-/// only: shortcuts, module switches, paths, hidden and excluded apps and permissions stay on the Mac.
+/// The iCloud-synced keys, in the order of the `SyncedSettings` shape in `app.contract`: appearance
+/// and clipboard privacy. Shortcuts, module switches, paths, hidden apps and permissions stay on the Mac.
 pub(crate) const KEYS: &[(&str, Kind)] = &[
     ("tone", Kind::Set(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0])),
     ("emojiColumns", Kind::Set(&[6.0, 7.0, 8.0, 9.0, 10.0])),
@@ -80,6 +80,11 @@ pub(crate) const KEYS: &[(&str, Kind)] = &[
         "keycastPosition",
         Kind::Choice(&["left", "center", "right", "custom"]),
     ),
+    ("clipShareVisible", Kind::Flag),
+    ("linkPreviews", Kind::Flag),
+    ("ignoreConfidential", Kind::Flag),
+    ("ignoreTransient", Kind::Flag),
+    ("excludedApps", Kind::Long),
 ];
 
 /// The keys a backup and the settings file carry beyond the synced ones: shortcuts, module
@@ -107,7 +112,6 @@ pub(crate) const LOCAL_KEYS: &[(&str, Kind)] = &[
     ("fileRoots", Kind::Long),
     ("fileExclusions", Kind::Long),
     ("fileEditor", Kind::Long),
-    ("excludedApps", Kind::Long),
     (
         "switcherOrder",
         Kind::Choice(&[

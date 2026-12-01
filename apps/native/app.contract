@@ -186,6 +186,11 @@ shape SyncedSettings
   keycastScale: number
   keycastSeconds: number
   keycastPosition: string
+  clipShareVisible: bool
+  linkPreviews: bool
+  ignoreConfidential: bool
+  ignoreTransient: bool
+  excludedApps: string
 // What a backup, a Raycast export or the settings file carries: `present` names the keys it set.
 shape LoadedSettings
   ok: bool
@@ -220,6 +225,11 @@ shape LoadedSettings
   keycastScale: number
   keycastSeconds: number
   keycastPosition: string
+  clipShareVisible: bool
+  linkPreviews: bool
+  ignoreConfidential: bool
+  ignoreTransient: bool
+  excludedApps: string
   launcherKeys: string
   switcherKeys: string
   switcherKeys2: string
@@ -241,7 +251,6 @@ shape LoadedSettings
   fileRoots: string
   fileExclusions: string
   fileEditor: string
-  excludedApps: string
   switcherOrder: string
   switcherHidden: string
   switcherMinimized: string
@@ -341,6 +350,17 @@ shape SurfaceOptions
   capsuleWidth: number
   barHeight: number
   barWidth: number
+  shareVisible: bool
+// A row of Excluded Applications: an app this Mac lacks is named by its bundle identifier.
+shape ExcludedApp
+  id: string
+  name: string
+  icon: string
+  installed: bool
+// The app the open panel chose last; `serial` counts choices, 0 before any.
+shape PickedApp
+  serial: number
+  bundle: string
 shape LauncherStatus
   shown: number
   position: number[]
@@ -842,6 +862,13 @@ component Dashflow
   state clipWidth = 1 persist
   state clipPadding = 24 persist
   state excludedApps = "" persist
+  // Keychain Access and Passwords join an empty list once; a removal sticks.
+  state excludedSeeded = false persist
+  state pickedSeen = 0
+  state clipShareVisible = true persist
+  state linkPreviews = true persist
+  state ignoreConfidential = true persist
+  state ignoreTransient = true persist
   state favorites: string[] = [] persist
   state mode = "apps"
   state opened = false
@@ -901,11 +928,11 @@ component Dashflow
   resource clipboardWork = clipboardWork(clipboardEnabled) as shape Reply else empty(ok=false, error="")
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
   resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
-  resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="")
+  resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="")
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
-  resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, launcherDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", excludedApps="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", compactShortcuts="", favorites=[], login=false))
+  resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="", launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, launcherDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", compactShortcuts="", favorites=[], login=false))
   resource time = exactTime() as shape Time else empty(epochAtZero=0, utcOffset=0)
-  resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="")
+  resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention, ignoreConfidential, ignoreTransient, linkPreviews) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="")
   resource boards = clipboardBoards() when clipboardEnabled as shape Board[] else empty()
   // Paste needs Accessibility access; asked again while the shelf is open so the banner follows the grant.
   resource denied = accessibilityDenied() when clipboardEnabled and mode == "clipboard" and opened as shape bool else empty()
@@ -940,6 +967,10 @@ component Dashflow
   mutation boardRemoved as shape Reply refreshes boards then afterBoardRemoved
   mutation boardColored as shape Reply refreshes boards
   mutation purged as shape PurgeResult then afterPurge
+  mutation appChooser as shape Reply
+  resource excludedRows = excludedApplications(excludedApps) when mode == "settings" and settingsTab == "Clipboard" as shape ExcludedApp[] else empty()
+  // Not gated by the tab, so a choice made while Settings changes tab still arrives.
+  resource pickedApp = pickedApplication() as shape PickedApp else empty(serial=0, bundle="")
   mutation requested as shape Reply
   mutation dismissed as shape Reply
   derive collapsed = mode == "apps" and compactMode and not forceExpanded and query == ""
@@ -1117,7 +1148,7 @@ component Dashflow
   derive cardHeight = round((clipSide ? 248 : cardSize == "small" ? 184 : cardSize == "medium" ? 216 : 248) * ui)
   // Text lines that fit between the card header and footer.
   derive clipLines = max(2, floor((cardHeight - round(94 * ui)) / round(17 * ui)))
-  derive surfaceOptions = SurfaceOptions(width=clipWidth, cardHeight=cardHeight, cardWidth=cardWidth, padding=clipPad, gap=clipGap, location=clipLocation, margin=clipMargin, radius=clipRadius, columns=(clipSide ? clipColumns : 1), motion=clipMotion, animate=animated, followCursor=followCursor, draggable=launcherDraggable, scale=ui, chrome=clipChrome, position=launcherPosition, capsuleWidth=capsuleWidth, barHeight=barH, barWidth=barW)
+  derive surfaceOptions = SurfaceOptions(width=clipWidth, cardHeight=cardHeight, cardWidth=cardWidth, padding=clipPad, gap=clipGap, location=clipLocation, margin=clipMargin, radius=clipRadius, columns=(clipSide ? clipColumns : 1), motion=clipMotion, animate=animated, followCursor=followCursor, draggable=launcherDraggable, scale=ui, chrome=clipChrome, position=launcherPosition, capsuleWidth=capsuleWidth, barHeight=barH, barWidth=barW, shareVisible=clipShareVisible)
   derive error = match activated { case some(r) => r.error, case none => "" }
   derive clipError = pasteFailed ? (match pasted { case some(r) => r.error, case none => "" }) : ""
   // Clippy's message chrome: the access banner and the inline paste error, 34 pt each and 6 pt apart,
@@ -2064,7 +2095,7 @@ component Dashflow
     switcherEnabled = checked
   action toggleClipboard(checked: bool)
     clipboardEnabled = checked
-  derive settingsPayload = `r=${settingsAdopted}\ntone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}`
+  derive settingsPayload = `r=${settingsAdopted}\ntone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nclipShareVisible=${clipShareVisible}\nlinkPreviews=${linkPreviews}\nignoreConfidential=${ignoreConfidential}\nignoreTransient=${ignoreTransient}\nexcludedApps=${excludedApps}`
   action adoptSettings
     if icloudSync and icloudSettings.revision > 0 and icloudSettings.revision != settingsAdopted
       if icloudSettings.present.includes("tone")
@@ -2126,6 +2157,16 @@ component Dashflow
         keycastSeconds = icloudSettings.keycastSeconds
       if icloudSettings.present.includes("keycastPosition")
         keycastPosition = icloudSettings.keycastPosition
+      if icloudSettings.present.includes("clipShareVisible")
+        clipShareVisible = icloudSettings.clipShareVisible
+      if icloudSettings.present.includes("linkPreviews")
+        linkPreviews = icloudSettings.linkPreviews
+      if icloudSettings.present.includes("ignoreConfidential")
+        ignoreConfidential = icloudSettings.ignoreConfidential
+      if icloudSettings.present.includes("ignoreTransient")
+        ignoreTransient = icloudSettings.ignoreTransient
+      if icloudSettings.present.includes("excludedApps")
+        excludedApps = icloudSettings.excludedApps
       settingsAdopted = icloudSettings.revision
   task adoptRemoteSettings when icloudSync key=icloudSettings.revision
     change(adoptSettings)
@@ -2243,6 +2284,14 @@ component Dashflow
       fileEditor = s.fileEditor
     if s.present.includes("excludedApps")
       excludedApps = s.excludedApps
+    if s.present.includes("clipShareVisible")
+      clipShareVisible = s.clipShareVisible
+    if s.present.includes("linkPreviews")
+      linkPreviews = s.linkPreviews
+    if s.present.includes("ignoreConfidential")
+      ignoreConfidential = s.ignoreConfidential
+    if s.present.includes("ignoreTransient")
+      ignoreTransient = s.ignoreTransient
     if s.present.includes("switcherOrder")
       switcherOrder = s.switcherOrder
     if s.present.includes("switcherHidden")
@@ -2327,7 +2376,7 @@ component Dashflow
       setLaunchAtLogin(s.login)
   derive loginEnabled = login.state == "enabled" or login.state == "requires-approval"
   // Every setting a backup and the settings file hold, as `key=value` lines.
-  derive allSettings = `tone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nlauncherKeys=${launcherKeys}\nswitcherKeys=${switcherKeys}\nswitcherKeys2=${switcherKeys2}\nclipboardKeys=${clipboardKeys}\nemojiKeys=${emojiKeys}\nlauncherEnabled=${launcherEnabled}\nswitcherEnabled=${switcherEnabled}\nclipboardEnabled=${clipboardEnabled}\nfilesEnabled=${filesEnabled}\nnotesEnabled=${notesEnabled}\ncharactersEnabled=${charactersEnabled}\nsystemSettingsEnabled=${systemSettingsEnabled}\nsystemActionsEnabled=${systemActionsEnabled}\nshowMenuBar=${showMenuBar}\nfollowCursor=${followCursor}\nlauncherDraggable=${launcherDraggable}\nemojiAlias=${emojiAlias}\nnotesFolder=${notesFolder}\nfileRoots=${fileRoots}\nfileExclusions=${fileExclusions}\nfileEditor=${fileEditor}\nexcludedApps=${excludedApps}\nswitcherOrder=${switcherOrder}\nswitcherHidden=${switcherHidden}\nswitcherMinimized=${switcherMinimized}\nswitcherFullscreen=${switcherFullscreen}\nswitcherWindowless=${switcherWindowless}\nswitcherApps=${switcherApps}\nswitcherSpaces=${switcherSpaces}\nswitcherScreens=${switcherScreens}\nswitcherOrder2=${switcherOrder2}\nswitcherHidden2=${switcherHidden2}\nswitcherMinimized2=${switcherMinimized2}\nswitcherFullscreen2=${switcherFullscreen2}\nswitcherWindowless2=${switcherWindowless2}\nswitcherApps2=${switcherApps2}\nswitcherSpaces2=${switcherSpaces2}\nswitcherScreens2=${switcherScreens2}\nswitcherOnePerApp=${switcherOnePerApp}\nswitcherSeparateTabs=${switcherSeparateTabs}\nswitcherScreen=${switcherScreen}\nswitcherDelay=${switcherDelay}\nswitcherFadeOut=${switcherFadeOut}\nswitcherCursorFollow=${switcherCursorFollow}\nswitcherVimKeys=${switcherVimKeys}\nswitcherMouseHover=${switcherMouseHover}\nswitcherPreview=${switcherPreview}\nkeycastMode=${keycastMode}\nkeycastMouse=${keycastMouse}\nkeycastModifiers=${keycastModifiers}\nkeycastLetters=${keycastLetters}\nkeycastNavigation=${keycastNavigation}\nkeycastFunctions=${keycastFunctions}\nkeycastKeys=${keycastKeys}\nkeycastLargerKeys=${keycastLargerKeys}\nkeycastSmallerKeys=${keycastSmallerKeys}\nkeycastStyleKeys=${keycastStyleKeys}\nkeycastBackgroundKeys=${keycastBackgroundKeys}\nkeycastModeKeys=${keycastModeKeys}\nkeycastPlaceKeys=${keycastPlaceKeys}\ncompactShortcuts=${compactShortcuts.join(",")}\nfavorites=${favorites.join("\t")}${login.available ? `\nlogin=${loginEnabled}` : ""}`
+  derive allSettings = `tone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nclipShareVisible=${clipShareVisible}\nlinkPreviews=${linkPreviews}\nignoreConfidential=${ignoreConfidential}\nignoreTransient=${ignoreTransient}\nexcludedApps=${excludedApps}\nlauncherKeys=${launcherKeys}\nswitcherKeys=${switcherKeys}\nswitcherKeys2=${switcherKeys2}\nclipboardKeys=${clipboardKeys}\nemojiKeys=${emojiKeys}\nlauncherEnabled=${launcherEnabled}\nswitcherEnabled=${switcherEnabled}\nclipboardEnabled=${clipboardEnabled}\nfilesEnabled=${filesEnabled}\nnotesEnabled=${notesEnabled}\ncharactersEnabled=${charactersEnabled}\nsystemSettingsEnabled=${systemSettingsEnabled}\nsystemActionsEnabled=${systemActionsEnabled}\nshowMenuBar=${showMenuBar}\nfollowCursor=${followCursor}\nlauncherDraggable=${launcherDraggable}\nemojiAlias=${emojiAlias}\nnotesFolder=${notesFolder}\nfileRoots=${fileRoots}\nfileExclusions=${fileExclusions}\nfileEditor=${fileEditor}\nswitcherOrder=${switcherOrder}\nswitcherHidden=${switcherHidden}\nswitcherMinimized=${switcherMinimized}\nswitcherFullscreen=${switcherFullscreen}\nswitcherWindowless=${switcherWindowless}\nswitcherApps=${switcherApps}\nswitcherSpaces=${switcherSpaces}\nswitcherScreens=${switcherScreens}\nswitcherOrder2=${switcherOrder2}\nswitcherHidden2=${switcherHidden2}\nswitcherMinimized2=${switcherMinimized2}\nswitcherFullscreen2=${switcherFullscreen2}\nswitcherWindowless2=${switcherWindowless2}\nswitcherApps2=${switcherApps2}\nswitcherSpaces2=${switcherSpaces2}\nswitcherScreens2=${switcherScreens2}\nswitcherOnePerApp=${switcherOnePerApp}\nswitcherSeparateTabs=${switcherSeparateTabs}\nswitcherScreen=${switcherScreen}\nswitcherDelay=${switcherDelay}\nswitcherFadeOut=${switcherFadeOut}\nswitcherCursorFollow=${switcherCursorFollow}\nswitcherVimKeys=${switcherVimKeys}\nswitcherMouseHover=${switcherMouseHover}\nswitcherPreview=${switcherPreview}\nkeycastMode=${keycastMode}\nkeycastMouse=${keycastMouse}\nkeycastModifiers=${keycastModifiers}\nkeycastLetters=${keycastLetters}\nkeycastNavigation=${keycastNavigation}\nkeycastFunctions=${keycastFunctions}\nkeycastKeys=${keycastKeys}\nkeycastLargerKeys=${keycastLargerKeys}\nkeycastSmallerKeys=${keycastSmallerKeys}\nkeycastStyleKeys=${keycastStyleKeys}\nkeycastBackgroundKeys=${keycastBackgroundKeys}\nkeycastModeKeys=${keycastModeKeys}\nkeycastPlaceKeys=${keycastPlaceKeys}\ncompactShortcuts=${compactShortcuts.join(",")}\nfavorites=${favorites.join("\t")}${login.available ? `\nlogin=${loginEnabled}` : ""}`
   action adoptSettingsFile
     if settingsFileOn and settingsFile.revision > 0 and settingsFile.revision != fileAdopted
       if settingsFile.settings.ok
@@ -2469,8 +2518,31 @@ component Dashflow
     switcherKeys = v
   action setClipboardKeys(v: string)
     clipboardKeys = v
-  action setExcluded(v: string)
-    excludedApps = v
+  derive excludedList = excludedApps.split(",").map(x => x.trim()).filter(x => x != "")
+  action chooseExcluded
+    send appChooser = chooseApplication()
+  action removeExcluded(id: string)
+    excludedApps = excludedList.filter(x => x != id).join(",")
+  action addPicked
+    if pickedApp.bundle != "" and not excludedList.includes(pickedApp.bundle)
+      excludedApps = excludedList.concat([pickedApp.bundle]).join(",")
+    pickedSeen = pickedApp.serial
+  task excludedPicked when pickedApp.serial > pickedSeen
+    after(1, addPicked)
+  action seedExcluded
+    if excludedList.length == 0
+      excludedApps = "com.apple.keychainaccess,com.apple.Passwords"
+    excludedSeeded = true
+  task excludedDefaults when not excludedSeeded
+    after(1, seedExcluded)
+  action setClipShareVisible(checked: bool)
+    clipShareVisible = checked
+  action setLinkPreviews(checked: bool)
+    linkPreviews = checked
+  action setIgnoreConfidential(checked: bool)
+    ignoreConfidential = checked
+  action setIgnoreTransient(checked: bool)
+    ignoreTransient = checked
   action setCardSize(v: string)
     cardSize = v
     clipPreset = "custom"
@@ -3172,8 +3244,10 @@ component Dashflow
                     text "Clipboard history, pins and pinboards" font-size=13 flex=1
                   row
                     text "Appearance settings" font-size=13 flex=1
+                  row
+                    text "Clipboard privacy and excluded apps" font-size=13 flex=1
                   footer
-                    text "Stays on this Mac: shortcuts, enabled features, folders and paths, hidden and excluded apps."
+                    text "Stays on this Mac: shortcuts, enabled features, folders and paths, hidden apps."
                 section
                   header
                     text "Export"
@@ -3728,18 +3802,55 @@ component Dashflow
                       option value="fade" "Fade"
                 section
                   header
-                    text "Excluded Applications"
+                    text "Privacy"
                   row
-                    input value=excludedApps input=setExcluded testId="excluded-apps" aria-label="Excluded application bundle identifiers" placeholder="com.example.private-app"
+                    column flex=1 gap=2
+                      text "Show during screen sharing" font-size=13
+                      text "Allow the clipboard panel to appear to others when you share or record your screen." font-size=11 color="-exact-secondary-label"
+                    input type="checkbox" switch checked=clipShareVisible change=setClipShareVisible testId="clip-share-visible" aria-label="Show during screen sharing"
+                  row
+                    column flex=1 gap=2
+                      text "Generate link previews" font-size=13
+                      text "Download titles and images for copied links. Opening a link can trigger one-time or tracking links." font-size=11 color="-exact-secondary-label"
+                    input type="checkbox" switch checked=linkPreviews change=setLinkPreviews testId="link-previews" aria-label="Generate link previews"
+                section
+                  row
+                    column flex=1 gap=2
+                      text "Ignore confidential content" font-size=13
+                      text "Do not save passwords and other copies apps mark as sensitive." font-size=11 color="-exact-secondary-label"
+                    input type="checkbox" switch checked=ignoreConfidential change=setIgnoreConfidential testId="ignore-confidential" aria-label="Ignore confidential content"
+                  row
+                    column flex=1 gap=2
+                      text "Ignore transient content" font-size=13
+                      text "Do not save temporary copies other apps generate." font-size=11 color="-exact-secondary-label"
+                    input type="checkbox" switch checked=ignoreTransient change=setIgnoreTransient testId="ignore-transient" aria-label="Ignore transient content"
+                section
+                  header
+                    text "Excluded Applications"
+                  for app in excludedRows key=app.id
+                    row gap=10
+                      if app.icon != ""
+                        image app.icon width=22 height=22
+                      else
+                        image "symbol:sf/app.dashed" width=22 height=22 color="-exact-secondary-label"
+                      column flex=1 gap=1 min-width=0
+                        text app.name font-size=13
+                        if not app.installed
+                          text "Not installed on this Mac" font-size=11 color="-exact-secondary-label"
+                      button press=removeExcluded(app.id) testId=`excluded-remove-${app.id}` aria-label=`Remove ${app.name}` border="none" background-color="transparent"
+                        image "symbol:minus-circle" width=14 height=14
+                  row
+                    button press=chooseExcluded disabled=pending(appChooser) testId="excluded-add"
+                      text "Add Application…"
                   row
                     column flex=1 gap=2
                       text "Remove saved items from these apps" font-size=13
                       if purgeNotice != ""
                         text purgeNotice font-size=12 color="-exact-secondary-label" testId="purge-notice"
-                    button press=purgeExcluded disabled=(excludedApps.trim() == "" or pending(purged)) testId="purge-excluded"
+                    button press=purgeExcluded disabled=(excludedList.length == 0 or pending(purged)) testId="purge-excluded"
                       text "Remove"
                   footer
-                    text "Bundle identifiers, separated by commas. Content from these apps is never recorded from now on. Excluding an app keeps what is already saved; Remove deletes it. History stays local."
+                    text "Copies from these apps are never saved. Excluding an app keeps what is already saved; Remove deletes it from every Mac."
               else if settingsTab == "File Search"
                 section
                   FeatureSwitch(title="Enable File Search", subtitle="Search files in the folders you choose.", symbol="symbol:sf/folder", enabled=filesEnabled, toggle=toggleFiles, control="toggle-files")

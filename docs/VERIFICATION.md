@@ -129,3 +129,7 @@ RAYCAST_FIXTURE=$PWD/fixtures/sample.rayconfig cargo test --profile host-dev -p 
 ```
 
 Never commit a real Raycast export.
+
+## Clipboard privacy
+
+From `apps/native`: `bun exact.mjs mac && bun ../../captures/parity/2026-11-30-privacy/review.mjs`. It drives the Privacy switches and Excluded Applications (including the macOS open panel) with real copies, and checks screen-sharing exclusion against `screencapture` and the window server's sharing state. Results, video and what stays unverified: `captures/parity/2026-11-30-privacy/RESULTS.md`.
