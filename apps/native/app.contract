@@ -1854,6 +1854,15 @@ component Dashflow
         send clipAction = togglePin(c.id, id)
       case none
         clipSelected = 0
+  // Deletes the card the context menu opened on, through the same store path as retention and sync,
+  // so its pins go and the deletion reaches iCloud. The selection stays at the same place.
+  action deleteSelected
+    match cards.at(clipSelected)
+      case some(c)
+        send clipAction = deleteClip(c.id)
+        clipSelected = max(0, min(clipSelected, cards.length - 2))
+      case none
+        clipSelected = 0
   action inspectSelected
     match cards.at(clipSelected)
       case some(c)
@@ -2741,7 +2750,7 @@ component Dashflow
                   text (clipEmptyKind == "history" ? "No Clipboard History" : clipEmptyKind == "search" ? "No Search Results" : "Empty Pinboard") font-size=round(17 * ui) font-weight=600 testId="clipboard-empty"
                   text (clipEmptyKind == "history" ? "Copy something in another app to add it here." : clipEmptyKind == "search" ? "Try a different title, source app, kind, or phrase." : "Pin a clipboard card here from its context menu.") font-size=round(13 * ui) color="-exact-secondary-label" text-align="center"
               for c, i in cards key=c.id
-                column id=`clip-${c.id}` testId=`clip-${c.id}` press=clickClip(i) dblclick=doubleClickClip(i) hover=hoverClip(i) contextPopover="clippy-card-menu" contextmenu=chooseClip(i) role="option" aria-selected=(clipSelected == i) aria-label=`${c.title}, ${c.kind}, copied from ${c.source}` width=cardWidth height=cardHeight flex-shrink=0 box-sizing="border-box" border-radius=round(22 * ui) overflow="hidden" background-color=(c.kind == "Color" ? c.color : "light-dark(#fafafa,#2a2a2a)") border-style="solid" position="relative" border-width=1 border-color=(c.kind == "Color" ? `${c.ink}33` : "light-dark(#0000001a,#ffffff1a)")
+                column id=`clip-${c.id}` testId=`clip-${c.id}` press=clickClip(i) dblclick=doubleClickClip(i) hover=hoverClip(i) contextPopover="clippy-card-menu" contextmenu=chooseClip(i) role="option" aria-selected=(clipSelected == i) aria-label=`${c.title}, ${c.kind}, copied from ${c.source}` width=cardWidth height=cardHeight flex-shrink=0 box-sizing="border-box" border-radius=round(22 * ui) overflow="hidden" position="relative"
                   // The header takes the source app's color, its icon large and cut off at the corner.
                   row position="relative" overflow="hidden" height=round(52 * ui) flex-shrink=0 padding=`0px ${c.icon != "" ? round(64 * ui) : round(12 * ui)}px 0px ${round(12 * ui)}px` gap=round(6 * ui) align-items="center" background-color=c.accent box-sizing="border-box" testId=`clip-header-${c.id}`
                     column flex=1 gap=round(1 * ui) min-width=0
@@ -2751,52 +2760,54 @@ component Dashflow
                       image "symbol:sf/pin.fill" width=round(12 * ui) height=round(12 * ui) color="light-dark(#ffffff,#ffffff)"
                     if c.icon != ""
                       image c.icon position="absolute" top=round(-5 * ui) right=round(-9 * ui) width=round(66 * ui) height=round(66 * ui) object-fit="contain" aria-hidden=true testId=`clip-app-icon-${c.id}`
-                  if c.kind == "Image" and c.preview != ""
-                    column position="relative" flex=1 min-height=0 width="100%"
-                      image c.preview width="100%" height="100%" object-fit="cover" testId=`clip-image-${c.id}`
-                      if c.metadata != ""
-                        row position="absolute" left=0 right=0 bottom=round(10 * ui) justify-content="center" pointer-events="none"
-                          text c.metadata testId=`clip-pill-${c.id}` padding=`${round(3 * ui)}px ${round(9 * ui)}px` border-radius=round(10 * ui) background-color="light-dark(#00000080,#00000080)" color="light-dark(#ffffff,#ffffff)" font-size=round(11 * ui) font-weight=500 white-space="nowrap"
-                  else if c.kind == "PDF" and c.preview != ""
-                    column position="relative" flex=1 min-height=0 width="100%" background-color="light-dark(#ffffff,#ffffff)"
-                      image c.preview width="100%" height="100%" object-fit="contain" testId=`clip-pdf-${c.id}`
-                      if c.metadata != ""
-                        row position="absolute" left=0 right=0 bottom=round(10 * ui) justify-content="center" pointer-events="none"
-                          text c.metadata testId=`clip-pill-${c.id}` padding=`${round(3 * ui)}px ${round(9 * ui)}px` border-radius=round(10 * ui) background-color="light-dark(#00000080,#00000080)" color="light-dark(#ffffff,#ffffff)" font-size=round(11 * ui) font-weight=500 white-space="nowrap"
-                  else if c.kind == "Image" or c.kind == "PDF"
-                    column flex=1 min-height=0 justify-content="center" align-items="center"
-                      text (c.kind == "Image" ? "Image preview unavailable" : "PDF preview unavailable") font-size=round(13 * ui) color="-exact-secondary-label"
-                  else if c.kind == "Color"
-                    column flex=1 min-height=0 justify-content="center" align-items="center"
-                      text c.text testId=`clip-color-${c.id}` font-size=round(20 * ui) font-weight=700 font-family="ui-monospace" color=c.ink
-                  else if c.kind == "Code"
-                    scroll flex=1 min-height=0 width="100%" padding=round(10 * ui) box-sizing="border-box" background-color="light-dark(#1a1a1a,#1a1a1a)" testId=`clip-code-${c.id}`
-                      text white-space="pre-wrap" font-size=round(12 * ui) font-family="ui-monospace" color="light-dark(#e0e0e0,#e0e0e0)"
-                        for r in c.runs key=r.id
-                          text r.text white-space="pre-wrap" font-size=round(12 * ui) font-family="ui-monospace" color=r.color
-                  else if c.kind == "Link"
-                    if c.linkImage != ""
-                      image c.linkImage flex=1 min-height=0 width="100%" object-fit="cover" testId=`clip-link-image-${c.id}`
+                  // The body carries the card color; the card itself paints nothing, so no light edge shows behind the header.
+                  column flex=1 min-height=0 width="100%" background-color=(c.kind == "Color" ? c.color : "light-dark(#fafafa,#2a2a2a)") testId=`clip-body-${c.id}`
+                    if c.kind == "Image" and c.preview != ""
+                      column position="relative" flex=1 min-height=0 width="100%"
+                        image c.preview width="100%" height="100%" object-fit="cover" testId=`clip-image-${c.id}`
+                        if c.metadata != ""
+                          row position="absolute" left=0 right=0 bottom=round(10 * ui) justify-content="center" pointer-events="none"
+                            text c.metadata testId=`clip-pill-${c.id}` padding=`${round(3 * ui)}px ${round(9 * ui)}px` border-radius=round(10 * ui) background-color="light-dark(#00000080,#00000080)" color="light-dark(#ffffff,#ffffff)" font-size=round(11 * ui) font-weight=500 white-space="nowrap"
+                    else if c.kind == "PDF" and c.preview != ""
+                      column position="relative" flex=1 min-height=0 width="100%" background-color="light-dark(#ffffff,#ffffff)"
+                        image c.preview width="100%" height="100%" object-fit="contain" testId=`clip-pdf-${c.id}`
+                        if c.metadata != ""
+                          row position="absolute" left=0 right=0 bottom=round(10 * ui) justify-content="center" pointer-events="none"
+                            text c.metadata testId=`clip-pill-${c.id}` padding=`${round(3 * ui)}px ${round(9 * ui)}px` border-radius=round(10 * ui) background-color="light-dark(#00000080,#00000080)" color="light-dark(#ffffff,#ffffff)" font-size=round(11 * ui) font-weight=500 white-space="nowrap"
+                    else if c.kind == "Image" or c.kind == "PDF"
+                      column flex=1 min-height=0 justify-content="center" align-items="center"
+                        text (c.kind == "Image" ? "Image preview unavailable" : "PDF preview unavailable") font-size=round(13 * ui) color="-exact-secondary-label"
+                    else if c.kind == "Color"
+                      column flex=1 min-height=0 justify-content="center" align-items="center"
+                        text c.text testId=`clip-color-${c.id}` font-size=round(20 * ui) font-weight=700 font-family="ui-monospace" color=c.ink
+                    else if c.kind == "Code"
+                      scroll flex=1 min-height=0 width="100%" padding=round(10 * ui) box-sizing="border-box" background-color="light-dark(#1a1a1a,#1a1a1a)" testId=`clip-code-${c.id}`
+                        text white-space="pre-wrap" font-size=round(12 * ui) font-family="ui-monospace" color="light-dark(#e0e0e0,#e0e0e0)"
+                          for r in c.runs key=r.id
+                            text r.text white-space="pre-wrap" font-size=round(12 * ui) font-family="ui-monospace" color=r.color
+                    else if c.kind == "Link"
+                      if c.linkImage != ""
+                        image c.linkImage flex=1 min-height=0 width="100%" object-fit="cover" testId=`clip-link-image-${c.id}`
+                      else
+                        column flex=1 min-height=0 justify-content="center" align-items="center" testId=`clip-link-${c.id}`
+                          image (c.linkIcon != "" ? c.linkIcon : "symbol:sf/globe") width=round(48 * ui) height=round(48 * ui) object-fit="contain" color="-exact-secondary-label"
+                    else if c.kind == "File"
+                      column flex=1 min-height=0 justify-content="center" align-items="center" testId=`clip-file-${c.id}`
+                        image (c.fileIcon != "" ? c.fileIcon : "symbol:sf/doc") width=round(80 * ui) height=round(80 * ui) object-fit="contain" color="-exact-secondary-label"
                     else
-                      column flex=1 min-height=0 justify-content="center" align-items="center" testId=`clip-link-${c.id}`
-                        image (c.linkIcon != "" ? c.linkIcon : "symbol:sf/globe") width=round(48 * ui) height=round(48 * ui) object-fit="contain" color="-exact-secondary-label"
-                  else if c.kind == "File"
-                    column flex=1 min-height=0 justify-content="center" align-items="center" testId=`clip-file-${c.id}`
-                      image (c.fileIcon != "" ? c.fileIcon : "symbol:sf/doc") width=round(80 * ui) height=round(80 * ui) object-fit="contain" color="-exact-secondary-label"
-                  else
-                    text c.text testId=`clip-text-${c.id}` flex=1 min-height=0 padding=`${round(12 * ui)}px ${round(14 * ui)}px 0px` overflow="hidden" line-clamp=clipLines white-space="pre-wrap" overflow-wrap="anywhere" font-size=round(13 * ui) box-sizing="border-box"
-                  // Links and files name their page or file and where it lives; the rest a centred detail.
-                  if c.kind == "Link" or c.kind == "File"
-                    column flex-shrink=0 gap=round(1 * ui) padding=`${round(8 * ui)}px ${round(14 * ui)}px ${round(10 * ui)}px` box-sizing="border-box"
-                      text (c.kind == "Link" ? (c.linkTitle != "" ? c.linkTitle : c.title) : c.title) testId=`clip-title-${c.id}` font-size=round(12 * ui) font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                      text (c.kind == "Link" ? c.host : c.path) testId=`clip-location-${c.id}` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                  else if c.metadata != "" and c.kind != "Image" and c.kind != "PDF"
-                    row height=round(30 * ui) flex-shrink=0 justify-content="center" align-items="center"
-                      text c.metadata testId=`clip-footer-${c.id}` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap"
-                  // Clippy strokes the card's edge 5 pt wide, centred, so 2.5 pt show inside and nothing moves.
-                  if clipSelected == i or clipHover == i
-                    column position="absolute" inset=0 border-radius=round(22 * ui) border-style="solid" border-width=(2.5 * ui) border-color="light-dark(#007aff,#0a84ff)" box-sizing="border-box" pointer-events="none" testId=`clip-ring-${c.id}`
-          column id="clippy-card-menu" popover="auto" role="menu"
+                      text c.text testId=`clip-text-${c.id}` flex=1 min-height=0 padding=`${round(12 * ui)}px ${round(14 * ui)}px 0px` overflow="hidden" line-clamp=clipLines white-space="pre-wrap" overflow-wrap="anywhere" font-size=round(13 * ui) box-sizing="border-box"
+                    // Links and files name their page or file and where it lives; the rest a centred detail.
+                    if c.kind == "Link" or c.kind == "File"
+                      column flex-shrink=0 gap=round(1 * ui) padding=`${round(8 * ui)}px ${round(14 * ui)}px ${round(10 * ui)}px` box-sizing="border-box"
+                        text (c.kind == "Link" ? (c.linkTitle != "" ? c.linkTitle : c.title) : c.title) testId=`clip-title-${c.id}` font-size=round(12 * ui) font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                        text (c.kind == "Link" ? c.host : c.path) testId=`clip-location-${c.id}` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                    else if c.metadata != "" and c.kind != "Image" and c.kind != "PDF"
+                      row height=round(30 * ui) flex-shrink=0 justify-content="center" align-items="center"
+                        text c.metadata testId=`clip-footer-${c.id}` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap"
+                  // The edge is drawn over the content in the card's own shape, flush with it: a hairline, or
+                  // when selected Clippy's 5 pt stroke centred on the edge, so 2.5 pt show inside and nothing moves.
+                  column position="absolute" inset=0 border-radius=round(22 * ui) border-style="solid" border-width=(clipSelected == i or clipHover == i ? 2.5 * ui : 1) border-color=(clipSelected == i or clipHover == i ? "light-dark(#007aff,#0a84ff)" : c.kind == "Color" ? `${c.ink}33` : "light-dark(#0000001a,#00000052)") box-sizing="border-box" pointer-events="none" testId=(clipSelected == i or clipHover == i ? `clip-ring-${c.id}` : `clip-edge-${c.id}`)
+          column id="clippy-card-menu" testId="clippy-card-menu" popover="auto" role="menu"
             if board == "clipboard"
               button popovertarget="pin-menu" testId="pin-clip"
                 text "Pin to Pinboard"
@@ -2806,17 +2817,21 @@ component Dashflow
             hr
             button press=inspectSelected testId="inspect-clip" popovertarget="clippy-card-menu" popovertargetaction="hide"
               text "Inspect Clipboard Data"
+            hr
+            button press=deleteSelected testId="delete-clip" destructive=true popovertarget="clippy-card-menu" popovertargetaction="hide"
+              text "Delete"
           column id="pin-menu" popover="auto" role="menu" aria-label="Pin to pinboard" position-area="right span-bottom"
             for b in boards.filter(b => b.id != "clipboard") key=b.id
               button press=pinSelected(b.id) role="menuitemcheckbox" aria-checked=(match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(b.id), case none => false }) testId=`pin-${b.id}` popovertarget="clippy-card-menu" popovertargetaction="hide"
                 text b.name
-          column id="board-menu" popover="auto" role="menu"
+          column id="board-menu" testId="board-menu" popover="auto" role="menu"
             button press=beginRename testId="rename-board-item" popovertarget="board-menu" popovertargetaction="hide"
               text "Rename"
-            button press=deleteAimedBoard testId="delete-board" destructive=true disabled=(aimedBoard == "clipboard") popovertarget="board-menu" popovertargetaction="hide"
-              text "Delete"
             button popovertarget="board-color-menu" testId="color-board" disabled=(aimedBoard == "clipboard")
               text "Color"
+            hr
+            button press=deleteAimedBoard testId="delete-board" destructive=true disabled=(aimedBoard == "clipboard") popovertarget="board-menu" popovertargetaction="hide"
+              text "Delete"
           column id="board-color-menu" popover="auto" role="menu" aria-label="Pinboard color"
             for name in ["red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"] key=name
               button press=colorBoard(name) role="menuitemradio" aria-checked=(match first(boards.filter(b => b.id == aimedBoard)) { case some(b) => b.color == name, case none => false }) testId=`color-${name}` popovertarget="board-color-menu" popovertargetaction="hide"
