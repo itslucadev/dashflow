@@ -28,6 +28,8 @@ pub struct PanelOptions {
     pub bar_width: f64,
     /// A resize of the shown panel: stays on the window's current screen.
     pub resize: bool,
+    /// A resize between the Compact Bar and the Result List that glides instead of snapping.
+    pub morph: bool,
     /// Whether the Clipboard Panel appears to others while the screen is shared or recorded.
     pub share_visible: bool,
 }
@@ -82,6 +84,7 @@ impl PanelOptions {
             bar_height: number(17)?.max(0.0),
             bar_width: number(18)?.max(0.0),
             resize: false,
+            morph: false,
             share_visible: flag(19)?,
         })
     }

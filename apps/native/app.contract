@@ -722,6 +722,8 @@ component Dashflow
   state presentation = 0
   state shortcutsRevealed = false
   state forceExpanded = false
+  // The Result List layout stays while the window glides back down to the Compact Bar.
+  state shrinking = false
   state compactSelection = -1
   // Compact Shortcuts: the ids of compactCatalog shown beside the search capsule, in order.
   state compactShortcuts: string[] = ["clipboard", "characters", "settings"] persist
@@ -977,7 +979,7 @@ component Dashflow
   resource pickedApp = pickedApplication() as shape PickedApp else empty(serial=0, bundle="")
   mutation requested as shape Reply
   mutation dismissed as shape Reply
-  derive collapsed = mode == "apps" and compactMode and not forceExpanded and query == ""
+  derive collapsed = mode == "apps" and compactMode and not forceExpanded and query == "" and not shrinking
   derive solid = launcherTheme != "glass"
   derive launcherScheme = launcherTheme != "glass" ? launcherTheme : appearance != "system" ? appearance : motion.prefersColorScheme
   // Tinycast panelScrim alpha: white 0.55 light, black 0.40 dark.
@@ -1228,7 +1230,8 @@ component Dashflow
     compactSelection = -1
     selected = mode == "windows" and v == "" ? -1000000 : 0
     if mode == "apps" and compactMode and not forceExpanded and wasEmpty != (v == "")
-      send resized = resizeSurface(v == "" ? "apps-compact" : "apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
+      shrinking = v == "" and animated
+      send resized = resizeSurface(v == "" ? "apps-compact" : "apps", SurfaceOptions(surfaceOptions, animate=animated), switcherConfig, v)
     else if mode == "windows" and switcherStyle == "titles"
       send resized = resizeSurface("windows-titles", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
     else if mode == "windows" and switcherStyle == "appIcons"
@@ -1263,6 +1266,7 @@ component Dashflow
     hadFocus = page.hasFocus
     query = ""
     forceExpanded = false
+    shrinking = false
     compactSelection = -1
     openedShown = launcher.shown
     presentation = presentation + 1
@@ -1827,12 +1831,17 @@ component Dashflow
   action expandLauncher
     forceExpanded = true
     selected = 0
-    send resized = resizeSurface("apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
+    send resized = resizeSurface("apps", SurfaceOptions(surfaceOptions, animate=animated), switcherConfig, query)
   action collapseLauncher
     forceExpanded = false
+    shrinking = animated
     selected = 0
     compactSelection = -1
-    send resized = resizeSurface("apps-compact", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
+    send resized = resizeSurface("apps-compact", SurfaceOptions(surfaceOptions, animate=animated), switcherConfig, query)
+  action endShrink
+    shrinking = false
+  task shrinkDone when shrinking
+    after(240, endShrink)
   // Clearing a query keeps the launcher expanded, as Tinycast does: a second Escape collapses it.
   action clearQuery
     query = ""

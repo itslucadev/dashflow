@@ -27,6 +27,9 @@ use std::{
 /// shelf that was shown again meanwhile (Clippy's generation token).
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// The Compact Bar <-> Result List glide, near Tinycast's 0.18 s panel entrance.
+const MORPH_SECONDS: f64 = 0.24;
+
 /// What the shared window shows; the Contract's `mode` string.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
@@ -575,7 +578,28 @@ impl Surface {
             ),
             NSSize::new(w, h),
         );
-        window.setFrame_display(target, true);
+        // Compact Bar <-> Result List: the window glides from the bar to the list with its top
+        // edge held, instead of Tinycast's snap (requested deviation, 2026-12-02).
+        let morph = options.morph
+            && options.resize
+            && previous.is_launcher()
+            && mode.is_launcher()
+            && previous != mode
+            && window.isVisible()
+            && !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+        if morph {
+            let glide = block2::RcBlock::new(|context: std::ptr::NonNull<NSAnimationContext>| {
+                let context = unsafe { context.as_ref() };
+                context.setDuration(MORPH_SECONDS);
+                let curve = CAMediaTimingFunction::functionWithControlPoints(0.2, 0.9, 0.25, 1.0);
+                context.setTimingFunction(Some(&curve));
+                context.setAllowsImplicitAnimation(true);
+                window.animator().setFrame_display(target, true);
+            });
+            NSAnimationContext::runAnimationGroup(&glide);
+        } else {
+            window.setFrame_display(target, true);
+        }
         // A frame/style transition can recreate AppKit's standard buttons.
         for kind in [
             NSWindowButton::CloseButton,
@@ -586,7 +610,9 @@ impl Surface {
                 button.setHidden(true);
             }
         }
-        effect.setFrame(content.bounds());
+        if !morph {
+            effect.setFrame(content.bounds());
+        }
         content.setWantsLayer(true);
         if let Some(layer) = content.layer() {
             layer.setCornerRadius(radius);
@@ -636,10 +662,10 @@ impl Surface {
                     // frame stroke outside the compact launcher's 4pt clear inset.
                     // The individual glass surfaces keep their own rounded edges.
                     let mask = CALayer::layer();
-                    let bounds = frame_view.bounds();
+                    // The target size: a morph has not reached it yet.
                     mask.setFrame(NSRect::new(
-                        NSPoint::new(bounds.origin.x + 3.0, bounds.origin.y + 3.0),
-                        NSSize::new(bounds.size.width - 6.0, bounds.size.height - 6.0),
+                        NSPoint::new(3.0, 3.0),
+                        NSSize::new(target.size.width - 6.0, target.size.height - 6.0),
                     ));
                     mask.setBackgroundColor(Some(&NSColor::blackColor().CGColor()));
                     unsafe { layer.setMask(Some(&mask)) };
