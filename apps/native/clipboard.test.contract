@@ -5,6 +5,12 @@ test "Clippy is a separate visual clipboard shelf"
   clock data
   expect tree has "clippy-shelf"
   expect tree has "clipboard-history"
+  expect tree has "liquid-orb"
+  expect state orbExcited == false
+  tap "liquid-orb-button"
+  expect state orbExcited == true
+  tap "liquid-orb-button"
+  expect state orbExcited == false
   expect tree missing "launcher"
 
 test "copied text is captured, navigated, pinned, searched, and survives restart"

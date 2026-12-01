@@ -11,6 +11,7 @@
   "dependencies": {
     "@exact/dock": "file:.exact/checkout/packages/dock",
     "@exact/global-shortcuts": "file:.exact/checkout/packages/global-shortcuts",
-    "@exact/login-item": "file:.exact/checkout/packages/login-item"
+    "@exact/login-item": "file:.exact/checkout/packages/login-item",
+    "@exact/shader": "file:.exact/checkout/packages/shader"
   }
 }

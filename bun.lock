@@ -34,6 +34,7 @@
         "@exact/dock": "file:.exact/checkout/packages/dock",
         "@exact/global-shortcuts": "file:.exact/checkout/packages/global-shortcuts",
         "@exact/login-item": "file:.exact/checkout/packages/login-item",
+        "@exact/shader": "file:.exact/checkout/packages/shader",
       },
     },
     "apps/server": {
@@ -1392,6 +1393,8 @@
     "native/@exact/global-shortcuts": ["@exact/global-shortcuts@file:apps/native/.exact/checkout/packages/global-shortcuts", {}],
 
     "native/@exact/login-item": ["@exact/login-item@file:apps/native/.exact/checkout/packages/login-item", {}],
+
+    "native/@exact/shader": ["@exact/shader@file:apps/native/.exact/checkout/packages/shader", {}],
 
     "next/@swc/helpers": ["@swc/helpers@0.5.23", "", { "dependencies": { "tslib": "^2.8.0" } }, "sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw=="],
 
