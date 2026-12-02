@@ -364,7 +364,6 @@ impl DataSource for Dashflow {
                         })?)
                         .map_err(DataError::BadArguments)?;
                     if source == "resizeSurface" {
-                        options.morph = options.animate && mode.is_launcher();
                         options.animate = false;
                         options.resize = true;
                     }

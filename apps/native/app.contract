@@ -375,6 +375,7 @@ shape CompactCommand
 shape Motion
   prefersReducedMotion: bool
   prefersColorScheme: string
+  height: number
 shape KeycastStatus
   available: bool
   active: bool
@@ -392,6 +393,7 @@ shape Permissions
 shape Page
   visibilityState: string
   hasFocus: bool
+  restores: number
 
 component Dashflow
   state toolQuery = ""
@@ -722,8 +724,12 @@ component Dashflow
   state presentation = 0
   state shortcutsRevealed = false
   state forceExpanded = false
-  // The Result List layout stays while the window glides back down to the Compact Bar.
+  // Compact Bar <-> Result List, an accordion: the window changes size only while nothing shows
+  // the difference, and the panel's height animates inside it. `panelOpen` is the drawn height
+  // (bar or list); `shrinking` keeps the Result List layout until the panel has closed.
   state shrinking = false
+  state returning = false
+  state panelOpen = false
   state compactSelection = -1
   // Compact Shortcuts: the ids of compactCatalog shown beside the search capsule, in order.
   state compactShortcuts: string[] = ["clipboard", "characters", "settings"] persist
@@ -945,8 +951,8 @@ component Dashflow
   // Every stored pasteboard representation of the clip being inspected (Clippy's Inspect Clipboard Data).
   resource inspection = inspectClip(inspecting) when inspecting != "" as shape Inspection else empty(rows=[], types=[])
   resource launcher = launcherStatus() as shape LauncherStatus else empty(shown=0, position=[], moved=0, resigned=0)
-  resource motion = exactViewport() as shape Motion else empty(prefersReducedMotion=false, prefersColorScheme="light")
-  resource page = exactPage() as shape Page else empty(visibilityState="visible", hasFocus=true)
+  resource motion = exactViewport() as shape Motion else empty(prefersReducedMotion=false, prefersColorScheme="light", height=0)
+  resource page = exactPage() as shape Page else empty(visibilityState="hidden", hasFocus=true, restores=0)
   mutation resized as shape Reply
   mutation settingsPushed as shape Reply
   mutation iCloudSynced as shape Reply
@@ -991,6 +997,12 @@ component Dashflow
   derive morphing = animated and opened
   derive barOut = shortcutsRevealed or not animated
   // Tinycast InterfaceSize: 1 / 1.1 / 1.2, whole points like its scaledPoints.
+  // The window is the Compact Bar's (not yet or no longer the list's): draw the bar.
+  derive compactWindow = compactMode and motion.height > 0 and motion.height < round(200 * ui)
+  derive compactLook = mode == "apps" and (collapsed or compactWindow)
+  derive listH = round(475 * ui)
+  derive accordion = mode == "apps" and compactMode and not compactLook
+  derive panelCurve = morphing and accordion ? "260ms cubic-bezier(0.32, 0.72, 0, 1)" : "none"
   derive ui = interfaceSize == "large" ? 1.1 : interfaceSize == "larger" ? 1.2 : 1
   derive barH = round(56 * ui)
   derive barW = round(750 * ui)
@@ -1078,6 +1090,18 @@ component Dashflow
     shortcutsRevealed = false
   task shortcutsPark when not opened
     after(300, parkShortcuts)
+  // Opening the app from Finder, the Dock or `open` shows the host window (a login-item launch
+  // does not): open the launcher properly, or the window shows with nothing opened and the
+  // first shortcut press only puts that window away.
+  state launchSeen = false
+  action shownByLaunch
+    launchSeen = true
+    if not opened
+      openLauncher()
+  task launchShown when not launchSeen and page.visibilityState == "visible"
+    after(1, shownByLaunch)
+  task reopenedApp when page.restores > 0 key=page.restores
+    after(1, shownByLaunch)
   // The shortcuts emerge once the window is really on screen: its 200 ms fade and scale, then a
   // 200 ms pause with the full bar.
   task shortcutsEntrance when opened and mode == "apps" and collapsed and launcher.shown != openedShown key=presentation
@@ -1230,8 +1254,10 @@ component Dashflow
     compactSelection = -1
     selected = mode == "windows" and v == "" ? -1000000 : 0
     if mode == "apps" and compactMode and not forceExpanded and wasEmpty != (v == "")
-      shrinking = v == "" and animated
-      send resized = resizeSurface(v == "" ? "apps-compact" : "apps", SurfaceOptions(surfaceOptions, animate=animated), switcherConfig, v)
+      if v == ""
+        closePanel()
+      else
+        growPanel()
     else if mode == "windows" and switcherStyle == "titles"
       send resized = resizeSurface("windows-titles", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
     else if mode == "windows" and switcherStyle == "appIcons"
@@ -1267,6 +1293,7 @@ component Dashflow
     query = ""
     forceExpanded = false
     shrinking = false
+    panelOpen = false
     compactSelection = -1
     openedShown = launcher.shown
     presentation = presentation + 1
@@ -1831,17 +1858,42 @@ component Dashflow
   action expandLauncher
     forceExpanded = true
     selected = 0
-    send resized = resizeSurface("apps", SurfaceOptions(surfaceOptions, animate=animated), switcherConfig, query)
+    growPanel()
   action collapseLauncher
     forceExpanded = false
-    shrinking = animated
     selected = 0
     compactSelection = -1
-    send resized = resizeSurface("apps-compact", SurfaceOptions(surfaceOptions, animate=animated), switcherConfig, query)
+    closePanel()
+  // The window takes the list's size at once (the panel inside is still bar-high), then the
+  // panel opens once the window has it.
+  action growPanel
+    shrinking = false
+    panelOpen = false
+    send resized = resizeSurface("apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
+  action openPanel
+    panelOpen = true
+  task panelOpening when opened and mode == "apps" and compactMode and not collapsed and not compactWindow and not panelOpen and not shrinking
+    after(1, openPanel)
+  // The panel closes to the bar first; only then does the window shrink to the Compact Bar.
+  action closePanel
+    panelOpen = false
+    if animated
+      shrinking = true
+    else
+      endShrink()
   action endShrink
     shrinking = false
+    shortcutsRevealed = false
+    returning = animated
+    send resized = resizeSurface("apps-compact", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
   task shrinkDone when shrinking
-    after(240, endShrink)
+    after(260, endShrink)
+  // Back on the Compact Bar, the shortcuts bead out of the full bar again, as on opening.
+  action revealAgain
+    returning = false
+    shortcutsRevealed = true
+  task shortcutsReturn when returning and compactWindow
+    after(60, revealAgain)
   // Clearing a query keeps the launcher expanded, as Tinycast does: a second Escape collapses it.
   action clearQuery
     query = ""
@@ -2608,20 +2660,20 @@ component Dashflow
     revision = revision + 1
     selected = 0
   view
-    main padding=(mode == "apps" and collapsed ? padC : 0) box-sizing="border-box" viewport-fit="cover" globalshortcut=shortcut keycapture=keyboard height="100%" width="100%" background-color="transparent" color="-exact-label" testId="dashflow"
+    main padding=(mode == "apps" and compactLook ? padC : 0) box-sizing="border-box" viewport-fit="cover" globalshortcut=shortcut keycapture=keyboard height="100%" width="100%" background-color="transparent" color="-exact-label" testId="dashflow"
       if mode == "apps"
-        column testId="launcher" color-scheme=launcherScheme height="100%" position="relative" border-radius=(collapsed ? 0 : round(26 * ui)) background-color="transparent"
-          if not collapsed and not solid
-            row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
-          if not collapsed and solid
-            row position="absolute" inset=0 border-radius=round(26 * ui) border="0.5px solid light-dark(#0000001f,#ffffff1f)" aria-hidden=true pointer-events="none"
-          column height="100%" width="100%" border-radius=(collapsed ? 0 : round(26 * ui)) background-color=(collapsed or not solid ? "transparent" : launcherFill)
+        column testId="launcher" color-scheme=launcherScheme height=(accordion ? (panelOpen ? listH : barH) : "100%") flex-shrink=0 overflow=(accordion ? "hidden" : "visible") -exact-layout-transition=panelCurve position="relative" border-radius=(compactLook ? 0 : round(26 * ui)) background-color="transparent"
+          if not compactLook and not solid
+            row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass -exact-layout-transition=panelCurve aria-hidden=true pointer-events="none"
+          if not compactLook and solid
+            row position="absolute" inset=0 border-radius=round(26 * ui) border="0.5px solid light-dark(#0000001f,#ffffff1f)" -exact-layout-transition=panelCurve aria-hidden=true pointer-events="none"
+          column height=(accordion ? listH : "100%") flex-shrink=0 width="100%" border-radius=(compactLook ? 0 : round(26 * ui)) background-color=(compactLook or not solid ? "transparent" : launcherFill)
             row height=barH flex-shrink=0 position="relative" align-items="center"
               // Compact: one glass container holds the search capsule and the Compact Shortcuts circles.
               // The circles start parked inside the capsule's end, shrunk, and spring out while the
               // capsule shrinks, so they read as drops pulled out of it (Tinycast's CompactBar). A
               // grouped glass may only move and scale: a fade would lift it out of the container.
-              if collapsed and not solid
+              if compactLook and not solid
                 row position="absolute" inset=0 glassGroup=8 aria-hidden=true pointer-events="none"
                   row position="absolute" left=0 top=0 height=barH width=(barOut ? capsuleWidth : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") backgroundMaterial="glass"
                   for c, i in barItems key=c.id
@@ -2633,20 +2685,20 @@ component Dashflow
                   row position="absolute" left=0 top=0 height=barH width=(barOut ? capsuleWidth : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") background-color="light-dark(#ffffff,#000000)"
                   for c, i in barItems key=c.id
                     row position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${(i + 1) * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) opacity=(barOut and compactSelection != i ? 1 : 0) transition=(morphing ? `translate 0s -exact-spring(204,24.56,1) ${i * 55}ms, scale 0s -exact-spring(204,24.56,1) ${i * 55}ms, opacity 0s -exact-spring(204,24.56,1) ${i * 55}ms` : "none") background-color="light-dark(#ffffff,#000000)"
-              if collapsed and solid
+              if compactLook and solid
                 row position="absolute" inset=0 aria-hidden=true pointer-events="none"
                   for c, i in barItems key=c.id
                     row position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS border-radius=round(btnS / 2) box-sizing="border-box" translate=(barOut ? "0px 0px" : `-${(i + 1) * btnStride}px 0px`) scale=(barOut ? 1 : 0.36) transition=(morphing ? `translate 0s -exact-spring(204,24.56,1) ${i * 55}ms, scale 0s -exact-spring(204,24.56,1) ${i * 55}ms` : "none") background-color=(compactSelection == i ? "light-dark(#00000066,#8c8c8c)" : launcherFill) border="0.5px solid light-dark(#0000001f,#ffffff1f)"
                   row position="absolute" left=0 top=0 height=barH width=(barOut ? capsuleWidth : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") background-color=launcherFill border="0.5px solid light-dark(#0000001f,#ffffff1f)"
-              row position="relative" height=barH width=(collapsed ? capsuleWidth : "100%") flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
+              row position="relative" height=barH width=(compactLook ? capsuleWidth : "100%") flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
                 image "symbol:search" width=round(22 * ui) height=round(22 * ui) color="-exact-secondary-label"
                 input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search for apps and commands…" aria-label="Search applications" appearance="none" outline="none" border="none" background-color="transparent" font-size=round(20 * ui) flex=1 min-width=0
-              if collapsed
+              if compactLook
                 for c, i in barItems key=c.id
                   button appearance="none" press=runShortcut(c.id) testId=`shortcut-${c.id}` aria-label=c.title title=c.title position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
                     row width=btnS height=btnS align-items="center" justify-content="center" scale=(barOut ? 1 : 0.36) opacity=(barOut ? 1 : 0) filter=(barOut ? "blur(0px)" : "blur(4px)") transition=(morphing ? `scale 0s -exact-spring(204,24.56,1) ${i * 55}ms, opacity 160ms ease-out ${240 + i * 55}ms, filter 160ms ease-out ${240 + i * 55}ms` : "none")
                       image c.icon width=round(18 * ui) height=round(18 * ui) color=(compactSelection == i ? "light-dark(#ffffff,#ffffff)" : "-exact-secondary-label")
-            scroll display=(collapsed ? "none" : "block") flex=1 min-height=0 id="results" padding=`0px ${round(8 * ui)}px` role="listbox" aria-label="Applications" box-sizing="border-box"
+            scroll display=(compactLook ? "none" : "block") flex=1 min-height=0 id="results" padding=`0px ${round(8 * ui)}px` role="listbox" aria-label="Applications" box-sizing="border-box"
               text (query == "" ? (favorites.length > 0 ? "Favorites & Suggestions" : "Suggestions") : "Results") padding=`${round(4 * ui)}px ${round(8 * ui)}px` font-size=round(12 * ui) font-weight=500 color="light-dark(#00000099,#ffffff99)"
               if entries.length == 0
                 text "No results" testId="empty" padding=round(16 * ui) color="-exact-secondary-label"
@@ -2661,7 +2713,7 @@ component Dashflow
               text operationError padding=`${round(4 * ui)}px ${round(16 * ui)}px` color="-exact-system-red"
             if error != ""
               text error padding=`${round(4 * ui)}px ${round(16 * ui)}px` color="-exact-system-red"
-            row display=(collapsed ? "none" : "flex") height=round(52 * ui) padding=`${round(8 * ui)}px` flex-shrink=0 align-items="center" gap=round(8 * ui) box-sizing="border-box"
+            row display=(compactLook ? "none" : "flex") height=round(52 * ui) padding=`${round(8 * ui)}px` flex-shrink=0 align-items="center" gap=round(8 * ui) box-sizing="border-box"
               button appearance="none" popovertarget="app-menu" testId="app-menu-button" aria-label="Application menu" width=round(36 * ui) height=round(36 * ui) padding=0 border-radius=round(18 * ui) backgroundMaterial=(solid ? "none" : "glass") background-color=(solid ? "light-dark(#0000000d,#ffffff14)" : "transparent") display="flex" align-items="center" justify-content="center" box-sizing="border-box"
                 column gap=3 align-items="flex-start"
                   row width=round(14 * ui) height=1.5 border-radius=1 background-color="-exact-secondary-label"
