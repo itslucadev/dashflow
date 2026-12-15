@@ -1,0 +1,116 @@
+diff --git a/host/apple/Sources/ExactKit/AgentLink.swift b/host/apple/Sources/ExactKit/AgentLink.swift
+index 749ad1ad9..12b53513d 100644
+--- a/host/apple/Sources/ExactKit/AgentLink.swift
++++ b/host/apple/Sources/ExactKit/AgentLink.swift
+@@ -56,8 +56,10 @@ extension NSWindow.Level {
+ /// Exact's own windows keep WebKit live at the driver's reserved level in a
+ /// development composition. Production compiles this name as plain AppKit.
+ public typealias ExactDrivenWindow = ExactAgentWindow
++public typealias ExactDrivenPanel = ExactAgentPanel
+ #else
+ public typealias ExactDrivenWindow = ExactSessionWindow
++public typealias ExactDrivenPanel = ExactSessionPanel
+ #endif
+ 
+ extension NSWindow {
+diff --git a/host/apple/Sources/ExactKit/Mac/AgentMac.swift b/host/apple/Sources/ExactKit/Mac/AgentMac.swift
+index fffdcfa5b..c64cc6db0 100644
+--- a/host/apple/Sources/ExactKit/Mac/AgentMac.swift
++++ b/host/apple/Sources/ExactKit/Mac/AgentMac.swift
+@@ -1389,6 +1389,13 @@ open class ExactAgentWindow: ExactSessionWindow, DrivenOcclusion {
+     package var physicalOcclusionState: NSWindow.OcclusionState { super.occlusionState }
+ }
+ 
++/// `ExactAgentWindow`'s driven manners for `host.macos.window.panel`'s panel.
++open class ExactAgentPanel: ExactSessionPanel, DrivenOcclusion {
++    public override var isKeyWindow: Bool { (!NSApp.isActive && self === ExactAgentWindow.pointerEvent?.window) || super.isKeyWindow }
++    public override var occlusionState: NSWindow.OcclusionState { drivenOcclusion(super.occlusionState) }
++    package var physicalOcclusionState: NSWindow.OcclusionState { super.occlusionState }
++}
++
+ /// A window whose covered WebKit guests can keep drawing at the driven level.
+ package protocol DrivenOcclusion: AnyObject {
+     var physicalOcclusionState: NSWindow.OcclusionState { get }
+diff --git a/host/apple/Sources/ExactKit/Mac/SessionWindowMac.swift b/host/apple/Sources/ExactKit/Mac/SessionWindowMac.swift
+index ea77e8a5c..54379694d 100644
+--- a/host/apple/Sources/ExactKit/Mac/SessionWindowMac.swift
++++ b/host/apple/Sources/ExactKit/Mac/SessionWindowMac.swift
+@@ -22,6 +22,32 @@ open class ExactSessionWindow: NSWindow {
+     }
+ }
+ 
++/// The app's window as an AppKit panel, under `host.macos.window.panel`. It
++/// is an ordinary titled window until the app inserts `.nonactivatingPanel`
++/// in its style mask; then it takes the keyboard without activating the app,
++/// as a launcher's or a clipboard shelf's panel does. macOS 14's cooperative
++/// activation refuses an accessory app while another app holds Secure Event
++/// Input (a focused password field), so an ordinary window shows but never
++/// becomes key; a nonactivating panel still does.
++open class ExactSessionPanel: NSPanel {
++    public override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask, backing: NSWindow.BackingStoreType, defer flag: Bool) {
++        super.init(contentRect: contentRect, styleMask: style, backing: backing, defer: flag)
++        // An ordinary window's manners, not a utility panel's.
++        hidesOnDeactivate = false
++        isFloatingPanel = false
++        becomesKeyOnlyIfNeeded = false
++    }
++
++    open override var canBecomeKey: Bool { true }
++    open override var canBecomeMain: Bool { true }
++
++    open override func setFrame(_ frameRect: NSRect, display flag: Bool, animate animateFlag: Bool) {
++        if !deferSessionResize(frameRect, display: flag, animate: animateFlag) {
++            super.setFrame(frameRect, display: flag, animate: animateFlag)
++        }
++    }
++}
++
+ /// Float’s keyboard shortcuts use AppKit’s nonactivating HUD (LLP 1030.004 D7).
+ package final class RoutePanel: NSPanel {
+     private let drivenBehind: Bool
+diff --git a/host/apple/Sources/ExactMac/main.swift b/host/apple/Sources/ExactMac/main.swift
+index 3bcb42088..d1cf45357 100644
+--- a/host/apple/Sources/ExactMac/main.swift
++++ b/host/apple/Sources/ExactMac/main.swift
+@@ -244,6 +244,14 @@ final class ExactWindow: ExactDrivenWindow {
+     }
+ }
+ 
++/// `ExactWindow` as a panel, under `host.macos.window.panel`.
++final class ExactPanelWindow: ExactDrivenPanel {
++    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
++        agentMode ? frameRect : super.constrainFrameRect(frameRect, to: screen)
++    }
++}
++let windowIsPanel = windowConfig["panel"] as? Bool == true
++
+ /// One window: its own session and view (LLP 1031 D1). The first is the
+ /// app's; under `launch_handler`'s `navigate-new` every further document,
+ /// and every File ▸ New Window, gets one of these (LLP 1069.010 D4) — a ⌘N
+@@ -301,7 +309,10 @@ final class DocumentWindow: NSObject, NSWindowDelegate, NSWindowRestoration {
+         if panel {
+             window = RoutePanel(contentRect: rect, behind: AgentLink.windowsBehind)
+         } else {
+-            window = ExactWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
++            let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
++            window = windowIsPanel
++                ? ExactPanelWindow(contentRect: rect, styleMask: style, backing: .buffered, defer: false)
++                : ExactWindow(contentRect: rect, styleMask: style, backing: .buffered, defer: false)
+             if AgentLink.windowsBehind { window.level = .agentBehind; window.collectionBehavior.formUnion([.managed, .participatesInCycle]) }
+         }
+         super.init()
+diff --git a/scripts/app.schema.json b/scripts/app.schema.json
+index 58a3c19d3..2716f190d 100644
+--- a/scripts/app.schema.json
++++ b/scripts/app.schema.json
+@@ -971,6 +971,10 @@
+                 "keepRunning": {
+                   "type": "boolean",
+                   "description": "Closing the window (⌘W, File ▸ Close Window, the red button) hides it and the app keeps running, its session and native module alive; the Dock icon or `open -a` shows it again as it was. ⌘Q still quits. For an app with work the person expects to go on without the window (a server, a sync), as Mail and Messages do. Absent or false: the app ends with its window. A `launch_handler.client_mode` of `navigate-new` already outlives its last window, and this changes nothing there."
++                },
++                "panel": {
++                  "type": "boolean",
++                  "description": "The window is an AppKit panel (NSPanel). It behaves as an ordinary window until the app's native code inserts `.nonactivatingPanel` in its style mask; then it becomes key without activating the app, as a launcher's or clipboard shelf's panel does, also while another app holds Secure Event Input (a focused password field), where macOS refuses an accessory app's activation. Absent or false: an ordinary NSWindow."
+                 }
+               },
+               "additionalProperties": false

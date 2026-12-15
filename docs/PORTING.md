@@ -44,6 +44,10 @@ Local Exact patches (apply in the Exact checkout with `git apply`; reapply after
 - `docs/exact-patches/grouped-form-popup.patch`: draws a grouped-form `select` as System Settings' grouped Form picker (label-colour choice, 20pt circle with up-down chevron, no pill). Without it settings pop-ups fall back to AppKit's grey inline pill (`captures/parity/2026-11-27-settings-popups-restore/`).
 - `docs/exact-patches/menu-destructive-red.patch`: a `destructive=true` row in a menu-shaped popover (context menus) shows its title in system red (white while highlighted), as Exact's chooser menus already do. Without it the clip card's and pinboard's Delete items render in plain label colour (`captures/parity/2026-11-30-card-edge-delete/`).
 
+- `docs/exact-patches/panel-window.patch`: `host.macos.window.panel` makes the app window an `NSPanel` that behaves as an ordinary window until `.nonactivatingPanel` is set; `surface.rs` sets it for overlays (launcher, shelf, switcher) and clears it for Settings. Without it, macOS refuses Dashflow's activation while another app holds Secure Event Input (a focused password field, e.g. in T3 Code): overlays show without keyboard focus and a click outside does not close them (`captures/parity/2026-12-15-focus/`).
+
+- `docs/exact-patches/field-typed-echo.patch`: while a text field is being edited, only a `value` the app changed is written into it, and an echo of an older typed value is skipped until the app has caught up with the newest. Without it, fast typing into the clipboard search landed out of order ("dashflow" as "daflowsh") (`captures/parity/2026-12-15-focus/`).
+
 Any local Exact change must land here as a patch file before updating Exact; uncommitted checkout edits are lost on update.
 
 See `THIRD_PARTY_NOTICES.md`. The app's license is AGPL-3.0-or-later. Record exact provenance for any copied code, assets and redistributed model weights.

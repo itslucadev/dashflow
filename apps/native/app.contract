@@ -887,6 +887,8 @@ component Dashflow
   state clipSearchExpanded = false
   state clipQuery = ""
   state clipSearchFocus = false
+  // Frames afterPresent's focus of the search field has been retried; -1 once it took or gave up.
+  state clipFocusTries = -1
   state board = "clipboard"
   state clipSelected = 0
   state boardName = ""
@@ -1255,9 +1257,9 @@ component Dashflow
     selected = mode == "windows" and v == "" ? -1000000 : 0
     if mode == "apps" and compactMode and not forceExpanded and wasEmpty != (v == "")
       if v == ""
-        closePanel()
+        closePanel(v)
       else
-        growPanel()
+        growPanel(v)
     else if mode == "windows" and switcherStyle == "titles"
       send resized = resizeSurface("windows-titles", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
     else if mode == "windows" and switcherStyle == "appIcons"
@@ -1267,21 +1269,37 @@ component Dashflow
   action expandClipSearch
     clipSearchExpanded = true
     focus("clip-search")
+  // Typed text opens the search, as a press on the magnifier does.
+  derive clipSearchOpen = clipSearchExpanded or clipQuery != ""
   action editClips(v: string)
     clipQuery = v
     clipSelected = 0
   // Typing with the shelf open starts the search: the field opens holding the typed character.
+  // The search field holds the focus while the shelf is open; when the cards have it instead
+  // (a press on one), a typed key starts the search from here. Heard in the bubble phase on
+  // the cards, so never for a key the field takes itself. The field writes the character, at
+  // its end (offsets past it clamp there), and reports it through `editClips`.
+  action historyKey(k: string, e: KeyboardEvent)
+    let typed = k.length == 1 and not e.metaKey and not e.ctrlKey and not e.altKey and not e.isComposing and not (k == " " and clipQuery == "")
+    if mode == "clipboard" and typed and inspecting == "" and not addingBoard and renamingBoard == ""
+      preventDefault()
+      typeToSearch(k)
   action typeToSearch(ch: string)
     clipSearchExpanded = true
-    clipQuery = `${clipQuery}${ch}`
     clipSelected = 0
     focus("clip-search")
-    // The field takes the focus with its text selected; the caret goes after the typed text so the
-    // next key adds to it instead of replacing it.
-    setSelectionRange("clip-search", -1, -1)
+    setRangeText("clip-search", ch, 1000000, 1000000, "end")
   action focusClipSearch
     clipSearchFocus = true
-  // An empty search folds back into its button when it loses focus; typed text keeps it open.
+    clipFocusTries = -1
+  // A shelf mounted in the same batch has no layout yet when afterPresent asks, and Exact drops
+  // a focus on a field without a box. Ask again each frame until the field says it has it.
+  action retryClipFocus
+    clipFocusTries = clipFocusTries + 1
+    focus("clip-search")
+  task clipFocusing when opened and mode == "clipboard" and clipFocusTries >= 0 and clipFocusTries < 30 and not clipSearchFocus and inspecting == "" and not addingBoard and renamingBoard == ""
+    every(16, retryClipFocus)
+  // An empty search folds back into its magnifier when it loses focus; typed text keeps it open.
   action blurClipSearch
     clipSearchFocus = false
     if clipQuery == ""
@@ -1529,7 +1547,10 @@ component Dashflow
     if mode == "settings"
       focus("tinycast-settings")
     else if mode == "clipboard"
-      focus("clipboard-history")
+      // The search field holds the focus from the start, folded into its magnifier: typing goes
+      // straight into it, with no hand-over from the cards that could reorder fast keys.
+      clipFocusTries = 0
+      focus("clip-search")
     else if mode == "notes" and noteId != ""
       focus("note-editor")
     else if mode != "apps" and mode != "windows"
@@ -1743,7 +1764,6 @@ component Dashflow
       let caretKeys = clipSearchFocus and clipQuery != ""
       let arrow = k == "ArrowLeft" or k == "ArrowRight" or k == "ArrowUp" or k == "ArrowDown"
       let sideways = k == "ArrowLeft" or k == "ArrowRight"
-      let typed = k.length == 1 and not e.metaKey and not e.ctrlKey and not e.altKey and not e.isComposing and not (k == " " and clipQuery == "")
       if k == "Escape"
         preventDefault()
         escapeClip()
@@ -1759,9 +1779,8 @@ component Dashflow
       else if arrow and not naming and not (caretKeys and sideways)
         preventDefault()
         moveClip(k)
-      else if typed and not naming and not clipSearchFocus
+      else if k == " " and clipQuery == "" and not naming
         preventDefault()
-        typeToSearch(k)
     else if collapsed and (k == "ArrowLeft" or k == "ArrowRight")
       preventDefault()
       compactSelection = k == "ArrowRight" ? min(compactSelection + 1, barItems.length - 1) : max(compactSelection - 1, -1)
@@ -1858,36 +1877,39 @@ component Dashflow
   action expandLauncher
     forceExpanded = true
     selected = 0
-    growPanel()
+    growPanel(query)
   action collapseLauncher
     forceExpanded = false
     selected = 0
     compactSelection = -1
-    closePanel()
+    closePanel(query)
   // The window takes the list's size at once (the panel inside is still bar-high), then the
   // panel opens once the window has it.
-  action growPanel
+  // `q`: the query as it will be, also from an `edit` whose assignment lands only when it ends.
+  action growPanel(q: string)
     shrinking = false
     panelOpen = false
-    send resized = resizeSurface("apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
+    send resized = resizeSurface("apps", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, q)
   action openPanel
     panelOpen = true
   task panelOpening when opened and mode == "apps" and compactMode and not collapsed and not compactWindow and not panelOpen and not shrinking
     after(1, openPanel)
   // The panel closes to the bar first; only then does the window shrink to the Compact Bar.
-  action closePanel
+  action closePanel(q: string)
     panelOpen = false
     if animated
       shrinking = true
     else
-      endShrink()
-  action endShrink
+      endShrink(q)
+  action endShrink(q: string)
     shrinking = false
     shortcutsRevealed = false
     returning = animated
-    send resized = resizeSurface("apps-compact", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, query)
+    send resized = resizeSurface("apps-compact", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, q)
+  action shrinkEnded
+    endShrink(query)
   task shrinkDone when shrinking
-    after(260, endShrink)
+    after(260, shrinkEnded)
   // Back on the Compact Bar, the shortcuts bead out of the full bar again, as on opening.
   action revealAgain
     returning = false
@@ -1967,7 +1989,7 @@ component Dashflow
         clipSelected = 0
   action closeInspector
     inspecting = ""
-    focus("clipboard-history")
+    focus("clip-search")
   action selectBoard(id: string)
     board = id
     clipSelected = 0
@@ -2005,7 +2027,7 @@ component Dashflow
     renamingBoard = ""
     renameName = ""
     boardError = ""
-    focus("clipboard-history")
+    focus("clip-search")
   action deleteAimedBoard
     if aimedBoard != "" and aimedBoard != "clipboard"
       send boardRemoved = deleteBoard(aimedBoard)
@@ -2030,7 +2052,7 @@ component Dashflow
       boardName = ""
       boardError = ""
       addingBoard = false
-      focus("clipboard-history")
+      focus("clip-search")
     else
       boardError = match addedBoard { case some(r) => r.error, case none => "" }
   // Clippy adds a valid name when the field loses focus and drops the field when it is empty.
@@ -2044,7 +2066,7 @@ component Dashflow
     addingBoard = false
     boardName = ""
     boardError = ""
-    focus("clipboard-history")
+    focus("clip-search")
   action newBoard
     if addingBoard
       cancelNewBoard()
@@ -2096,12 +2118,12 @@ component Dashflow
       cancelRename()
     else if addingBoard
       cancelNewBoard()
-    else if clipSearchExpanded
+    else if clipSearchOpen
+      // A search clears first and folds back; the next Escape closes the shelf.
       clipQuery = ""
       clipSelected = 0
       clipSearchExpanded = false
-      clipSearchFocus = false
-      focus("clipboard-history")
+      focus("clip-search")
     else
       cancel()
   action requestAccess
@@ -2835,16 +2857,17 @@ component Dashflow
           row height=round(38 * ui) flex-shrink=0 gap=round(8 * ui) align-items="center" justify-content="center" position="relative" testId="clip-toolbar"
             button appearance="none" press=toggleOrb testId="liquid-orb-button" aria-label="Liquid Orb" title="Liquid Orb" position="absolute" left=0 top=round(-3 * ui) width=round(44 * ui) height=round(44 * ui) padding=0 border="none" background-color="transparent" display="flex" align-items="center" justify-content="center"
               canvas surface=shader(src="assets/shaders/liquid-orb.wgsl", alphaMode="premultiplied", pulse=(orbExcited ? 1.5 : 0)) width=round(44 * ui) height=round(44 * ui) testId="liquid-orb" aria-hidden=true
-            if clipSearchExpanded
-              row flex-shrink=0 align-items="center" gap=round(6 * ui) padding=`0px ${round(11 * ui)}px` height=round(30 * ui) width=(clipSide ? round(150 * ui) : round(240 * ui)) border-radius=round(15 * ui) background-color="light-dark(#00000014,#ffffff14)" box-sizing="border-box" testId="clip-search-capsule"
-                image "symbol:search" width=round(13 * ui) height=round(13 * ui) color="-exact-secondary-label"
-                input id="clip-search" testId="clip-search" value=clipQuery input=editClips focus=focusClipSearch blur=blurClipSearch placeholder="Search" aria-label="Search clipboard" appearance="none" outline="none" caret-color="-exact-label" flex=1 min-width=0 border="none" background-color="transparent" font-size=round(13 * ui) font-weight=500
-                if clipQuery != ""
-                  button press=clearClipSearch testId="clear-search" aria-label="Clear Search" appearance="none" border="none" background-color="transparent" padding=0
-                    image "symbol:sf/xmark.circle.fill" width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
-            else
-              button press=expandClipSearch testId="search-clipboard" aria-label="Search Clipboard" width=round(30 * ui) height=round(30 * ui) border="none" background-color="transparent"
-                image "symbol:search" width=round(16 * ui) height=round(16 * ui) color="-exact-secondary-label"
+            // One capsule, folded into its magnifier until a search opens. The field is always
+            // there, holding the focus from the moment the shelf opens; the folded capsule clips
+            // it away and its caret is clear until the search opens.
+            row flex-shrink=0 align-items="center" gap=(clipSearchOpen ? round(6 * ui) : 0) padding=(clipSearchOpen ? `0px ${round(11 * ui)}px` : "0px") height=round(30 * ui) width=(clipSearchOpen ? (clipSide ? round(150 * ui) : round(240 * ui)) : round(30 * ui)) overflow="hidden" border-radius=round(15 * ui) background-color=(clipSearchOpen ? "light-dark(#00000014,#ffffff14)" : "transparent") box-sizing="border-box" testId=(clipSearchOpen ? "clip-search-capsule" : "clip-search-folded")
+              // Only the magnifier presses: a pressable row is a button, and Exact focuses no field inside one.
+              button press=expandClipSearch testId="search-clipboard" aria-label="Search Clipboard" appearance="none" width=(clipSearchOpen ? round(13 * ui) : round(30 * ui)) height=(clipSearchOpen ? round(13 * ui) : round(30 * ui)) padding=0 border="none" background-color="transparent" display="flex" align-items="center" justify-content="center" flex-shrink=0
+                image "symbol:search" width=(clipSearchOpen ? round(13 * ui) : round(16 * ui)) height=(clipSearchOpen ? round(13 * ui) : round(16 * ui)) color="-exact-secondary-label"
+              input id="clip-search" testId="clip-search" value=clipQuery input=editClips focus=focusClipSearch blur=blurClipSearch placeholder="Search" aria-label="Search clipboard" appearance="none" outline="none" caret-color=(clipSearchOpen ? "-exact-label" : "transparent") flex=1 min-width=round(80 * ui) padding=0 border="none" background-color="transparent" font-size=round(13 * ui) font-weight=500
+              if clipQuery != ""
+                button press=clearClipSearch testId="clear-search" aria-label="Clear Search" appearance="none" border="none" background-color="transparent" padding=0
+                  image "symbol:sf/xmark.circle.fill" width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
             scroll overflow-x="auto" overflow-y="hidden" flex-shrink=1 min-width=0
               row gap=round(4 * ui) align-items="center"
                 for b in boards key=b.id
@@ -2881,7 +2904,7 @@ component Dashflow
             row height=round(34 * ui) flex-shrink=0 padding=`0px ${round(12 * ui)}px` gap=round(10 * ui) align-items="center" border-radius=round(9 * ui) background-color="light-dark(#ff950020,#ff950020)" box-sizing="border-box" testId="paste-error"
               image "symbol:sf/exclamationmark.triangle.fill" width=round(14 * ui) height=round(14 * ui) color="-exact-system-orange"
               text clipError font-size=round(12 * ui) flex=1 line-clamp=1
-          scroll id="clipboard-history" testId="clipboard-history" tabindex=0 overflow-x=(clipSide ? "hidden" : "auto") overflow-y=(clipSide ? "auto" : "hidden") flex=1 min-height=0 padding=round(4 * ui) box-sizing="border-box"
+          scroll id="clipboard-history" testId="clipboard-history" tabindex=0 key=historyKey overflow-x=(clipSide ? "hidden" : "auto") overflow-y=(clipSide ? "auto" : "hidden") flex=1 min-height=0 padding=round(4 * ui) box-sizing="border-box"
             row width=(cards.length == 0 ? "100%" : "auto") display=(clipSide ? "grid" : "flex") grid-template-columns=(clipColumns == 2 ? `${cardWidth}px ${cardWidth}px` : `${cardWidth}px`) gap=clipGap align-items="flex-start"
               if cards.length == 0
                 column grid-column="1 / -1" width="100%" height=cardHeight justify-content="center" align-items="center" gap=round(8 * ui)

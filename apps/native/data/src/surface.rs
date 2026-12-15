@@ -366,6 +366,18 @@ impl Surface {
                 window.addTitlebarAccessoryViewController(spacer);
             }
             window.center();
+            // An overlay's exit leaves the window faded out and passing presses through
+            // (`dismiss_clipboard`, `fade_out`); Settings shows it whole again.
+            if let Some(layer) = window.contentView().and_then(|view| view.layer()) {
+                layer.removeAnimationForKey(&NSString::from_str("dashflow.exit"));
+            }
+            // A zero-length animation also stops an exit fade still in flight.
+            let whole = block2::RcBlock::new(|context: std::ptr::NonNull<NSAnimationContext>| {
+                unsafe { context.as_ref() }.setDuration(0.0);
+                window.animator().setAlphaValue(1.0);
+            });
+            NSAnimationContext::runAnimationGroup(&whole);
+            window.setIgnoresMouseEvents(false);
             if app.isHidden() {
                 app.unhide(None);
             }
@@ -382,9 +394,17 @@ impl Surface {
         {
             window.removeTitlebarAccessoryViewControllerAtIndex(index as isize);
         }
-        // Keep Titled so NSWindow can become key; full-size content, hidden title and
+        // Keep Titled so the window can become key; full-size content, hidden title and
         // hidden traffic lights remove document chrome without runtime class-swizzling.
-        window.setStyleMask(NSWindowStyleMask::Titled | NSWindowStyleMask::FullSizeContentView);
+        // Nonactivating (the window is an NSPanel, `host.macos.window.panel`): it takes the
+        // keyboard without activating Dashflow, as Tinycast's palette does. macOS refuses an
+        // accessory app's activation while another app holds Secure Event Input (a focused
+        // password field), and an ordinary window then shows without ever becoming key.
+        window.setStyleMask(
+            NSWindowStyleMask::Titled
+                | NSWindowStyleMask::FullSizeContentView
+                | NSWindowStyleMask::NonactivatingPanel,
+        );
         window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
         window.setTitlebarAppearsTransparent(true);
         for kind in [
@@ -598,13 +618,11 @@ impl Surface {
             Self::stage(window, mode, options, target, frame);
         }
         window.setIgnoresMouseEvents(false);
-        // A status-menu invocation needs explicit accessory-app activation as well
-        // as first-responder focus; cooperative activate() can leave typing in Finder.
         if app.isHidden() {
             app.unhide(None);
         }
-        #[allow(deprecated)]
-        app.activateIgnoringOtherApps(true);
+        // No activation: the nonactivating panel becomes key on its own, and the app the person
+        // was in stays active underneath, as with Tinycast's palette.
         // Glass is drawn by the window server, so its pixels are transparent in the backing
         // store and AppKit would pass presses on them through to the app behind. Setting it
         // explicitly makes the whole launcher frame take presses.

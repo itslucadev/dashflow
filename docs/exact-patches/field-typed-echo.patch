@@ -1,0 +1,66 @@
+diff --git a/host/apple/Sources/ExactKit/FieldComposition.swift b/host/apple/Sources/ExactKit/FieldComposition.swift
+index 15997e773..a79858b10 100644
+--- a/host/apple/Sources/ExactKit/FieldComposition.swift
++++ b/host/apple/Sources/ExactKit/FieldComposition.swift
+@@ -42,6 +42,10 @@ extension NodeView {
+     package func typedText(_ value: String) {
+         if value.utf16.elementsEqual((toldText ?? props["value"] ?? "").utf16) { return }
+         toldText = value
++        #if os(macOS)
++        typedHistory.append(value)
++        if typedHistory.count > 64 { typedHistory.removeFirst(typedHistory.count - 64) }
++        #endif
+         presenter?.typed(id, value, input: handlers.contains("input"))
+     }
+ }
+diff --git a/host/apple/Sources/ExactKit/Mac/NodeViewMac.swift b/host/apple/Sources/ExactKit/Mac/NodeViewMac.swift
+index 9fb68c08f..92a48e78d 100644
+--- a/host/apple/Sources/ExactKit/Mac/NodeViewMac.swift
++++ b/host/apple/Sources/ExactKit/Mac/NodeViewMac.swift
+@@ -111,6 +111,9 @@ package final class NodeView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
+     /// applied when the composition ends, and whether a value is being
+     /// written in (`FieldComposition.swift`).
+     var toldText: String?
++    /// What the field told the app it holds, oldest first, since the app
++    /// last set a value of its own (`writeEditedValue`).
++    var typedHistory: [String] = []
+     var pendingFiltered = false
+     var pendingValue: String?
+     var writingValue = false
+@@ -795,6 +798,22 @@ package final class NodeView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
+         keepingEditing(f) { f.placeholderAttributedString = words }
+     }
+ 
++    /// The app's `value` while the person edits the field. Only a value the
++    /// app changed is written: another prop's update carries the value the
++    /// app held then, which can be older than the editor's text. An echo of
++    /// text typed here that is older than the newest typed is not written
++    /// either: the app has not yet heard the keys after it, and writing it
++    /// would take them out of the editor and leave the caret behind them,
++    /// so fast typing landed out of order ("dashflow" as "daflowsh"). The
++    /// echo of the newest has the app caught up, and any other value is the
++    /// app's own (a trim, a clear): both are written, and what was typed is
++    /// forgotten, so a later value of the app's is never taken for an echo.
++    func writeEditedValue(_ v: String, into editor: NSTextView) {
++        if let i = typedHistory.lastIndex(where: { $0.utf16.elementsEqual(v.utf16) }), i < typedHistory.count - 1 { return }
++        typedHistory.removeAll()
++        writeValue(v, into: editor)
++    }
++
+     func applyProps(set: [String: String], clear: [String]) {
+         if clear.contains("action") { cancelSurfaceControls() }
+         if clear.contains("scrollLeft") { pendingScrollLeft = nil }
+@@ -816,7 +835,12 @@ package final class NodeView: NSView, NSTextViewDelegate, NSTextFieldDelegate {
+             if let v = props["value"] {
+                 // While the field is being edited its field editor holds the
+                 // caret; write there so the caret survives, as in a text view.
+-                if let editor = editingEditor { writeValue(v, into: editor) } else if f.stringValue != v { f.stringValue = v; toldText = nil; pendingValue = nil }
++                if let editor = editingEditor {
++                    if set["value"] != nil { writeEditedValue(v, into: editor) }
++                } else {
++                    typedHistory.removeAll()
++                    if f.stringValue != v { f.stringValue = v; toldText = nil; pendingValue = nil }
++                }
+             }
+             applyPlaceholder(f)
+             applyFieldProps(f)
