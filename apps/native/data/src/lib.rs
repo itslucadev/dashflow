@@ -26,6 +26,8 @@ mod images;
 #[cfg(target_os = "macos")]
 mod keycast;
 #[cfg(target_os = "macos")]
+mod keygate;
+#[cfg(target_os = "macos")]
 mod links;
 mod local;
 #[cfg(target_os = "macos")]
@@ -201,6 +203,11 @@ impl DataSource for Dashflow {
         args: &[Value],
     ) -> Result<Answer, DataError> {
         #[cfg(target_os = "macos")]
+        {
+            static KEYGATE: std::sync::Once = std::sync::Once::new();
+            KEYGATE.call_once(keygate::install);
+        }
+        #[cfg(target_os = "macos")]
         if source == "keyboardVisualizer" {
             return keycast::status(args).map(Answer::Now);
         }
@@ -250,6 +257,10 @@ impl DataSource for Dashflow {
                 store.observe_topic(placement::TOPIC);
                 placement::watch(self.announce.clone());
                 return Ok(Answer::Now(placement::status()));
+            }
+            "releaseKeys" => {
+                keygate::release_soon();
+                return Ok(Answer::Now(reply(Ok(()))));
             }
             "fadeOutSurface" => {
                 let seconds = match args.first() {
@@ -524,6 +535,8 @@ impl DataSource for Dashflow {
             },
             #[cfg(target_os = "macos")]
             "accessibilityDenied" => Value::Bool(!permissions::accessibility_trusted()),
+            #[cfg(target_os = "macos")]
+            "pasteboardChange" => Value::Number(clipboard::change_count() as f64),
             #[cfg(target_os = "macos")]
             "requestAccessibility" => reply(permissions::request_accessibility()),
             #[cfg(target_os = "macos")]

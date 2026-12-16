@@ -47,6 +47,7 @@ Local Exact patches (apply in the Exact checkout with `git apply`; reapply after
 - `docs/exact-patches/panel-window.patch`: `host.macos.window.panel` makes the app window an `NSPanel` that behaves as an ordinary window until `.nonactivatingPanel` is set; `surface.rs` sets it for overlays (launcher, shelf, switcher) and clears it for Settings. Without it, macOS refuses Dashflow's activation while another app holds Secure Event Input (a focused password field, e.g. in T3 Code): overlays show without keyboard focus and a click outside does not close them (`captures/parity/2026-12-15-focus/`).
 
 - `docs/exact-patches/field-typed-echo.patch`: while a text field is being edited, only a `value` the app changed is written into it, and an echo of an older typed value is skipped until the app has caught up with the newest. Without it, fast typing into the clipboard search landed out of order ("dashflow" as "daflowsh") (`captures/parity/2026-12-15-focus/`).
+- `docs/exact-patches/global-shortcut-press.patch`: the global-shortcuts package posts `ExactGlobalShortcutPressed` (userInfo `id`) from the Carbon hot key callback on the main thread, before its hop to the app. `keygate.rs` uses it to make the overlay key at once and hold keys until the search field has the focus. Without it, keys typed right after Cmd+Space or Shift+Cmd+V reached the app behind or were wiped by the open's reset (`captures/parity/2026-12-16-launcher-typing/`).
 
 Any local Exact change must land here as a patch file before updating Exact; uncommitted checkout edits are lost on update.
 

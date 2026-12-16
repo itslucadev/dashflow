@@ -885,8 +885,16 @@ component Dashflow
   state selected = 0
   state revision = 0
   state clipSearchExpanded = false
+  // The search field's text, and the text the shown results answer: the history follows the field
+  // once typing pauses, so a keystroke never waits on the search or the cards it brings.
+  state clipDraft = ""
   state clipQuery = ""
   state clipSearchFocus = false
+  // Whether the launcher's or a tool's search field has the focus, and whether an open still
+  // waits for its surface: keygate.rs holds keys typed right after a shortcut until both are
+  // settled, so a stale focus from the previous open cannot let them into a field about to reset.
+  state searchFocus = false
+  state awaitingPresent = false
   // Frames afterPresent's focus of the search field has been retried; -1 once it took or gave up.
   state clipFocusTries = -1
   state board = "clipboard"
@@ -946,7 +954,10 @@ component Dashflow
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
   resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="", launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, launcherDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", compactShortcuts="", favorites=[], login=false))
   resource time = exactTime() as shape Time else empty(epochAtZero=0, utcOffset=0)
-  resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention, ignoreConfidential, ignoreTransient, linkPreviews) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="")
+  // The pasteboard's change count, polled; the history is read again (and captures a copy) only
+  // when it moves, not on every poll.
+  resource pasteboard = pasteboardChange() when clipboardEnabled as shape number else empty()
+  resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention, ignoreConfidential, ignoreTransient, linkPreviews, pasteboard) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="")
   resource boards = clipboardBoards() when clipboardEnabled as shape Board[] else empty()
   // Paste needs Accessibility access; asked again while the shelf is open so the banner follows the grant.
   resource denied = accessibilityDenied() when clipboardEnabled and mode == "clipboard" and opened as shape bool else empty()
@@ -968,6 +979,8 @@ component Dashflow
   mutation fileReplaced as shape Reply then afterReplace
   mutation target as shape TargetReply then afterRemember
   mutation presented as shape Reply then afterPresent
+  // keygate.rs holds keys typed right after a shortcut until the overlay's search field has focus.
+  mutation keysReleased as shape Reply
   mutation activated as shape Reply then afterActivate
   mutation restored as shape Reply
   mutation faded as shape Reply
@@ -1191,7 +1204,7 @@ component Dashflow
   derive boardTitle = match first(boards.filter(b => b.id == board)) { case some(b) => b.name, case none => "Pinboard" }
   derive pinnedHere = match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(board), case none => false }
   action sampleClipboard
-    refresh clips
+    refresh pasteboard
     if mode == "clipboard" and opened
       refresh denied
   // A banner appearing or going away after the shelf is shown re-lays the panel out once, in place.
@@ -1270,17 +1283,21 @@ component Dashflow
     clipSearchExpanded = true
     focus("clip-search")
   // Typed text opens the search, as a press on the magnifier does.
-  derive clipSearchOpen = clipSearchExpanded or clipQuery != ""
+  derive clipSearchOpen = clipSearchExpanded or clipDraft != ""
   action editClips(v: string)
-    clipQuery = v
+    clipDraft = v
+  action searchClips
+    clipQuery = clipDraft
     clipSelected = 0
+  task clipSearching when clipDraft != clipQuery key=clipDraft
+    after(80, searchClips)
   // Typing with the shelf open starts the search: the field opens holding the typed character.
   // The search field holds the focus while the shelf is open; when the cards have it instead
   // (a press on one), a typed key starts the search from here. Heard in the bubble phase on
   // the cards, so never for a key the field takes itself. The field writes the character, at
   // its end (offsets past it clamp there), and reports it through `editClips`.
   action historyKey(k: string, e: KeyboardEvent)
-    let typed = k.length == 1 and not e.metaKey and not e.ctrlKey and not e.altKey and not e.isComposing and not (k == " " and clipQuery == "")
+    let typed = k.length == 1 and not e.metaKey and not e.ctrlKey and not e.altKey and not e.isComposing and not (k == " " and clipDraft == "")
     if mode == "clipboard" and typed and inspecting == "" and not addingBoard and renamingBoard == ""
       preventDefault()
       typeToSearch(k)
@@ -1292,6 +1309,14 @@ component Dashflow
   action focusClipSearch
     clipSearchFocus = true
     clipFocusTries = -1
+    if opened and mode == "clipboard" and not awaitingPresent
+      send keysReleased = releaseKeys()
+  action focusSearch
+    searchFocus = true
+    if opened and mode != "clipboard" and not awaitingPresent
+      send keysReleased = releaseKeys()
+  action blurSearch
+    searchFocus = false
   // A shelf mounted in the same batch has no layout yet when afterPresent asks, and Exact drops
   // a focus on a field without a box. Ask again each frame until the field says it has it.
   action retryClipFocus
@@ -1302,11 +1327,12 @@ component Dashflow
   // An empty search folds back into its magnifier when it loses focus; typed text keeps it open.
   action blurClipSearch
     clipSearchFocus = false
-    if clipQuery == ""
+    if clipDraft == ""
       clipSearchExpanded = false
   action openLauncher
     mode = "apps"
     opened = true
+    awaitingPresent = true
     hadFocus = page.hasFocus
     query = ""
     forceExpanded = false
@@ -1460,7 +1486,9 @@ component Dashflow
   action openClipboard
     mode = "clipboard"
     opened = true
+    awaitingPresent = true
     hadFocus = page.hasFocus
+    clipDraft = ""
     clipQuery = ""
     clipSearchExpanded = false
     clipSearchFocus = false
@@ -1557,6 +1585,10 @@ component Dashflow
       focus("tool-search")
     else
       focus("search")
+    awaitingPresent = false
+    // A field that already has the focus reports none: release now. Otherwise its focus does.
+    if mode == "clipboard" ? clipSearchFocus : searchFocus
+      send keysReleased = releaseKeys()
   action shortcut(id: string)
     // A second press of the shortcut that opened an overlay puts it away again.
     if id == "keycast"
@@ -1590,6 +1622,7 @@ component Dashflow
       openLauncher()
   action openTool(name: string)
     mode = name
+    awaitingPresent = true
     emojiMenu = ""
     emojiZoom = 0
     category = "all"
@@ -1641,6 +1674,8 @@ component Dashflow
       hideOverlay()
   // The panel fades out like Switchy's when asked to and only the switcher ever was on screen.
   action hideOverlay
+    awaitingPresent = false
+    send keysReleased = releaseKeys()
     if mode == "windows" and switcherFadeOut and switcherShown and not closing
       closing = true
       send faded = fadeOutSurface(0.25)
@@ -1761,7 +1796,7 @@ component Dashflow
       // A name field (new or renamed pinboard) owns every key but Escape and Enter. The search
       // field keeps Left and Right for its caret while it holds text.
       let naming = addingBoard or renamingBoard != ""
-      let caretKeys = clipSearchFocus and clipQuery != ""
+      let caretKeys = clipSearchFocus and clipDraft != ""
       let arrow = k == "ArrowLeft" or k == "ArrowRight" or k == "ArrowUp" or k == "ArrowDown"
       let sideways = k == "ArrowLeft" or k == "ArrowRight"
       if k == "Escape"
@@ -1779,7 +1814,7 @@ component Dashflow
       else if arrow and not naming and not (caretKeys and sideways)
         preventDefault()
         moveClip(k)
-      else if k == " " and clipQuery == "" and not naming
+      else if k == " " and clipDraft == "" and not naming
         preventDefault()
     else if collapsed and (k == "ArrowLeft" or k == "ArrowRight")
       preventDefault()
@@ -2090,6 +2125,7 @@ component Dashflow
         case none
           selectBoard("clipboard")
   action clearClipSearch
+    clipDraft = ""
     clipQuery = ""
     clipSelected = 0
     focus("clip-search")
@@ -2120,6 +2156,7 @@ component Dashflow
       cancelNewBoard()
     else if clipSearchOpen
       // A search clears first and folds back; the next Escape closes the shelf.
+      clipDraft = ""
       clipQuery = ""
       clipSelected = 0
       clipSearchExpanded = false
@@ -2714,7 +2751,7 @@ component Dashflow
                   row position="absolute" left=0 top=0 height=barH width=(barOut ? capsuleWidth : barW) border-radius=round(28 * ui) box-sizing="border-box" -exact-layout-transition=(morphing ? "-exact-spring(204,17.7,1)" : "none") background-color=launcherFill border="0.5px solid light-dark(#0000001f,#ffffff1f)"
               row position="relative" height=barH width=(compactLook ? capsuleWidth : "100%") flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
                 image "symbol:search" width=round(22 * ui) height=round(22 * ui) color="-exact-secondary-label"
-                input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search for apps and commands…" aria-label="Search applications" appearance="none" outline="none" border="none" background-color="transparent" font-size=round(20 * ui) flex=1 min-width=0
+                input id="search" testId="search" value=query input=edit submit=submit focus=focusSearch blur=blurSearch autofocus=true placeholder="Search for apps and commands…" aria-label="Search applications" appearance="none" outline="none" border="none" background-color="transparent" font-size=round(20 * ui) flex=1 min-width=0
               if compactLook
                 for c, i in barItems key=c.id
                   button appearance="none" press=runShortcut(c.id) testId=`shortcut-${c.id}` aria-label=c.title title=c.title position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
@@ -2864,8 +2901,8 @@ component Dashflow
               // Only the magnifier presses: a pressable row is a button, and Exact focuses no field inside one.
               button press=expandClipSearch testId="search-clipboard" aria-label="Search Clipboard" appearance="none" width=(clipSearchOpen ? round(13 * ui) : round(30 * ui)) height=(clipSearchOpen ? round(13 * ui) : round(30 * ui)) padding=0 border="none" background-color="transparent" display="flex" align-items="center" justify-content="center" flex-shrink=0
                 image "symbol:search" width=(clipSearchOpen ? round(13 * ui) : round(16 * ui)) height=(clipSearchOpen ? round(13 * ui) : round(16 * ui)) color="-exact-secondary-label"
-              input id="clip-search" testId="clip-search" value=clipQuery input=editClips focus=focusClipSearch blur=blurClipSearch placeholder="Search" aria-label="Search clipboard" appearance="none" outline="none" caret-color=(clipSearchOpen ? "-exact-label" : "transparent") flex=1 min-width=round(80 * ui) padding=0 border="none" background-color="transparent" font-size=round(13 * ui) font-weight=500
-              if clipQuery != ""
+              input id="clip-search" testId="clip-search" value=clipDraft input=editClips focus=focusClipSearch blur=blurClipSearch placeholder="Search" aria-label="Search clipboard" appearance="none" outline="none" caret-color=(clipSearchOpen ? "-exact-label" : "transparent") flex=1 min-width=round(80 * ui) padding=0 border="none" background-color="transparent" font-size=round(13 * ui) font-weight=500
+              if clipDraft != ""
                 button press=clearClipSearch testId="clear-search" aria-label="Clear Search" appearance="none" border="none" background-color="transparent" padding=0
                   image "symbol:sf/xmark.circle.fill" width=round(14 * ui) height=round(14 * ui) color="-exact-secondary-label"
             scroll overflow-x="auto" overflow-y="hidden" flex-shrink=1 min-width=0
@@ -3029,7 +3066,7 @@ component Dashflow
             row height=round(46 * ui) flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px 0px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
               button press=backFromCharacters testId="tool-back" aria-label="Back" appearance="none" width=round(22 * ui) height=round(36 * ui) padding=0
                 image "symbol:back" width=round(22 * ui) height=round(22 * ui) font-size=round(18 * ui) font-weight=500 object-fit="none" color="-exact-secondary-label"
-              input id="tool-search" testId="tool-search" value=toolQuery input=editTool autofocus=true placeholder="Search emoji and symbols…" aria-label="Search emoji and symbols" appearance="none" outline="none" caret-color="-exact-label" border="none" background-color="transparent" font-size=round(20 * ui) flex=1 min-width=round(60 * ui)
+              input id="tool-search" testId="tool-search" value=toolQuery input=editTool focus=focusSearch blur=blurSearch autofocus=true placeholder="Search emoji and symbols…" aria-label="Search emoji and symbols" appearance="none" outline="none" caret-color="-exact-label" border="none" background-color="transparent" font-size=round(20 * ui) flex=1 min-width=round(60 * ui)
               button press=openEmojiMenu("categories") testId="character-category" aria-label="Filter by category" title="Filter by category  ⌘P" appearance="none" height=round(28 * ui) padding=`0px ${round(8 * ui)}px` display="flex" gap=round(6 * ui) align-items="center" border-radius=round(8 * ui)
                 image categorySymbol width=round(13 * ui) height=round(13 * ui) font-size=round(13 * ui) font-weight=500 object-fit="none" color="-exact-secondary-label"
                 text categoryTitle font-size=round(13 * ui) font-weight=500 color="-exact-secondary-label"
@@ -3129,7 +3166,7 @@ component Dashflow
           else
             row height=round(44 * ui) padding=`0px ${round(18 * ui)}px` gap=round(10 * ui) align-items="center" flex-shrink=0
               image "symbol:search" width=round(18 * ui) height=round(18 * ui) color="-exact-secondary-label"
-              input id="tool-search" testId="tool-search" value=toolQuery input=editTool submit=submitTool autofocus=true outline="none" placeholder=(mode == "files" ? "Search files…" : `Search ${toolTitle.toLowerCase()}…`) aria-label=`Search ${toolTitle.toLowerCase()}` appearance="none" border="none" background-color="transparent" font-size=round(18 * ui) flex=1
+              input id="tool-search" testId="tool-search" value=toolQuery input=editTool submit=submitTool focus=focusSearch blur=blurSearch autofocus=true outline="none" placeholder=(mode == "files" ? "Search files…" : `Search ${toolTitle.toLowerCase()}…`) aria-label=`Search ${toolTitle.toLowerCase()}` appearance="none" border="none" background-color="transparent" font-size=round(18 * ui) flex=1
             scroll flex=1 min-height=0 padding=`${round(4 * ui)}px ${round(8 * ui)}px` role="listbox" aria-label=toolTitle
               for item, i in toolResults.entries key=item.id
                 row id=`tool-${item.id}` testId=`tool-${item.id}` press=openToolEntry(item.id) role="option" aria-label=item.title aria-selected=(toolSelected == i) min-height=round(46 * ui) padding=`${round(6 * ui)}px ${round(10 * ui)}px` gap=round(12 * ui) align-items="center" border-radius=round(10 * ui) background-color=(toolSelected == i ? "light-dark(#00000017,#ffffff1a)" : "transparent")

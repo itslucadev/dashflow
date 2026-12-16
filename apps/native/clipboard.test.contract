@@ -83,17 +83,20 @@ test "copied text is captured, navigated, pinned, searched, and survives restart
   type "clip-search" "7"
   clock settle
   expect state clipSearchOpen == true
+  expect state clipDraft == "7"
   expect state clipQuery == "7"
   expect tree has "clip-search-capsule"
   type "clip-search" key "Escape"
   clock settle
   expect state clipSearchOpen == false
+  expect state clipDraft == ""
   expect state clipQuery == ""
   expect state opened == true
   expect tree has "search-clipboard"
   tap "search-clipboard"
   expect tree has "clip-search-capsule"
   type "clip-search" "DASHFLOW-E2E-CLIPBOARD-74291"
+  clock +80
   clock data
   expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74291"
   reload

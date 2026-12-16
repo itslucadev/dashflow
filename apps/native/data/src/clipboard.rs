@@ -18,6 +18,12 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// The general pasteboard's change count. The view polls it, cheaply, and reads the history (which
+/// captures the copy and rebuilds every card) only when it moved.
+pub fn change_count() -> isize {
+    NSPasteboard::generalPasteboard().changeCount()
+}
+
 #[derive(Default)]
 pub struct Clipboard {
     db: Option<Connection>,
@@ -232,6 +238,7 @@ fn migrate(db: &Connection) -> Result<(), String> {
         "UPDATE clips SET uuid={UUID_SQL} WHERE uuid='';
          UPDATE clips SET modified=captured*1000 WHERE modified=0;
          CREATE UNIQUE INDEX IF NOT EXISTS clips_uuid ON clips(uuid);
+         CREATE INDEX IF NOT EXISTS clips_search ON clips(captured DESC,id DESC,kind,title,text,language,color,source);
          CREATE TABLE IF NOT EXISTS clip_tombstones(id INTEGER PRIMARY KEY,
            captured INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, fingerprint BLOB);"
     ))
@@ -1170,7 +1177,9 @@ pub(super) fn open(dir: &std::path::Path) -> Result<Connection, String> {
     // The iCloud sync worker holds a second connection, so a writer may have to wait for the other.
     db.busy_timeout(std::time::Duration::from_secs(10))
         .map_err(|e| e.to_string())?;
-    db.execute_batch("PRAGMA journal_mode=WAL;
+    // The shelf reads its cards again on every search and every poll: keep the pages it reads in
+    // memory, and sort in memory rather than in a temporary file.
+    db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA cache_size=-16384; PRAGMA temp_store=MEMORY;
         CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY, captured INTEGER NOT NULL,
         kind TEXT NOT NULL, text TEXT NOT NULL, uti TEXT NOT NULL, data BLOB NOT NULL,
         preview TEXT NOT NULL, source TEXT NOT NULL, icon TEXT NOT NULL);
@@ -1434,7 +1443,15 @@ impl Clipboard {
         let db = self.db()?;
         // A shorter retention takes effect on the next read, not only on the next copy.
         prune(db, retention)?;
-        let mut stmt = db.prepare("SELECT c.id,c.captured,c.kind,c.text,c.preview,c.source,c.icon,c.title,c.language,c.pages,c.width,c.height,c.color,
+        // The 60 newest matches first, from `clips_search` alone: a row keeps its icon and preview
+        // before the searched columns, so reading those from the table walks every row's overflow
+        // pages. The card columns and their lookups are then read for those 60 rows only.
+        let mut stmt = db.prepare("WITH hits AS MATERIALIZED (SELECT c.id FROM clips c
+                WHERE (?1='clipboard' OR EXISTS(SELECT 1 FROM pins WHERE clip=c.id AND board=?1))
+                AND (?2='' OR instr(lower(c.title||' '||c.text||' '||c.kind||' '||c.language||' '||c.color||' '||c.source),lower(?2))>0
+                     OR instr(lower(COALESCE((SELECT text FROM clip_text WHERE clip=c.id),'')),lower(?2))>0)
+                ORDER BY c.captured DESC,c.id DESC LIMIT 60)
+                SELECT c.id,c.captured,c.kind,c.text,c.preview,c.source,c.icon,c.title,c.language,c.pages,c.width,c.height,c.color,
                 COALESCE((SELECT SUM(length(data)) FROM clip_reps WHERE clip=c.id),length(c.data)),
                 EXISTS(SELECT 1 FROM pins WHERE clip=c.id),
                 m.url,COALESCE(m.title,''),COALESCE(m.icon,''),COALESCE(m.image,''),
@@ -1443,11 +1460,8 @@ impl Clipboard {
                 CASE WHEN c.kind='Image' THEN COALESCE((SELECT uti FROM clip_reps WHERE clip=c.id AND uti IN
                     ('public.jpeg','public.heic','com.compuserve.gif','org.webmproject.webp','public.png','public.tiff')
                     ORDER BY CASE uti WHEN 'public.png' THEN 1 WHEN 'public.tiff' THEN 2 ELSE 0 END LIMIT 1),'') ELSE '' END
-                FROM clips c LEFT JOIN link_meta m ON c.kind='Link' AND m.url=c.text
-                WHERE (?1='clipboard' OR EXISTS(SELECT 1 FROM pins WHERE clip=c.id AND board=?1))
-                AND (?2='' OR instr(lower(c.title||' '||c.text||' '||c.kind||' '||c.language||' '||c.color||' '||c.source),lower(?2))>0
-                     OR instr(lower(COALESCE((SELECT text FROM clip_text WHERE clip=c.id),'')),lower(?2))>0)
-                ORDER BY c.captured DESC,c.id DESC LIMIT 60").map_err(|e|e.to_string())?;
+                FROM hits h JOIN clips c ON c.id=h.id LEFT JOIN link_meta m ON c.kind='Link' AND m.url=c.text
+                ORDER BY c.captured DESC,c.id DESC").map_err(|e|e.to_string())?;
         let mut unfetched: Vec<String> = Vec::new();
         let rows = stmt
             .query_map(params![board, query.trim()], |r| {

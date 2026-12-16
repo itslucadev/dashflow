@@ -1,0 +1,20 @@
+diff --git a/packages/global-shortcuts/apple/GlobalShortcuts.swift b/packages/global-shortcuts/apple/GlobalShortcuts.swift
+index 496c777f2..1bf71385a 100644
+--- a/packages/global-shortcuts/apple/GlobalShortcuts.swift
++++ b/packages/global-shortcuts/apple/GlobalShortcuts.swift
+@@ -219,6 +219,15 @@ private final class HotKeys {
+                   key.signature == HotKeys.signature else { return OSStatus(eventNotHandledErr) }
+             let number = key.id
+             let isRelease = GetEventKind(event) == UInt32(kEventHotKeyReleased)
++            // Carbon calls this on the main thread. Posted here, before the hop below, so native
++            // code can take the keyboard before keys typed right after the chord reach the app
++            // behind (Dashflow's keygate.rs).
++            if !isRelease, let chord = HotKeys.shared.chords.values.first(where: { $0.number == number }) {
++                for reader in chord.readers where reader.module != nil {
++                    NotificationCenter.default.post(name: Notification.Name("ExactGlobalShortcutPressed"), object: nil,
++                                                    userInfo: ["id": reader.id])
++                }
++            }
+             DispatchQueue.main.async {
+                 let shared = HotKeys.shared
+                 guard let (keys, chord) = shared.chords.first(where: { $0.value.number == number }) else { return }

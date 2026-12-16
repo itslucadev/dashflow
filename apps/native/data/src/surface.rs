@@ -27,6 +27,11 @@ use std::{
 /// shelf that was shown again meanwhile (Clippy's generation token).
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// The current show/dismissal generation (`keygate` checks whether a show followed its hold).
+pub fn generation() -> u64 {
+    GENERATION.load(Ordering::SeqCst)
+}
+
 /// What the shared window shows; the Contract's `mode` string.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
