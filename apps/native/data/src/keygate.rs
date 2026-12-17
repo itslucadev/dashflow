@@ -11,6 +11,7 @@ use objc2::{
     runtime::{AnyObject, ProtocolObject},
 };
 use objc2_app_kit::{NSApplication, NSEvent, NSEventMask, NSEventType, NSWindow};
+use objc2_core_graphics::{CGEvent, CGEventTapLocation, CGEventType};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObjectProtocol, NSString};
 use std::{cell::RefCell, ptr::NonNull, time::Duration};
 
@@ -139,11 +140,26 @@ fn release(abandon: bool) {
         && generation == surface::generation()
     {
         window.orderOut(None);
+        // The keys were meant for the app the person is in, which has the keyboard again.
+        for event in held {
+            repost(&event);
+        }
         return;
     }
     let app = NSApplication::sharedApplication(main);
     for event in held {
         app.sendEvent(&event);
+    }
+}
+
+/// Posts a held key down, and its key up (which went to the panel), to the frontmost app.
+fn repost(event: &NSEvent) {
+    let Some(down) = event.CGEvent() else { return };
+    let up = CGEvent::new_copy(Some(&down));
+    CGEvent::post(CGEventTapLocation::SessionEventTap, Some(&down));
+    if let Some(up) = up {
+        CGEvent::set_type(Some(&up), CGEventType::KeyUp);
+        CGEvent::post(CGEventTapLocation::SessionEventTap, Some(&up));
     }
 }
 

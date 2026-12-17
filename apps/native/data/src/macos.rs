@@ -264,10 +264,11 @@ impl Desktop {
             && app.processIdentifier() != std::process::id() as i32
         {
             self.previous_window = if unsafe { AXIsProcessTrusted() } {
-                attribute(
-                    application_element(app.processIdentifier()).as_CFTypeRef(),
-                    "AXFocusedWindow",
-                )
+                let owner = application_element(app.processIdentifier());
+                // A busy app (a full-screen or Electron app) can take the default ~6 s to
+                // answer, and the launcher is presented only after this reply.
+                unsafe { AXUIElementSetMessagingTimeout(owner.as_CFTypeRef(), 0.1) };
+                attribute(owner.as_CFTypeRef(), "AXFocusedWindow")
             } else {
                 None
             };

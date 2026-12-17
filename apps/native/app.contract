@@ -1111,10 +1111,18 @@ component Dashflow
   // does not): open the launcher properly, or the window shows with nothing opened and the
   // first shortcut press only puts that window away.
   state launchSeen = false
+  // A shortcut press shows the window itself, before its action arrives (keygate.rs), and that
+  // show counts as a reopen too: the press that follows is the one that opened, not a second one.
+  state reopenOpened = false
   action shownByLaunch
     launchSeen = true
     if not opened
       openLauncher()
+      reopenOpened = true
+  action endReopenOpened
+    reopenOpened = false
+  task reopenSettled when reopenOpened
+    after(500, endReopenOpened)
   task launchShown when not launchSeen and page.visibilityState == "visible"
     after(1, shownByLaunch)
   task reopenedApp when page.restores > 0 key=page.restores
@@ -1572,9 +1580,11 @@ component Dashflow
   task releaseSettled when releasePending and not pending(catalog)
     after(1, settleRelease)
   action afterPresent
-    // Exact's focus activates the app reliably; surface.rs's own activation can be refused by macOS.
-    focus()
+    // Overlays are a nonactivating panel that surface.rs makes key: activating Dashflow here would
+    // take the app the person was in out of front, and macOS may refuse or later revoke it.
+    // Settings is an ordinary window and is activated.
     if mode == "settings"
+      focus()
       focus("tinycast-settings")
     else if mode == "clipboard"
       // The search field holds the focus from the start, folded into its magnifier: typing goes
@@ -1610,6 +1620,8 @@ component Dashflow
     else if (id == "switcher" or id == "switcher2") and opened and mode == "windows" and holdSession
       // Held open: the native session already counted this press as a step.
       holdSession = true
+    else if reopenOpened and opened and id == "launcher" and mode == "apps"
+      reopenOpened = false
     else if opened and ((id == "launcher" and mode == "apps") or (id == "clipboard" and mode == "clipboard") or ((id == "switcher" or id == "switcher2") and mode == "windows") or (id == "emoji" and mode == "characters"))
       cancel()
     else if id == "emoji"

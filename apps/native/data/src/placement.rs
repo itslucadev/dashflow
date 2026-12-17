@@ -227,7 +227,9 @@ fn check_resigned() {
     }
     let ours =
         |w: &NSWindow| w == &*window || w.parentWindow().is_some_and(|parent| parent == window);
-    if !app.isActive() || app.keyWindow().is_none_or(|key| !ours(&key)) {
+    // The overlay is a nonactivating panel: it is key while Dashflow stays inactive behind the
+    // app the person was in, so only the key window says whether the launcher still has them.
+    if app.keyWindow().is_none_or(|key| !ours(&key)) {
         update(|s| s.resigned += 1);
     }
 }
