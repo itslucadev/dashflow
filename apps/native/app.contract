@@ -1008,6 +1008,8 @@ component Dashflow
   derive launcherFill = solid ? "light-dark(#f6f6f7,#1e1e1f)" : "light-dark(#ffffff8c,#00000066)"
   // Tint of the large (expanded) glass panels. Large glass already lightens the backdrop, so the light tint is clear; the compact capsules are small and keep launcherFill.
   derive launcherGlass = "light-dark(#ffffff00,#00000066)"
+  // Tinycast panelScrim over the large glass in light mode (white 0.55), so a dark window behind does not darken the panel. Dark mode keeps the tint above.
+  derive launcherScrim = "light-dark(#ffffff8c,#00000000)"
   // The compact bar's morph runs only while the launcher is on screen: parking it after a hide is instant.
   derive morphing = animated and opened
   derive barOut = shortcutsRevealed or not animated
@@ -2724,6 +2726,7 @@ component Dashflow
         column testId="launcher" color-scheme=launcherScheme height=(accordion ? (panelOpen ? listH : barH) : "100%") flex-shrink=0 overflow=(accordion ? "hidden" : "visible") -exact-layout-transition=panelCurve position="relative" border-radius=(compactLook ? 0 : round(26 * ui)) background-color="transparent"
           if not compactLook and not solid
             row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass -exact-layout-transition=panelCurve aria-hidden=true pointer-events="none"
+            row position="absolute" inset=0 border-radius=round(26 * ui) background-color=launcherScrim -exact-layout-transition=panelCurve aria-hidden=true pointer-events="none"
           if not compactLook and solid
             row position="absolute" inset=0 border-radius=round(26 * ui) border="0.5px solid light-dark(#0000001f,#ffffff1f)" -exact-layout-transition=panelCurve aria-hidden=true pointer-events="none"
           column height=(accordion ? listH : "100%") flex-shrink=0 width="100%" border-radius=(compactLook ? 0 : round(26 * ui)) background-color=(compactLook or not solid ? "transparent" : launcherFill)
@@ -3062,7 +3065,7 @@ component Dashflow
       else if mode == "characters"
         column testId="emoji-picker" color-scheme=launcherScheme height="100%" width="100%" position="relative" border-radius=round(26 * ui) background-color="transparent" keycapture=toolKeyboard
           row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
-          column height="100%" width="100%" position="relative" border-radius=round(26 * ui) background-color=(solid ? launcherFill : "transparent")
+          column height="100%" width="100%" position="relative" border-radius=round(26 * ui) background-color=(solid ? launcherFill : launcherScrim)
             row height=round(46 * ui) flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px 0px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
               button press=backFromCharacters testId="tool-back" aria-label="Back" appearance="none" width=round(22 * ui) height=round(36 * ui) padding=0
                 image "symbol:back" width=round(22 * ui) height=round(22 * ui) font-size=round(18 * ui) font-weight=500 object-fit="none" color="-exact-secondary-label"
@@ -3141,7 +3144,10 @@ component Dashflow
                   row height=round(38 * ui) flex-shrink=0 padding=`${round(8 * ui)}px ${round(18 * ui)}px` box-sizing="border-box"
                     input id="emoji-menu-search" testId="emoji-menu-search" value=emojiMenuQuery input=editEmojiMenu placeholder="Search for actions…" aria-label="Search actions" font-size=round(13 * ui) appearance="none" border="none" outline="none" caret-color="-exact-label" background-color="transparent" flex=1
       else if mode != "settings"
-        column testId="tool-panel" color-scheme=launcherScheme height="100%" border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=launcherGlass background-color=(solid ? launcherFill : "transparent") keycapture=toolKeyboard
+        column testId="tool-panel" color-scheme=launcherScheme height="100%" position="relative" border-radius=round(26 * ui) background-color=(solid ? launcherFill : "transparent") keycapture=toolKeyboard
+          if not solid
+            row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
+            row position="absolute" inset=0 border-radius=round(26 * ui) background-color=launcherScrim aria-hidden=true pointer-events="none"
           row height=round(52 * ui) padding=`${round(8 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" flex-shrink=0 box-sizing="border-box"
             button press=openLauncher aria-label="Back to launcher" testId="tool-back" appearance="none"
               image "symbol:back" width=round(16 * ui) height=round(16 * ui)
