@@ -10,8 +10,8 @@ use objc2::{
     rc::Retained,
     runtime::{AnyObject, ProtocolObject},
 };
-use objc2_app_kit::{NSApplication, NSEvent, NSEventMask, NSEventType, NSWindow};
-use objc2_core_graphics::{CGEvent, CGEventTapLocation, CGEventType};
+use objc2_app_kit::{NSApplication, NSEvent, NSEventMask, NSEventType, NSWindow, NSWorkspace};
+use objc2_core_graphics::{CGEvent, CGEventType};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObjectProtocol, NSString};
 use std::{cell::RefCell, ptr::NonNull, time::Duration};
 
@@ -31,6 +31,8 @@ struct Gate {
     epoch: u64,
     /// The surface generation when this hold ordered the window in itself, if it did.
     ordered: Option<u64>,
+    /// The app in front when the hold began: the only app held keys may go back to.
+    front: Option<i32>,
 }
 
 thread_local! {
@@ -84,6 +86,7 @@ fn hold() {
     let epoch = GATE.with(|gate| {
         let mut gate = gate.borrow_mut();
         gate.epoch += 1;
+        gate.front = frontmost();
         if gate.monitor.is_none() {
             let local = block2::RcBlock::new(|event: NonNull<NSEvent>| {
                 let event = unsafe { event.as_ref() };
@@ -124,13 +127,17 @@ fn release(abandon: bool) {
     let Some(main) = MainThreadMarker::new() else {
         return;
     };
-    let (held, ordered) = GATE.with(|gate| {
+    let (held, ordered, front) = GATE.with(|gate| {
         let mut gate = gate.borrow_mut();
         gate.epoch += 1;
         if let Some(monitor) = gate.monitor.take() {
             unsafe { NSEvent::removeMonitor(&monitor) };
         }
-        (std::mem::take(&mut gate.held), gate.ordered.take())
+        (
+            std::mem::take(&mut gate.held),
+            gate.ordered.take(),
+            gate.front.take(),
+        )
     });
     let window = window(main);
     // Nothing was shown since this hold ordered the window in: put the invisible panel away
@@ -140,9 +147,16 @@ fn release(abandon: bool) {
         && generation == surface::generation()
     {
         window.orderOut(None);
-        // The keys were meant for the app the person is in, which has the keyboard again.
-        for event in held {
-            repost(&event);
+        // The keys were meant for the app the person is in, which has the keyboard again. Only
+        // that app gets them, and none while a password field holds Secure Event Input: keys
+        // typed for one app must never land in another.
+        if let Some(pid) = front
+            && frontmost() == Some(pid)
+            && !unsafe { IsSecureEventInputEnabled() }
+        {
+            for event in held {
+                repost(&event, pid);
+            }
         }
         return;
     }
@@ -152,14 +166,27 @@ fn release(abandon: bool) {
     }
 }
 
-/// Posts a held key down, and its key up (which went to the panel), to the frontmost app.
-fn repost(event: &NSEvent) {
+#[link(name = "Carbon", kind = "framework")]
+unsafe extern "C" {
+    fn IsSecureEventInputEnabled() -> bool;
+}
+
+/// The frontmost app's pid, unless it is Dashflow.
+fn frontmost() -> Option<i32> {
+    NSWorkspace::sharedWorkspace()
+        .frontmostApplication()
+        .map(|app| app.processIdentifier())
+        .filter(|pid| *pid != std::process::id() as i32)
+}
+
+/// Posts a held key down, and its key up (which went to the panel), to the app `pid` only.
+fn repost(event: &NSEvent, pid: i32) {
     let Some(down) = event.CGEvent() else { return };
     let up = CGEvent::new_copy(Some(&down));
-    CGEvent::post(CGEventTapLocation::SessionEventTap, Some(&down));
+    CGEvent::post_to_pid(pid, Some(&down));
     if let Some(up) = up {
         CGEvent::set_type(Some(&up), CGEventType::KeyUp);
-        CGEvent::post(CGEventTapLocation::SessionEventTap, Some(&up));
+        CGEvent::post_to_pid(pid, Some(&up));
     }
 }
 
