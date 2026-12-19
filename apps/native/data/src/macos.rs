@@ -363,11 +363,12 @@ impl Desktop {
             .previous
             .as_ref()
             .ok_or("Copied. The previous application is unavailable.")?;
+        let pid = target.processIdentifier();
         activate(
             target,
-            Some(Box::new(|| {
+            Some(Box::new(move || {
                 use core_graphics::{
-                    event::{CGEvent, CGEventFlags, CGEventTapLocation},
+                    event::{CGEvent, CGEventFlags},
                     event_source::{CGEventSource, CGEventSourceStateID},
                 };
                 // The target must also have made its window key before the keystroke lands.
@@ -381,8 +382,11 @@ impl Desktop {
                 ) {
                     down.set_flags(CGEventFlags::CGEventFlagCommand);
                     up.set_flags(CGEventFlags::CGEventFlagCommand);
-                    down.post(CGEventTapLocation::HID);
-                    up.post(CGEventTapLocation::HID);
+                    // To the target itself, not to whichever window is key: the second click of a
+                    // double click lands on the fading shelf, and that nonactivating panel takes
+                    // the keyboard again, so a ⌘V through the HID stream pasted into the shelf.
+                    down.post_to_pid(pid);
+                    up.post_to_pid(pid);
                 }
             })),
         )
