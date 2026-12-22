@@ -77,3 +77,15 @@ pub fn verdict(outcome: Outcome) -> Verdict {
         _ => Verdict::Unclear,
     }
 }
+
+/// Whether an Activation is released: also when Polar no longer knows it, such as after a removal in the
+/// customer portal. Otherwise why there is no telling.
+pub fn released(outcome: Outcome) -> Result<(), Verdict> {
+    if matches!(&outcome, Outcome::Response(response) if response.status == 204) {
+        return Ok(());
+    }
+    match verdict(outcome) {
+        Verdict::NotFound => Ok(()),
+        no_verdict => Err(no_verdict),
+    }
+}

@@ -90,8 +90,8 @@ for build in $builds; do
       ;;
     official)
       DASHFLOW_LICENSE_CHECK=1 CARGO_TARGET_DIR="$PWD/target/official" bun exact.mjs test macos \
-        license.test.contract license-check.test.contract history-limit.test.contract \
-        text-search.test.contract \
+        license.test.contract license-check.test.contract license-manage.test.contract \
+        history-limit.test.contract text-search.test.contract \
         > .exact/artifacts/e2e-official.log 2>&1 || status=1
       license_leaks >> .exact/artifacts/e2e-official.log || status=1
       ;;

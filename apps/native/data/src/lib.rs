@@ -28,6 +28,7 @@ mod images;
 mod keycast;
 #[cfg(target_os = "macos")]
 mod keygate;
+mod keychain;
 mod license;
 #[cfg(target_os = "macos")]
 mod links;
@@ -199,6 +200,14 @@ impl DataSource for Dashflow {
 
     fn native(&self) -> Option<exact_runner::Native> {
         Some(self.announce.clone())
+    }
+
+    fn configure_secrets(
+        &mut self,
+        secrets: std::sync::Arc<dyn exact_runner::SharedSecrets>,
+    ) -> Result<(), DataError> {
+        keychain::configure(secrets);
+        Ok(())
     }
 
     // Baking must never enumerate the developer's machine or activate another app.
@@ -584,6 +593,17 @@ impl DataSource for Dashflow {
                 license::notice_shown(store);
                 reply(Ok(()))
             }
+            "removeLicense" => return Ok(license::remove()),
+            "releaseLicense" => {
+                return Ok(license::release(matches!(
+                    args.first(),
+                    Some(Value::Bool(true))
+                )));
+            }
+            "licenseReminderClosed" => {
+                license::reminder_closed(store);
+                reply(Ok(()))
+            }
             "openPolar" => reply(license::open(text(args, 0)?)),
             "restoreTarget" => {
                 #[cfg(target_os = "macos")]
@@ -620,6 +640,8 @@ impl DataSource for Dashflow {
         match source {
             "activateLicense" => return Ok(license::activated(store, &self.announce, outcome)),
             "checkLicense" => return Ok(license::checked(store, &self.announce, outcome)),
+            "removeLicense" => return Ok(license::removed(store, &self.announce, outcome)),
+            "releaseLicense" => return Ok(license::released(store, outcome)),
             _ => {}
         }
         #[cfg(target_os = "macos")]

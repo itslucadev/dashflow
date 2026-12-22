@@ -21,6 +21,9 @@
 //   /control/copy {"kind": "image" | "pdf", "text"}   puts an image or PDF that shows the text on the pasteboard
 //   /control/expect-mac-name                         409 unless this Mac's name labels every activate call
 //   /control/expect-calls {"count", "to"}            409 with the call log unless exactly that many calls came
+//   /control/expect-activations {"key", "count"}     409 unless Polar counts that many Activations of the key
+//   /control/keychain {"key", "locked"}              whether the store that holds this License Key refuses to save;
+//       a test drive's stand-in for the Keychain, a directory of Exact's. Reset and the end unlock it
 //   /control/expect-opened {"urls"}                  409 unless exactly these links were opened, in this order
 // GET /control/calls returns the call log.
 //
@@ -32,11 +35,14 @@ import { randomUUID } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
+  globSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
+import { homedir } from "node:os";
+import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
@@ -188,6 +194,22 @@ const invalid = (endpoint, body, headers) => {
   }
 };
 
+/** The secret stores that refuse to save. Exact resets the mode of the directory, so it is made immutable. */
+const locked = new Set();
+const lock = (directory, on) => {
+  execFileSync("chflags", [on ? "uchg" : "nouchg", directory]);
+  if (on) {
+    locked.add(directory);
+  } else {
+    locked.delete(directory);
+  }
+};
+const unlock = () => {
+  for (const directory of locked) {
+    lock(directory, false);
+  }
+};
+
 const release = () => {
   const waiting = held;
   held = [];
@@ -198,6 +220,7 @@ const release = () => {
 
 const reset = () => {
   release();
+  unlock();
   script = new Map();
   calls = [];
   activations = new Map();
@@ -244,6 +267,12 @@ const CONTROLS = {
     execFileSync("swift", [tool, kind, text]);
     return { status: 204 };
   },
+  "expect-activations"({ key, count }) {
+    const used = activationsOf(key).size;
+    return used === count
+      ? { status: 204 }
+      : { json: { calls, expected: count, got: used }, status: 409 };
+  },
   "expect-calls"({ count, to }) {
     const seen = calls.filter((c) => to === undefined || c.endpoint === to);
     return seen.length === count
@@ -272,6 +301,18 @@ const CONTROLS = {
       ? { status: 204 }
       : { json: { expected: urls, opened }, status: 409 };
   },
+  keychain({ key, locked: on }) {
+    const stores = globSync(
+      `${homedir()}/Library/Caches/exact/app.lucabecker.dashflow/agent/*/secrets/license`
+    ).filter((file) => key && readFileSync(file, "utf-8").includes(key));
+    if (stores.length === 0) {
+      return refuse("no test drive has saved this License Key");
+    }
+    for (const file of stores) {
+      lock(path.dirname(file), on);
+    }
+    return { status: 204 };
+  },
   async release() {
     for (let i = 0; held.length === 0 && i < 100; i += 1) {
       // oxlint-disable-next-line no-await-in-loop -- polls until the app's request has arrived
@@ -298,19 +339,19 @@ const scripted = (endpoint, key) => {
   return entry;
 };
 
-const answer = (method, path, body, headers) => {
-  if (path === "/control/calls" && method === "GET") {
+const answer = (method, route, body, headers) => {
+  if (route === "/control/calls" && method === "GET") {
     return { json: calls, status: 200 };
   }
-  const control = path.startsWith("/control/") && path.slice(9);
+  const control = route.startsWith("/control/") && route.slice(9);
   if (control && method === "POST" && Object.hasOwn(CONTROLS, control)) {
     return CONTROLS[control](body);
   }
-  const endpoint = path.startsWith(PREFIX) && path.slice(PREFIX.length);
+  const endpoint = route.startsWith(PREFIX) && route.slice(PREFIX.length);
   if (method !== "POST" || !ENDPOINTS.includes(endpoint)) {
     // A request the app should never make counts as a call, so `expect-calls` sees it.
     if (!control) {
-      calls.push({ body, endpoint: `${method} ${path}` });
+      calls.push({ body, endpoint: `${method} ${route}` });
     }
     return { json: { detail: "Not Found" }, status: 404 };
   }
@@ -375,6 +416,12 @@ const server = createServer(async (request, response) => {
   );
   response.end(json ? JSON.stringify(json) : text);
 });
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    unlock();
+    process.exit();
+  });
+}
 reset();
 server.listen(Number(options.port), "127.0.0.1", () =>
   console.log(`Polar stand-in at http://127.0.0.1:${options.port}`)

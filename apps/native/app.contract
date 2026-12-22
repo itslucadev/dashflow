@@ -171,7 +171,16 @@ shape LicenseStatus
   notice: bool
   // A background check is due.
   due: bool
-// What to tell about an activation ("" when it worked) or a check, and whether the customer portal helps.
+  // The rejected key is one of Dashflow Pro, so its subscription may need the customer's attention.
+  rejectedPro: bool
+  // Dashflow Pro was replaced by Lifetime: the reminder to cancel the subscription, until it is closed.
+  cancelPro: bool
+  // Polar has not released the Activation of a replaced License Key: the last try gave no verdict, and
+  // the next one is due.
+  leftover: bool
+  releaseDue: bool
+// What to tell about an activation, a removal ("" when it worked) or a check, and whether the customer
+// portal helps.
 shape LicenseReply
   message: string
   portal: bool
@@ -841,6 +850,9 @@ component Dashflow
   // Whether the person pressed Check Now; the result of a background check is not reported.
   state licenseAsked = false
   state licenseResult = ""
+  // The key field is open to replace the License Key.
+  state licenseReplacing = false
+  state licenseRemoveError = ""
   // The notice that Dashflow is Free again, until it is closed or its window is.
   state licenseNotice = false
   state raycastParts: string[] = ["shortcuts", "favorites", "tone", "login", "menuBar", "clipboard", "compact"]
@@ -986,7 +998,7 @@ component Dashflow
   resource applications = catalog("apps", applicationQuery, revision) when mode == "settings" and settingsTab == "Applications" as shape Catalog else empty(entries=[], notice="", pick=-1, tileHeight=0, icon=0, font=0, gridWidth=0, gridHeight=0)
   resource clipboardWork = clipboardWork(clipboardEnabled) as shape Reply else empty(ok=false, error="")
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
-  resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="", rejected=false, lastCheck="", offlineUntil="", offlineDays=0, notice=false, due=false)
+  resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="", rejected=false, lastCheck="", offlineUntil="", offlineDays=0, notice=false, due=false, rejectedPro=false, cancelPro=false, leftover=false, releaseDue=false)
   resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
   resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="")
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
@@ -1015,6 +1027,9 @@ component Dashflow
   mutation licenseActivated as shape LicenseReply refreshes license then afterActivateLicense
   mutation licenseChecked as shape LicenseReply refreshes license then afterCheckLicense
   mutation licenseNoticed as shape Reply refreshes license
+  mutation licenseRemoved as shape LicenseReply refreshes license then afterRemoveLicense
+  mutation licenseReleased as shape LicenseReply refreshes license
+  mutation licenseReminded as shape Reply refreshes license
   mutation raycastImported as shape LoadedSettings then afterRaycastImport
   mutation fileWritten as shape Reply
   mutation fileReplaced as shape Reply then afterReplace
@@ -2704,7 +2719,7 @@ component Dashflow
     licenseError = ""
     licensePortal = false
   action activateLicense
-    if licenseKey.trim() != "" and not pending(licenseActivated)
+    if licenseKey.trim() != "" and not licenseBusy
       licenseError = ""
       licensePortal = false
       send licenseActivated = activateLicense(licenseKey)
@@ -2716,15 +2731,48 @@ component Dashflow
         if r.message == ""
           licenseKey = ""
           licenseResult = ""
+          licenseReplacing = false
+          licenseRemoveError = ""
       case none
         licenseError = ""
   // Activates the stored License Key again, after Polar rejected it.
   action reactivateLicense
-    if not pending(licenseActivated)
+    if not licenseBusy
       licenseError = ""
       licensePortal = false
       licenseResult = ""
       send licenseActivated = activateLicense("")
+  // Polar is asked to activate, replace or remove the license: nothing else about it can be started.
+  derive licenseBusy = pending(licenseActivated) or pending(licenseRemoved)
+  action replaceLicense
+    setLicenseKey("")
+    licenseReplacing = true
+  action cancelReplaceLicense
+    setLicenseKey("")
+    licenseReplacing = false
+  action askRemoveLicense
+    licenseRemoveError = ""
+    showModal("confirm-license-remove")
+  action removeLicense
+    if not licenseBusy
+      send licenseRemoved = removeLicense()
+  action afterRemoveLicense
+    match licenseRemoved
+      case some(r)
+        licenseRemoveError = r.message
+        if r.message == ""
+          setLicenseKey("")
+          licenseResult = ""
+          licenseReplacing = false
+      case none
+        licenseRemoveError = ""
+  // Releases the Activation of a License Key that was replaced.
+  action releaseLicenseDue
+    send licenseReleased = releaseLicense(false)
+  task licenseReleaseDue when license.releaseDue and not pending(licenseReleased)
+    after(1, releaseLicenseDue)
+  action closeLicenseReminder
+    send licenseReminded = licenseReminderClosed()
   // Dates pass without an event: the license is read again every minute, which also finds a check due,
   // at the latest a minute after the Mac wakes.
   action sampleLicense
@@ -2741,6 +2789,8 @@ component Dashflow
     licenseResult = ""
     if not pending(licenseChecked)
       send licenseChecked = checkLicense(true)
+    if license.leftover and not pending(licenseReleased)
+      send licenseReleased = releaseLicense(true)
   action afterCheckLicense
     match licenseChecked
       case some(r)
@@ -4245,14 +4295,37 @@ component Dashflow
                       column gap=2 flex=1 min-width=0
                         text (license.tier == "self-built" ? "Self-Built Version" : license.tier == "pro" ? "Dashflow Pro" : license.tier == "lifetime" ? "Dashflow Pro Lifetime" : "Dashflow Free") font-size=13 font-weight=600 testId="license-tier"
                         text (license.unlocked ? "All Pro Features are unlocked." : license.tier == "pro" ? "Pro Features are locked: the 30 days without a license check are over." : "Every feature except the Pro Features, with no time limit.") font-size=11 color="-exact-secondary-label" testId="license-summary"
+                      if license.tier == "pro"
+                        button press=openPolar("portal") testId="license-manage"
+                          text "Manage Subscription"
+                  if license.cancelPro
+                    row gap=8 align-items="center"
+                      image "symbol:sf/exclamationmark.triangle.fill" width=14 height=14 aria-hidden=true color="-exact-system-orange"
+                      text "Dashflow Pro Lifetime doesn't cancel your Dashflow Pro subscription. Cancel it separately in the customer portal, or it renews." font-size=13 flex=1 testId="license-reminder"
+                      button press=openPolar("portal") testId="license-reminder-portal"
+                        text "Open Portal"
+                      button press=closeLicenseReminder testId="license-reminder-close" aria-label="Close" appearance="none" border="none" background-color="transparent" padding=4
+                        image "symbol:close" width=9 height=9 color="-exact-secondary-label"
+                  if license.leftover
+                    row gap=8 align-items="center"
+                      image "symbol:sf/exclamationmark.triangle.fill" width=14 height=14 aria-hidden=true color="-exact-system-orange"
+                      text "Polar couldn't release this Mac from your previous License Key. Dashflow keeps trying, or you can remove it in the customer portal." font-size=13 color="-exact-system-orange" flex=1 testId="license-leftover"
+                      button press=openPolar("portal") testId="license-leftover-portal"
+                        text "Open Portal"
                   if license.maskedKey != ""
-                    row
+                    row gap=8 align-items="center"
                       text "License Key" font-size=13 flex=1
                       text license.maskedKey font-size=13 color="-exact-secondary-label" testId="license-masked-key"
+                      if license.tier != "free"
+                        button press=replaceLicense disabled=(licenseReplacing or licenseBusy) testId="license-replace"
+                          text "Replace License Key…"
                     if license.rejected
                       row gap=6 align-items="center"
                         image "symbol:sf/exclamationmark.triangle.fill" width=14 height=14 aria-hidden=true color="-exact-system-orange"
                         text "Polar no longer accepts this License Key. The plan may have ended or been refunded, or this Mac was removed in the customer portal." font-size=13 color="-exact-system-orange" flex=1 testId="license-rejected"
+                        if license.rejectedPro
+                          button press=openPolar("portal") testId="license-rejected-portal"
+                            text "Open Portal"
                     if license.offlineUntil != ""
                       row
                         column gap=2 flex=1 min-width=0
@@ -4266,10 +4339,25 @@ component Dashflow
                           text licenseResult font-size=11 color="-exact-secondary-label" testId="license-check-result"
                       text license.lastCheck font-size=13 color="-exact-secondary-label" testId="license-last-check"
                       if license.rejected
-                        button press=reactivateLicense disabled=(pending(licenseActivated) or pending(licenseChecked)) testId="license-reactivate"
+                        button press=reactivateLicense disabled=(licenseBusy or pending(licenseChecked)) testId="license-reactivate"
                           text "Activate Again"
-                      button press=checkLicenseNow disabled=(pending(licenseChecked) or pending(licenseActivated)) testId="license-check"
+                      button press=checkLicenseNow disabled=(pending(licenseChecked) or licenseBusy) testId="license-check"
                         text (pending(licenseChecked) ? "Checking…" : "Check Now")
+                    row gap=8 align-items="center"
+                      column gap=2 flex=1 min-width=0
+                        text "This Mac" font-size=13
+                        if licenseRemoveError != ""
+                          text licenseRemoveError font-size=11 color="-exact-system-orange" testId="license-remove-error"
+                      if pending(licenseRemoved)
+                        progress width=16 height=16 aria-label="Removing"
+                      button press=askRemoveLicense disabled=licenseBusy testId="license-remove"
+                        text (pending(licenseRemoved) ? "Removing…" : "Remove This Mac…")
+                  if licenseRemoveError != "" and license.maskedKey == ""
+                    row
+                      text licenseRemoveError font-size=13 color="-exact-system-orange" flex=1 testId="license-remove-error"
+                  if polarError != "" and license.tier != "free"
+                    row
+                      text polarError font-size=12 color="-exact-system-red" flex=1 testId="license-page-error"
                   footer
                     text (license.tier == "self-built" ? "Dashflow built from source needs no License Key and never contacts Polar." : license.tier == "free" ? "Pro Features: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes." : license.tier != "" and not license.unlocked ? "Connect to the internet and check again. Your License Key and this Mac's Activation are kept." : license.tier != "" ? "This Mac uses one of the three Activations of your License Key." : "")
                 if license.tier == "free"
@@ -4283,15 +4371,18 @@ component Dashflow
                         text polarError font-size=12 color="-exact-system-red" flex=1 testId="license-offers-error"
                     footer
                       text "Checkout opens in your browser. Polar handles the payment and sends you the License Key."
-                if license.tier == "free"
+                if license.tier == "free" or licenseReplacing
                   section
                     header
-                      text "License Key"
+                      text (license.tier == "free" ? "License Key" : "Replace License Key")
                     row gap=8 align-items="center"
                       input value=licenseKey input=setLicenseKey submit=activateLicense disabled=pending(licenseActivated) placeholder="Paste your License Key" aria-label="License Key" appearance="none" text-align="left" font-size=13 height=24 padding="2px 6px" box-sizing="border-box" border-radius=6 border="1px solid light-dark(#0000001f,#ffffff26)" background-color="light-dark(#ffffff,#ffffff0d)" flex=1 min-width=0 testId="license-key"
                       if pending(licenseActivated)
                         progress width=16 height=16 aria-label="Activating"
-                      button press=activateLicense disabled=(licenseKey.trim() == "" or pending(licenseActivated)) testId="license-activate"
+                      if license.tier != "free"
+                        button press=cancelReplaceLicense disabled=licenseBusy testId="license-replace-cancel"
+                          text "Cancel"
+                      button press=activateLicense disabled=(licenseKey.trim() == "" or licenseBusy) testId="license-activate"
                         text (pending(licenseActivated) ? "Activating…" : "Activate")
                     if licenseError != ""
                       row gap=6 align-items="center"
@@ -4301,7 +4392,7 @@ component Dashflow
                           button press=openPolar("portal") testId="license-portal"
                             text "Open Portal"
                     footer
-                      text "Activating sends this Mac's name to Polar, so you can recognize it in the customer portal." testId="license-privacy"
+                      text (license.tier == "free" ? "Activating sends this Mac's name to Polar, so you can recognize it in the customer portal." : "Your current license stays until the new License Key is active. Activating sends this Mac's name to Polar, so you can recognize it in the customer portal.") testId="license-privacy"
               else if settingsTab == "Permissions"
                 section
                   header
@@ -4350,6 +4441,12 @@ component Dashflow
           text "Cancel"
         button press=confirmDelete commandfor="confirm-note-delete" command="close" destructive=true testId="confirm-note-delete"
           text "Move to Trash"
+      dialog id="confirm-license-remove" role="alertdialog" aria-label="Remove This Mac?"
+        text (license.tier == "pro" ? "Dashflow returns to Free and forgets the License Key. Nothing is deleted, and you can activate this Mac again. Your subscription keeps running." : "Dashflow returns to Free and forgets the License Key. Nothing is deleted, and you can activate this Mac again.")
+        button commandfor="confirm-license-remove" command="close" testId="cancel-license-remove"
+          text "Cancel"
+        button press=removeLicense commandfor="confirm-license-remove" command="close" destructive=true testId="confirm-license-remove"
+          text "Remove This Mac"
       dialog id="confirm-settings-file" role="alertdialog" aria-label="Import the existing settings file?"
         h2 "Import the existing settings file?"
         text `${settingsFile.path} already exists. Import applies its settings here; Replace overwrites it with the current ones.`

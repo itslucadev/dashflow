@@ -1,7 +1,7 @@
 //! The license module: owns the license state and answers the one question the rest of the app may
 //! ask, whether the Pro Features are unlocked. Terms: GLOSSARY.md, "Licensing". Decisions: ADR 0001-0003.
 use super::{
-    clock,
+    clock, keychain,
     polar::{self, Verdict},
 };
 use exact_runner::{Answer, Native, Outcome, Store, Value};
@@ -101,7 +101,7 @@ const DAY: i64 = 24 * HOUR;
 pub const TOPIC: &str = "license.unlocked";
 
 /// What a License Key unlocks.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Tier {
     Pro,
     Lifetime,
@@ -124,7 +124,25 @@ struct Activation {
     id: String,
 }
 
+impl Activation {
+    fn read(json: &serde_json::Value) -> Option<Activation> {
+        Some(Activation {
+            key: json["key"].as_str()?.into(),
+            id: json["activation"].as_str()?.into(),
+        })
+    }
+
+    fn json(&self) -> serde_json::Value {
+        serde_json::json!({ "key": self.key, "activation": self.id })
+    }
+
+    fn release(&self) -> exact_runner::Request {
+        polar::deactivate(&self.key, &self.id)
+    }
+}
+
 /// The stored license.
+#[derive(Clone)]
 struct License {
     activation: Activation,
     tier: Tier,
@@ -134,6 +152,12 @@ struct License {
     rejected: bool,
     /// The notice about that rejection has not been on screen yet.
     unannounced: bool,
+    /// Activations this Mac no longer needs since its key was replaced, until Polar has released them.
+    /// Stored with the license that replaced them, so quitting in between loses none.
+    leftovers: Vec<Activation>,
+    /// Dashflow Pro was replaced by Lifetime, and the customer has not closed the reminder that the
+    /// subscription must be cancelled separately.
+    cancel_pro: bool,
 }
 
 impl License {
@@ -144,23 +168,40 @@ impl License {
             checked: clock::now_ms(),
             rejected: false,
             unannounced: false,
+            leftovers: vec![],
+            cancel_pro: false,
         }
+    }
+
+    /// The license that takes the place of `old`: whatever other Activation this Mac had is left over.
+    fn replacing(mut self, old: Option<&License>) -> License {
+        if let Some(old) = old {
+            let others = old.leftovers.iter().chain([&old.activation]);
+            self.leftovers = others.filter(|a| **a != self.activation).cloned().collect();
+            self.cancel_pro =
+                self.tier == Tier::Lifetime && (old.tier == Tier::Pro || old.cancel_pro);
+        }
+        self
     }
 
     fn read(text: &str) -> Option<License> {
         let json: serde_json::Value = serde_json::from_str(text).ok()?;
         let tier = json["tier"].as_str()?;
+        let leftovers = json["leftovers"].as_array();
         Some(License {
-            activation: Activation {
-                key: json["key"].as_str()?.into(),
-                id: json["activation"].as_str()?.into(),
-            },
+            activation: Activation::read(&json)?,
             tier: [Tier::Pro, Tier::Lifetime]
                 .into_iter()
                 .find(|t| t.name() == tier)?,
             checked: json["checked"].as_i64()?,
             rejected: json["rejected"] == true,
             unannounced: json["unannounced"] == true,
+            leftovers: leftovers
+                .into_iter()
+                .flatten()
+                .filter_map(Activation::read)
+                .collect(),
+            cancel_pro: json["cancel_pro"] == true,
         })
     }
 
@@ -172,6 +213,8 @@ impl License {
             "checked": self.checked,
             "rejected": self.rejected,
             "unannounced": self.unannounced,
+            "leftovers": self.leftovers.iter().map(Activation::json).collect::<Vec<_>>(),
+            "cancel_pro": self.cancel_pro,
         })
         .to_string()
     }
@@ -198,11 +241,12 @@ impl License {
 
 /// What the next answer to the `activateLicense` mutation is about.
 enum Step {
-    /// The stored key was entered again: whether Polar accepts its Activation, before using another one.
+    /// This Mac has an Activation of the key: whether Polar accepts it, before using another one.
     Confirm(Activation),
     Activate(String),
-    /// The Activation of a benefit Dashflow does not know is being given back.
-    Release,
+    /// The new Activation is of no use, so it is being given back: what to tell once Polar has released
+    /// it, and what if Polar has not.
+    GiveBack(&'static str, &'static str),
 }
 
 /// Everything about the license in memory: services on other threads ask `unlocked` without the store.
@@ -214,6 +258,13 @@ struct State {
     /// What the check in flight is about.
     checking: Option<Activation>,
     step: Option<Step>,
+    /// `removeLicense` waits for Polar.
+    removing: bool,
+    /// The leftover Activation Polar is asked to release.
+    releasing: Option<Activation>,
+    /// When a release was last tried in this launch, and whether that gave no verdict.
+    release_tried: Option<i64>,
+    release_failed: bool,
     /// The last `unlocked()` the rest of the app was told.
     told: bool,
 }
@@ -232,30 +283,54 @@ impl State {
             unanswered: false,
             checking: None,
             step: None,
+            removing: false,
+            releasing: None,
+            release_tried: None,
+            release_failed: false,
             told,
         }
     }
 
-    /// Whether a background check is due: at launch, then by the time since the last one. A clock that
-    /// was set back counts as due.
+    /// Whether a background check is due: at launch, then by the time since the last one.
     fn due(&self) -> bool {
         let wait = if self.unanswered {
             RETRY_AFTER
         } else {
             CHECK_EVERY
         };
-        self.license.is_some()
+        self.license.is_some() && !self.busy() && passed(self.asked, wait)
+    }
+
+    /// Whether the license is being activated, replaced or removed. Nothing else starts meanwhile.
+    fn busy(&self) -> bool {
+        self.step.is_some() || self.removing
+    }
+
+    /// Whether a leftover Activation is to be released: at once, at the next launch if Dashflow quit in
+    /// between, and an hour after each try without a verdict.
+    fn release_due(&self) -> bool {
+        !self.busy()
+            && self.releasing.is_none()
             && self
-                .asked
-                .is_none_or(|asked| !(0..wait).contains(&(clock::now_ms() - asked)))
+                .license
+                .as_ref()
+                .is_some_and(|l| !l.leftovers.is_empty())
+            && passed(self.release_tried, RETRY_AFTER)
     }
 
     /// Takes over a license Polar has just confirmed.
     fn confirmed(&mut self, license: License) {
         self.asked = Some(license.checked);
         self.unanswered = false;
+        self.release_tried = None;
+        self.release_failed = false;
         self.license = Some(license);
     }
+}
+
+/// Whether `wait` has passed since `then`; a clock that was set back counts as passed.
+fn passed(then: Option<i64>, wait: i64) -> bool {
+    then.is_none_or(|then| !(0..wait).contains(&(clock::now_ms() - then)))
 }
 
 /// Reads the stored license. Once per launch, before any source answers, so none sees the wrong state.
@@ -313,6 +388,10 @@ pub fn status(native: &Native) -> Value {
         Value::Number(days_left as f64),
         Value::Bool(license.is_some_and(|l| l.unannounced)),
         Value::Bool(state.due()),
+        Value::Bool(license.is_some_and(|l| l.rejected && l.tier == Tier::Pro)),
+        Value::Bool(license.is_some_and(|l| l.cancel_pro)),
+        Value::Bool(state.release_failed && license.is_some_and(|l| !l.leftovers.is_empty())),
+        Value::Bool(state.release_due()),
     ])
 }
 
@@ -375,7 +454,10 @@ pub fn checked(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
     let (message, answered) = match polar::verdict(outcome) {
         Verdict::Success(body) => match body["benefit_id"].as_str().map(polar::tier) {
             Some(Some(tier)) => {
-                *license = License::new(license.activation.clone(), tier);
+                license.tier = tier;
+                license.checked = clock::now_ms();
+                license.rejected = false;
+                license.unannounced = false;
                 ("Polar confirmed your License Key.", true)
             }
             Some(None) => (FOREIGN, false),
@@ -395,7 +477,7 @@ pub fn checked(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
     };
     if answered {
         // Memory stays right if the Keychain refuses; the next check writes again.
-        let _ = store.set(ITEM, &license.text());
+        let _ = keychain::save(store, ITEM, Some(&license.text()));
     }
     state.unanswered = !answered;
     drop(state);
@@ -407,26 +489,45 @@ pub fn checked(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
 pub fn notice_shown(store: &mut Store) {
     if let Some(license) = state().license.as_mut().filter(|l| l.unannounced) {
         license.unannounced = false;
-        let _ = store.set(ITEM, &license.text());
+        let _ = keychain::save(store, ITEM, Some(&license.text()));
     }
 }
 
+/// The customer closed the reminder to cancel the Dashflow Pro subscription.
+pub fn reminder_closed(store: &mut Store) {
+    if let Some(license) = state().license.as_mut().filter(|l| l.cancel_pro) {
+        license.cancel_pro = false;
+        let _ = keychain::save(store, ITEM, Some(&license.text()));
+    }
+}
+
+const BUSY: &str = "Dashflow is still waiting for Polar. Try again in a moment.";
+
 /// Activates this Mac with a pasted License Key, or with the stored one when `pasted` is empty; Polar's
-/// answer arrives in `activated`.
+/// answer arrives in `activated`. Another key replaces the stored one only once it is activated and saved.
 pub fn activate(pasted: &str) -> Answer {
     let mut state = state();
-    let stored = state.license.as_ref().map(|l| l.activation.clone());
-    let key = match (pasted.trim(), &stored) {
-        ("", Some(stored)) => stored.key.clone(),
+    let license = state.license.as_ref();
+    let key = match (pasted.trim(), license) {
+        ("", Some(license)) => license.activation.key.clone(),
         (key, _) => key.into(),
     };
     if !LICENSE_CHECK || key.is_empty() {
         return refused("Enter a License Key.");
     }
-    match stored.filter(|stored| stored.key == key) {
-        Some(stored) => {
-            let request = polar::validate(&stored.key, &stored.id);
-            state.step = Some(Step::Confirm(stored));
+    if state.removing {
+        return refused(BUSY);
+    }
+    // The stored key, or one replaced earlier whose Activation Polar has not released yet.
+    let known = license
+        .into_iter()
+        .flat_map(|l| [&l.activation].into_iter().chain(&l.leftovers))
+        .find(|a| a.key == key && Some(*a) != state.releasing.as_ref())
+        .cloned();
+    match known {
+        Some(known) => {
+            let request = polar::validate(&known.key, &known.id);
+            state.step = Some(Step::Confirm(known));
             Answer::Later(request)
         }
         None => start(&mut state, key),
@@ -444,12 +545,17 @@ fn start(state: &mut State, key: String) -> Answer {
 pub fn activated(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
     let mut state = state();
     let step = state.step.take();
-    let verdict = polar::verdict(outcome);
-    let (activation, tier) = match (step, verdict) {
-        (Some(Step::Release), _) => return refused(FOREIGN),
+    if let Some(Step::GiveBack(released, kept)) = step {
+        let kept_by_polar = polar::released(outcome).is_err();
+        return reply(if kept_by_polar { kept } else { released }, kept_by_polar);
+    }
+    // Whether this Mac used the Activation before, so that it is not given back.
+    let mut known = false;
+    let (activation, tier) = match (step, polar::verdict(outcome)) {
         // This Mac's Activation is gone, so the key needs a new one.
         (Some(Step::Confirm(stored)), Verdict::NotFound) => return start(&mut state, stored.key),
         (Some(Step::Confirm(stored)), Verdict::Success(body)) => {
+            known = true;
             match body["benefit_id"].as_str().map(polar::tier) {
                 Some(Some(tier)) => (stored, tier),
                 Some(None) => return refused(FOREIGN),
@@ -463,11 +569,11 @@ pub fn activated(store: &mut Store, native: &Native, outcome: Outcome) -> Answer
             ) else {
                 return refused(UNCLEAR);
             };
+            let activation = Activation { key, id: id.into() };
             let Some(tier) = polar::tier(benefit) else {
-                state.step = Some(Step::Release);
-                return Answer::Later(polar::deactivate(&key, id));
+                return give_back(&mut state, &activation, FOREIGN, FOREIGN);
             };
-            (Activation { key, id: id.into() }, tier)
+            (activation, tier)
         }
         (_, Verdict::NotFound) => {
             return refused(
@@ -492,21 +598,151 @@ pub fn activated(store: &mut Store, native: &Native, outcome: Outcome) -> Answer
         }
         (_, Verdict::Success(_) | Verdict::Unclear) => return refused(UNCLEAR),
     };
-    let new = License::new(activation, tier);
-    if store.set(ITEM, &new.text()).is_err() {
-        return refused("The License Key couldn't be saved on this Mac.");
+    let old = state.license.as_ref();
+    // Entered again although it works: most likely the wrong key was pasted.
+    let same = old.is_some_and(|l| l.activation == activation && l.unlocks());
+    let new = License::new(activation, tier).replacing(old);
+    if keychain::save(store, ITEM, Some(&new.text())).is_err() {
+        // What was saved before is still right; a refused save may have cost it its place.
+        if let Some(old) = old {
+            let _ = keychain::save(store, ITEM, Some(&old.text()));
+        }
+        if known {
+            return refused(UNSAVED);
+        }
+        return give_back(&mut state, &new.activation, UNSAVED, UNSAVED_BUT_ACTIVE);
     }
     state.confirmed(new);
     drop(state);
     announce(native);
-    reply("", false)
+    reply(
+        if same {
+            "This Mac already uses this License Key."
+        } else {
+            ""
+        },
+        false,
+    )
+}
+
+const UNSAVED: &str = "The License Key couldn't be saved on this Mac, so nothing has changed.";
+const UNSAVED_BUT_ACTIVE: &str = "The License Key couldn't be saved on this Mac, but Polar counts this Mac as active. Remove it in the customer portal.";
+
+/// Releases an Activation that was just made and cannot be used, then tells `released`, or `kept` if
+/// Polar did not release it.
+fn give_back(
+    state: &mut State,
+    activation: &Activation,
+    released: &'static str,
+    kept: &'static str,
+) -> Answer {
+    state.step = Some(Step::GiveBack(released, kept));
+    Answer::Later(activation.release())
+}
+
+/// Asks Polar to release this Mac's Activation, whatever state the license is in, and the leftover ones
+/// first; the answers arrive in `removed`.
+pub fn remove() -> Answer {
+    let mut state = state();
+    if state.busy() {
+        return refused(BUSY);
+    }
+    let Some(license) = &state.license else {
+        return reply("", false);
+    };
+    let request = license.leftovers.first().unwrap_or(&license.activation);
+    let request = request.release();
+    state.removing = true;
+    Answer::Later(request)
+}
+
+/// Reads Polar's answer to `remove`. Once nothing of this Mac is left at Polar, the License Key is
+/// forgotten; without a verdict the license stays.
+pub fn removed(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
+    let mut state = state();
+    state.removing = false;
+    let Some(license) = &mut state.license else {
+        return reply("", false);
+    };
+    match polar::released(outcome) {
+        Ok(()) => {}
+        Err(Verdict::Unreachable) => {
+            return refused(
+                "Dashflow couldn't reach Polar. Removing this Mac needs an internet connection.",
+            );
+        }
+        Err(_) => {
+            return refused(
+                "Polar couldn't answer. This Mac wasn't removed, so try again in a few minutes.",
+            );
+        }
+    }
+    if !license.leftovers.is_empty() {
+        license.leftovers.remove(0);
+        let _ = keychain::save(store, ITEM, Some(&license.text()));
+        drop(state);
+        return remove();
+    }
+    let forgotten = keychain::save(store, ITEM, None);
+    state.license = None;
+    drop(state);
+    announce(native);
+    reply(
+        match forgotten {
+            Ok(()) => "",
+            Err(_) => {
+                "This Mac was removed, but the License Key couldn't be deleted from the Keychain."
+            }
+        },
+        false,
+    )
+}
+
+/// Asks Polar to release what a replaced License Key left over: when that is due, or `by_hand` whenever
+/// there is something left. The answer arrives in `released`.
+pub fn release(by_hand: bool) -> Answer {
+    let mut state = state();
+    if state.busy() || state.releasing.is_some() || !(by_hand || state.release_due()) {
+        return reply("", false);
+    }
+    release_next(&mut state)
+}
+
+fn release_next(state: &mut State) -> Answer {
+    let next = state.license.as_ref().and_then(|l| l.leftovers.first());
+    let Some(next) = next.cloned() else {
+        return reply("", false);
+    };
+    let request = next.release();
+    state.release_tried = Some(clock::now_ms());
+    state.releasing = Some(next);
+    Answer::Later(request)
+}
+
+/// Reads Polar's answer to `release`. The new license is not affected by it.
+pub fn released(store: &mut Store, outcome: Outcome) -> Answer {
+    let mut state = state();
+    let about = state.releasing.take();
+    state.release_failed = polar::released(outcome).is_err();
+    if state.release_failed {
+        return reply("", false);
+    }
+    if let Some(license) = &mut state.license {
+        license.leftovers.retain(|a| Some(a) != about.as_ref());
+        // If the Keychain refuses, the next launch asks again and Polar no longer knows the Activation.
+        let _ = keychain::save(store, ITEM, Some(&license.text()));
+    }
+    if state.busy() {
+        return reply("", false);
+    }
+    release_next(&mut state)
 }
 
 fn refused(message: &str) -> Answer {
     reply(message, false)
 }
 
-/// The view's `LicenseReply`: why nothing changed ("" when it worked), and whether the portal helps.
+/// The view's `LicenseReply`: what to tell ("" when it simply worked), and whether the portal helps.
 fn reply(message: &str, portal: bool) -> Answer {
     Answer::Now(Value::record(vec![
         Value::str(message),

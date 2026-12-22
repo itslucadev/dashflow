@@ -1,0 +1,635 @@
+// Runs against an Official Build beside the Polar stand-in (scripts/e2e.sh): a customer manages the license
+// from the License tab. Whether an Activation is in use is Polar's side of it, asked with `expect-activations`.
+
+test "License: Remove This Mac asks first, then releases the Activation and forgets the License Key"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000REMV0031"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000REMV0031", "count": 1}
+  tap "license-remove"
+  tap "cancel-license-remove"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 0}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "success", "hold": true}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  expect text "license-remove" == "Removing…"
+  expect disabled "license-remove"
+  expect disabled "license-replace"
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect state license.unlocked == false
+  expect tree missing "license-masked-key"
+  expect tree missing "license-remove"
+  expect tree missing "license-rejected"
+  expect tree has "license-offers"
+  expect text "license-key" == ""
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000REMV0031", "count": 0}
+  type "tinycast-settings" key "Escape"
+  reload
+  clock data
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect tree missing "license-masked-key"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 0}
+
+test "License: Remove This Mac changes nothing until Polar has released the Activation"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000STAY0032"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "no-connection"}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  expect text "license-remove-error" == "Dashflow couldn't reach Polar. Removing this Mac needs an internet connection."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-AY0032"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "server-error"}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  expect text "license-remove-error" == "Polar couldn't answer. This Mac wasn't removed, so try again in a few minutes."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-AY0032"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "rate-limited"}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  expect text "license-remove-error" == "Polar couldn't answer. This Mac wasn't removed, so try again in a few minutes."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-AY0032"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "foreign-not-found"}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  expect text "license-remove-error" == "Polar couldn't answer. This Mac wasn't removed, so try again in a few minutes."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-AY0032"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "malformed"}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  expect text "license-remove-error" == "Polar couldn't answer. This Mac wasn't removed, so try again in a few minutes."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-AY0032"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000STAY0032", "count": 1}
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect tree missing "license-remove-error"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "not-found"}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect state license.unlocked == false
+  expect tree missing "license-masked-key"
+  expect tree missing "license-remove-error"
+
+test "License: Remove This Mac works for a rejected License Key and after Offline Grace ended"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000RJCT0033"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  tap "license-check"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect tree has "license-rejected"
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect tree missing "license-masked-key"
+  expect tree missing "license-rejected"
+  expect tree missing "license-remove"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000RJCT0033", "count": 0}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000LOCK0034"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  clock +61000
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == false
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect tree missing "license-masked-key"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000LOCK0034", "count": 0}
+
+test "License: Manage Subscription leads to the customer portal, for Dashflow Pro only"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect tree missing "license-manage"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000PORT0035"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-manage" == "Manage Subscription"
+  tap "license-manage"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox.polar.sh/dashflow-inc/portal"]}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  clock +61000
+  clock data
+  expect state license.unlocked == false
+  tap "license-manage"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox.polar.sh/dashflow-inc/portal", "https://sandbox.polar.sh/dashflow-inc/portal"]}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  tap "license-check"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect tree missing "license-manage"
+  tap "license-rejected-portal"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox.polar.sh/dashflow-inc/portal", "https://sandbox.polar.sh/dashflow-inc/portal", "https://sandbox.polar.sh/dashflow-inc/portal"]}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "success-lifetime"}
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000PORT0036"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Pro Lifetime"
+  expect tree missing "license-manage"
+  tap "license-check"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect tree has "license-rejected"
+  expect tree missing "license-rejected-portal"
+
+test "License: replacing Dashflow Pro by Lifetime activates first, then releases, and reminds of the subscription"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000OLDP0037"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect tree missing "license-key"
+  tap "license-replace"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "success-lifetime", "hold": true}
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000NEWL0038"
+  tap "license-activate"
+  expect text "license-activate" == "Activating…"
+  expect disabled "license-remove"
+  expect disabled "license-replace-cancel"
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-DP0037"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 0}
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Pro Lifetime"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-WL0038"
+  expect tree missing "license-key"
+  expect tree missing "license-leftover"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000OLDP0037", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000NEWL0038", "count": 1}
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 1}
+  expect text "license-reminder" == "Dashflow Pro Lifetime doesn't cancel your Dashflow Pro subscription. Cancel it separately in the customer portal, or it renews."
+  tap "license-reminder-portal"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox.polar.sh/dashflow-inc/portal"]}
+  tap "license-check"
+  clock data
+  expect tree has "license-reminder"
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Dashflow Pro Lifetime"
+  expect text "license-reminder" == "Dashflow Pro Lifetime doesn't cancel your Dashflow Pro subscription. Cancel it separately in the customer portal, or it renews."
+  tap "license-reminder-close"
+  clock data
+  expect tree missing "license-reminder"
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Dashflow Pro Lifetime"
+  expect tree missing "license-reminder"
+
+test "License: a new License Key that cannot be activated leaves the old license as it is"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000KEPT0039"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000BADK0040"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "not-found"}
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-error" == "Polar doesn't know this License Key. Check that you pasted all of it."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-PT0039"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "limit-reached"}
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-error" == "This License Key is already active on three Macs. Remove one in the customer portal, then try again."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-PT0039"
+  tap "license-portal"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox.polar.sh/dashflow-inc/portal"]}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "no-connection"}
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-error" == "Dashflow couldn't reach Polar. Activating needs an internet connection."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-PT0039"
+  tap "license-replace-cancel"
+  expect tree missing "license-key"
+  expect tree missing "license-error"
+  tap "license-replace"
+  expect text "license-key" == ""
+  expect tree missing "license-error"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000KEPT0039", "count": 1}
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-PT0039"
+  expect tree missing "license-reminder"
+  expect tree missing "license-leftover"
+
+test "License: the License Key this Mac already uses is not replaced by itself"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SELF0041"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SELF0041"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-error" == "This Mac already uses this License Key."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 1}
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000SELF0041", "count": 1}
+
+test "License: a failed release keeps the new license and points to the portal until it worked"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000LEFT0042"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "no-connection"}
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000NEXT0043"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect text "license-masked-key" == "****-XT0043"
+  expect text "license-leftover" == "Polar couldn't release this Mac from your previous License Key. Dashflow keeps trying, or you can remove it in the customer portal."
+  tap "license-leftover-portal"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox.polar.sh/dashflow-inc/portal"]}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000LEFT0042", "count": 1}
+  type "tinycast-settings" key "Escape"
+  reload
+  clock data
+  clock +350 real
+  clock data
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-masked-key" == "****-XT0043"
+  expect tree has "license-leftover"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 2}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "success"}
+  request POST "http://127.0.0.1:47321/control/clock" {"minutes": 59}
+  clock +61000
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 2}
+  request POST "http://127.0.0.1:47321/control/clock" {"minutes": 61}
+  clock +61000
+  clock data
+  clock +10
+  clock data
+  expect tree missing "license-leftover"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000LEFT0042", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000NEXT0043", "count": 1}
+  expect text "license-tier" == "Dashflow Pro"
+
+test "License: quitting between activation and release still releases the old Activation"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000QUIT0044"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "no-connection", "hold": true}
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000OPEN0045"
+  tap "license-activate"
+  clock +500 real
+  clock +10
+  clock +200 real
+  expect text "license-masked-key" == "****-EN0045"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 1}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000QUIT0044", "count": 1}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "success"}
+  type "tinycast-settings" key "Escape"
+  reload
+  clock data
+  clock +350 real
+  clock data
+  request POST "http://127.0.0.1:47321/control/release"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-masked-key" == "****-EN0045"
+  expect tree missing "license-leftover"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000QUIT0044", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000OPEN0045", "count": 1}
+
+test "License: a background check that answers meanwhile changes neither a new license nor a removal"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000CHKA0046"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  tap "license-replace"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked", "hold": true}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  clock +61000
+  clock +200 real
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 1}
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000CHKB0047"
+  tap "license-activate"
+  clock +500 real
+  clock +10
+  clock +300 real
+  expect text "license-masked-key" == "****-KB0047"
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect tree missing "license-rejected"
+  expect text "license-masked-key" == "****-KB0047"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000CHKA0046", "count": 0}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 50}
+  clock +61000
+  clock +200 real
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 2}
+  tap "license-remove"
+  tap "confirm-license-remove"
+  clock +500 real
+  expect text "license-tier" == "Dashflow Free"
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect tree missing "license-masked-key"
+  expect tree missing "license-rejected"
+  tap "settings-General"
+  clock data
+  expect tree missing "license-notice"
+
+test "License: a new license this Mac cannot save gives its Activation back and leaves the old one"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SAFE0048"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/keychain" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000SAFE0048", "locked": true}
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000LOST0049"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-error" == "The License Key couldn't be saved on this Mac, so nothing has changed."
+  expect tree missing "license-portal"
+  expect text "license-masked-key" == "****-FE0048"
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000LOST0049", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000SAFE0048", "count": 1}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "no-connection"}
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-error" == "The License Key couldn't be saved on this Mac, but Polar counts this Mac as active. Remove it in the customer portal."
+  expect tree has "license-portal"
+  request POST "http://127.0.0.1:47321/control/keychain" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000SAFE0048", "locked": false}
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-masked-key" == "****-FE0048"
+  expect text "license-tier" == "Dashflow Pro"
+
+test "License: going back to a License Key that was not released yet uses no second Activation"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000BACK0050"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "no-connection", "times": 1}
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000AWAY0051"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect tree has "license-leftover"
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000BACK0050"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect text "license-masked-key" == "****-CK0050"
+  expect text "license-tier" == "Dashflow Pro"
+  expect tree missing "license-leftover"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000BACK0050", "count": 1}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000AWAY0051", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 2}
