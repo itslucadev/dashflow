@@ -349,9 +349,15 @@ const UNPINNED_LIMIT: i64 = 2000;
 /// The newest clips a read of the history returns.
 const SHOWN: usize = 60;
 
-/// Whether clip `c` matches the search text `?2`.
+/// Whether clip `c` matches the search text `?2`. `?1` is the pinboard and `?3` whether the search also
+/// looks inside images and PDFs, which needs the Pro Features: without them their stored text is kept,
+/// but not read.
 const MATCHES: &str = "(?2='' OR instr(lower(c.title||' '||c.text||' '||c.kind||' '||c.language||' '||c.color||' '||c.source),lower(?2))>0
-     OR instr(lower(COALESCE((SELECT text FROM clip_text WHERE clip=c.id),'')),lower(?2))>0)";
+     OR (?3 AND instr(lower(COALESCE((SELECT text FROM clip_text WHERE clip=c.id),'')),lower(?2))>0))";
+
+/// Whether clip `c` is on the pinboard `?1`; every clip is in the history.
+const ON_BOARD: &str =
+    "(?1='clipboard' OR EXISTS(SELECT 1 FROM pins WHERE clip=c.id AND board=?1))";
 
 /// The clipboard history holds the clips captured after this moment: the last 24 hours in Dashflow
 /// Free, every clip with the Pro Features. Older clips stay stored, and a pinned one stays on its
@@ -1499,7 +1505,8 @@ impl Clipboard {
 
     /// Hands the newest image and PDF clips without extracted text to a background batch, which
     /// also backfills history from before text extraction existed. Clips from apps that are
-    /// excluded now are left alone, and so is everything while the clipboard module is off.
+    /// excluded now are left alone, and so is everything while the clipboard module is off or the
+    /// Pro Features are locked.
     fn schedule_text(&mut self, excluded: &str, native: &Native) -> Result<(), String> {
         let bundles: Vec<&str> = excluded
             .split([',', '\n'])
@@ -1552,7 +1559,8 @@ impl Clipboard {
         Ok(())
     }
 
-    /// The view's `ClipboardSnapshot`: the newest matches, no notice, and whether older ones are hidden.
+    /// The view's `ClipboardSnapshot`: the newest matches, no notice, and what Dashflow Free left out of
+    /// them: older matches, and the text inside images and PDFs.
     pub fn history(
         &mut self,
         query: &str,
@@ -1567,7 +1575,9 @@ impl Clipboard {
         // Checked before storing: an idle worker has already pushed every result.
         let idle = !ocr::busy();
         self.store_text()?;
-        if idle && ocr::enabled() {
+        // Asked on every read, so a batch that was running when Pro ended is the last one.
+        let inside = super::license::unlocked();
+        if idle && inside && ocr::enabled() {
             self.schedule_text(excluded, native)?;
         }
         let db = self.db()?;
@@ -1584,9 +1594,7 @@ impl Clipboard {
             i64::MIN
         };
         let mut stmt = db.prepare(&format!("WITH hits AS MATERIALIZED (SELECT c.id FROM clips c
-                WHERE c.captured>?3
-                AND (?1='clipboard' OR EXISTS(SELECT 1 FROM pins WHERE clip=c.id AND board=?1))
-                AND {MATCHES}
+                WHERE c.captured>?4 AND {ON_BOARD} AND {MATCHES}
                 ORDER BY c.captured DESC,c.id DESC LIMIT {SHOWN})
                 SELECT c.id,c.captured,c.kind,c.text,c.preview,c.source,c.icon,c.title,c.language,c.pages,c.width,c.height,c.color,
                 COALESCE((SELECT SUM(length(data)) FROM clip_reps WHERE clip=c.id),length(c.data)),
@@ -1601,7 +1609,7 @@ impl Clipboard {
                 ORDER BY c.captured DESC,c.id DESC")).map_err(|e|e.to_string())?;
         let mut unfetched: Vec<String> = Vec::new();
         let rows = stmt
-            .query_map(params![board, query, start], |r| {
+            .query_map(params![board, query, inside, start], |r| {
                 let id: i64 = r.get(0)?;
                 let captured: i64 = r.get(1)?;
                 let kind: String = r.get(2)?;
@@ -1767,9 +1775,22 @@ impl Clipboard {
             && db
                 .query_row(
                     &format!(
-                        "SELECT EXISTS(SELECT 1 FROM clips c WHERE c.captured<=?1 AND {MATCHES})"
+                        "SELECT EXISTS(SELECT 1 FROM clips c WHERE c.captured<=?4 AND {ON_BOARD} AND {MATCHES})"
                     ),
-                    params![start, query],
+                    params![board, query, inside, start],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+        // An image or PDF of any age that the search did not find, whether or not its text would match.
+        let unsearched = !inside
+            && !query.is_empty()
+            && entries.len() < SHOWN
+            && db
+                .query_row(
+                    &format!(
+                        "SELECT EXISTS(SELECT 1 FROM clips c WHERE c.kind IN ('Image','PDF') AND {ON_BOARD} AND NOT {MATCHES})"
+                    ),
+                    params![board, query, inside],
                     |r| r.get(0),
                 )
                 .map_err(|e| e.to_string())?;
@@ -1777,6 +1798,7 @@ impl Clipboard {
             Value::list(entries),
             Value::str(""),
             Value::Bool(hidden),
+            Value::Bool(unsearched),
         ]))
     }
 

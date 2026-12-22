@@ -18,6 +18,7 @@
 //       "benefit": another benefit ID in a success, such as one Dashflow does not know
 //   /control/release                                 sends every answer held back, waiting for the first one
 //   /control/clock {"days", "hours", "minutes"}      how far the test clock runs ahead of the wall clock
+//   /control/copy {"kind": "image" | "pdf", "text"}   puts an image or PDF that shows the text on the pasteboard
 //   /control/expect-mac-name                         409 unless this Mac's name labels every activate call
 //   /control/expect-calls {"count", "to"}            409 with the call log unless exactly that many calls came
 //   /control/expect-opened {"urls"}                  409 unless exactly these links were opened, in this order
@@ -37,6 +38,7 @@ import {
 } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 
 const { values: options } = parseArgs({
@@ -230,6 +232,16 @@ const CONTROLS = {
       return refuse("days, hours and minutes are numbers");
     }
     writeFileSync(options.clock, `${ahead}`);
+    return { status: 204 };
+  },
+  copy({ kind, text }) {
+    if (!["image", "pdf"].includes(kind) || !text) {
+      return refuse("kind is image or pdf, and text is required");
+    }
+    const tool = fileURLToPath(
+      new URL("copy-text-fixture.swift", import.meta.url)
+    );
+    execFileSync("swift", [tool, kind, text]);
     return { status: 204 };
   },
   "expect-calls"({ count, to }) {
