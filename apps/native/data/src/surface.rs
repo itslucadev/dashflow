@@ -324,7 +324,8 @@ impl Surface {
                     | NSWindowStyleMask::Resizable,
             );
             window.setTitleVisibility(NSWindowTitleVisibility::Visible);
-            window.setTitlebarAppearsTransparent(false);
+            // An opaque titlebar would cut the full-height sidebar off below the toolbar.
+            window.setTitlebarAppearsTransparent(true);
             window.setLevel(0);
             window.setOpaque(true);
             window.setBackgroundColor(Some(&NSColor::windowBackgroundColor()));

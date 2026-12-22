@@ -3511,7 +3511,8 @@ component Dashflow
               button press=nextSettings disabled=(settingsForward.length == 0) testId="settings-forward" toolbarPlacement="navigation" aria-label="Forward" width=28 height=28 border="none" background-color="transparent"
                 image "symbol:forward-chevron" width=13 height=13
               h1 settingsTab font-size=15 font-weight=600 flex=1
-            list id="settings-form" testId="settings-form" appearance="auto" listStyle="inset-grouped" margin-top=-10 flex=1 min-height=0
+            // It scrolls under the bottom of the toolbar and fades out there.
+            list id="settings-form" testId="settings-form" appearance="auto" listStyle="inset-grouped" margin-top=-10 flex=1 min-height=0 mask-image="linear-gradient(to bottom, transparent, black 16px)"
               if licenseNoticeOn and settingsTab != "License"
                 section
                   header
