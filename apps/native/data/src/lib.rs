@@ -440,8 +440,12 @@ impl DataSource for Dashflow {
                     },
                     &self.announce,
                 ) {
-                    Ok(entries) => Value::record(vec![entries, Value::str("")]),
-                    Err(error) => Value::record(vec![Value::list(vec![]), Value::str(&error)]),
+                    Ok(snapshot) => snapshot,
+                    Err(error) => Value::record(vec![
+                        Value::list(vec![]),
+                        Value::str(&error),
+                        Value::Bool(false),
+                    ]),
                 }
             }
             #[cfg(target_os = "macos")]

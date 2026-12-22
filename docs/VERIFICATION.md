@@ -145,7 +145,7 @@ sh scripts/e2e.sh self-built               # one of them
 sh scripts/e2e.sh official
 ```
 
-`scripts/e2e.sh` runs the app twice: as a Self-Built Version (every scenario but the license ones, log `.exact/artifacts/e2e.log`) and as an Official Build (`license.test.contract`, log `.exact/artifacts/e2e-official.log`), each in its own target directory. It saves the pasteboard first and restores it afterwards. Name a new test file in the script, or it does not run. Plain `bun exact.mjs test macos` runs every file on one build and fails the other build's scenarios.
+`scripts/e2e.sh` runs the app twice: as a Self-Built Version (every scenario but the license ones, log `.exact/artifacts/e2e.log`) and as an Official Build (`license.test.contract` and `history-limit.test.contract`, log `.exact/artifacts/e2e-official.log`), each in its own target directory. It saves the pasteboard first and restores it afterwards. Name a new test file in the script, or it does not run. Plain `bun exact.mjs test macos` runs every file on one build and fails the other build's scenarios.
 
 | Setting | Read | Release build |
 | --- | --- | --- |
@@ -176,5 +176,7 @@ request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": []}
 The stand-in counts Activations as Polar does, refuses a request that lacks a required field, names another organization or carries an access token or `Polar-Version`, and can check that this Mac's name is the Activation label (`expect-mac-name`). After the official scenarios the script looks for their License Keys in the exported backup, the settings file and the app's data (`License Key leaks:` in the log).
 
 A test drive keeps secrets in files of its scratch store, never in the Keychain. The real Keychain path is checked by hand, with a throwaway key and bundle ID: `captures/parity/2026-12-22-license-activation/keychain-check.sh`.
+
+In Dashflow Free the clipboard history holds the last 24 hours. The rule is `history_start` in `data/src/clipboard.rs`; reads that show, search, inspect, pin, copy or paste a clip follow it, while capture, retention, sync and backups see every clip. A scenario about older clips therefore activates a License Key first or expects them hidden. `ProMarker` (`pro-marker.contract`) marks whatever Free hides or locks and leads to the License tab.
 
 The stand-in outlives a scenario, so start each one with `reset`. The test clock moves the dates Dashflow reads, not Exact's timers; those follow `clock +N`. The requests of the last run are in `.exact/artifacts/polar-stand-in.jsonl`.

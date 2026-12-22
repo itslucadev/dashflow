@@ -2,7 +2,7 @@
 # Runs the macOS E2E scenarios: `sh scripts/e2e.sh [self-built|official]`, both without an argument.
 # - self-built: the app as anyone builds it, without the license check. All scenarios but the license ones.
 # - official: the app with the license check on (its own target directory, so neither build replaces the
-#   other), talking to a local Polar stand-in. Only license.test.contract.
+#   other), talking to a local Polar stand-in. Only license.test.contract and history-limit.test.contract.
 # Both runs share the stand-in, so the self-built one can prove that it is never asked, and its test clock.
 # No link reaches the real browser: the test builds write it to a file the stand-in reads.
 #
@@ -40,7 +40,7 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT TERM
 mkdir -p .exact/artifacts/sync-backup .exact/artifacts/license
-rm -f .exact/artifacts/license/e2e.dashflow
+rm -f .exact/artifacts/license/*.dashflow
 swift tools/preserve-clipboard.swift save "$scratch/pasteboard.json" || exit 1
 pasteboard=$scratch/pasteboard.json
 
@@ -89,7 +89,7 @@ for build in $builds; do
       ;;
     official)
       DASHFLOW_LICENSE_CHECK=1 CARGO_TARGET_DIR="$PWD/target/official" bun exact.mjs test macos \
-        license.test.contract > .exact/artifacts/e2e-official.log 2>&1 || status=1
+        license.test.contract history-limit.test.contract > .exact/artifacts/e2e-official.log 2>&1 || status=1
       license_leaks >> .exact/artifacts/e2e-official.log || status=1
       ;;
     *) echo "unknown build: $build" >&2; exit 2 ;;

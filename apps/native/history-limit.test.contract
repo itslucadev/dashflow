@@ -1,0 +1,223 @@
+// Dashflow Free's 24-hour limit on the clipboard history, against the build with the license check on
+// (scripts/e2e.sh). The stand-in's test clock makes clips old.
+
+test "History limit: Dashflow Free hides clips older than 24 hours, but not on their pinboard"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-LIMIT-PINNED"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-PINNED"
+  type "settings-search" "DASHFLOW-E2E-LIMIT-LOOSE"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-LOOSE"
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock settle
+  tap "pin-links"
+  clock data
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 23}
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clip-1"
+  expect tree has "clip-2"
+  expect tree missing "history-pro"
+  // The same shelf, still open when its clips turn 24 hours old: they can be neither inspected nor pasted.
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  tap "clip-2" contextmenu
+  clock settle
+  tap "inspect-clip"
+  clock data
+  clock +100
+  expect tree missing "clip-inspector"
+  expect tree missing "clip-2"
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 23}
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clip-2"
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  tap "clip-2"
+  clock data
+  expect text "paste-error-text" == "Clips older than 24 hours need Dashflow Pro."
+  expect tree missing "clip-2"
+  // Opened again, the history and its search leave both out; the pinboard and its search keep the pinned one.
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree missing "clip-1"
+  expect tree missing "clip-2"
+  expect tree has "history-pro"
+  type "clip-search" "LIMIT"
+  clock +80
+  clock data
+  expect state clipQuery == "LIMIT"
+  expect tree missing "clip-1"
+  expect tree missing "clip-2"
+  expect tree has "history-pro"
+  type "clip-search" "DASHFLOW-E2E-NOWHERE"
+  clock +80
+  clock data
+  expect text "clipboard-empty" == "No Search Results"
+  expect tree missing "history-pro"
+  type "clip-search" key "Escape"
+  clock settle
+  tap "board-links"
+  clock data
+  expect tree has "clip-1"
+  expect tree missing "clip-2"
+  expect tree missing "history-pro"
+  type "clip-search" "LIMIT"
+  clock +80
+  clock data
+  expect tree has "clip-1"
+  tap "clip-1" contextmenu
+  clock settle
+  tap "inspect-clip"
+  clock data
+  expect tree has "clip-inspector"
+  expect state inspection.rows.0.value == "Text"
+
+test "History limit: the Pro marker leads to the License tab, and unlocking shows the hidden clips at once"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-LIMIT-OLD"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-OLD"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 5}
+  type "settings-search" "DASHFLOW-E2E-LIMIT-NEW"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-NEW"
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clip-2"
+  expect tree missing "clip-1"
+  tap "history-pro"
+  clock data
+  clock +350 real
+  expect text "license-tier" == "Dashflow Free"
+  expect tree has "license-offers"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000HIST0008"
+  tap "license-activate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-NEW"
+  expect state clips.entries.1.text == "DASHFLOW-E2E-LIMIT-OLD"
+  // Escape leads back to the shelf the marker was on.
+  type "tinycast-settings" key "Escape"
+  clock data
+  expect tree has "clip-2"
+  expect tree has "clip-1"
+  expect tree missing "history-pro"
+  type "clip-search" "LIMIT-OLD"
+  clock +80
+  clock data
+  expect tree has "clip-1"
+
+test "History limit: a backup made in Dashflow Free contains the hidden clips"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-LIMIT-SAVED"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-SAVED"
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  type "settings-search" "DASHFLOW-E2E-LIMIT-RECENT"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-RECENT"
+  expect state clips.hidden == true
+  type "settings-search" ""
+  tap "settings-Sync & Backup"
+  clock data
+  tap "export-backup"
+  pick "backup-save" ".exact/artifacts/license/history.dashflow"
+  clock data
+  expect state backupOk == true
+  tap "choose-backup"
+  pick "backup-open" ".exact/artifacts/license/history.dashflow"
+  clock data
+  expect state backupClips == 2
+
+test "History limit: the retention setting keeps applying to hidden clips"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-LIMIT-EXPIRES"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-EXPIRES"
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  // The default retention is a month: still stored after 29 days, gone after 31.
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 29}
+  reload
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree missing "clip-1"
+  expect tree has "history-pro"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  reload
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree missing "clip-1"
+  expect tree missing "history-pro"
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000GONE0009"
+  tap "license-activate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect text "clipboard-empty" == "No Clipboard History"

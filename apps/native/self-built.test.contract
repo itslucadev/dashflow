@@ -24,3 +24,29 @@ test "License: a Self-Built Version has everything unlocked and never asks Polar
   clock data
   expect text "license-tier" == "Self-Built Version"
   request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}
+
+test "History limit: a Self-Built Version shows clips of any age"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-SELF-BUILT-OLD"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-SELF-BUILT-OLD"
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 29}
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clip-1"
+  expect tree missing "history-pro"
+  type "clip-search" "BUILT-OLD"
+  clock +80
+  clock data
+  expect tree has "clip-1"
+  request POST "http://127.0.0.1:47321/control/reset"
