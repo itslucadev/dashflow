@@ -561,6 +561,7 @@ impl DataSource for Dashflow {
                     .and_then(|_| self.native.paste_previous()),
             ),
             "licenseStatus" => license::status(),
+            "openPolar" => reply(license::open(text(args, 0)?)),
             "restoreTarget" => {
                 #[cfg(target_os = "macos")]
                 let result = self.native.restore();

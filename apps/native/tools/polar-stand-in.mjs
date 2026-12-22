@@ -1,9 +1,10 @@
 #!/usr/bin/env bun
 // A local stand-in for Polar's public license key endpoints, for the native E2E suite. It replays the
 // answers recorded from Polar's sandbox (fixtures/polar/sandbox-answers.json, docs/POLAR.md) and sets the
-// test clock: the app adds the milliseconds in the clock file to the wall clock.
+// test clock: the app adds the milliseconds in the clock file to the wall clock. It also stands in for the
+// browser: a test build writes the links it would open to the browser file, one per line.
 //
-//   bun tools/polar-stand-in.mjs --port 47321 --clock <file> [--log <file>]
+//   bun tools/polar-stand-in.mjs --port 47321 --clock <file> [--browser <file>] [--log <file>]
 //
 // A scenario drives it with POST requests that carry JSON:
 //   /control/reset                                   answers, call log and clock back to the start
@@ -17,17 +18,25 @@
 //   /control/release                                 sends every answer held back
 //   /control/clock {"days", "hours", "minutes"}      how far the test clock runs ahead of the wall clock
 //   /control/expect-calls {"count", "to"}            409 with the call log unless exactly that many calls came
+//   /control/expect-opened {"urls"}                  409 unless exactly these links were opened, in this order
 // GET /control/calls returns the call log.
 //
 // Successes keep count as Polar does: each activation of a key gets its own Activation ID, a fourth is
 // refused, and an Activation that was removed (or never made since the reset) is not found.
 import { randomUUID } from "node:crypto";
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 
 const { values: options } = parseArgs({
   options: {
+    browser: { type: "string" },
     clock: { type: "string" },
     log: { type: "string" },
     port: { default: "47321", type: "string" },
@@ -160,6 +169,9 @@ const reset = () => {
   calls = [];
   activations = new Map();
   rmSync(options.clock, { force: true });
+  if (options.browser) {
+    rmSync(options.browser, { force: true });
+  }
 };
 
 const refuse = (error) => ({ json: { error }, status: 400 });
@@ -193,6 +205,17 @@ const CONTROLS = {
     return seen.length === count
       ? { status: 204 }
       : { json: { calls, expected: count, got: seen.length }, status: 409 };
+  },
+  "expect-opened"({ urls }) {
+    if (!options.browser) {
+      return refuse("started without --browser");
+    }
+    const opened = existsSync(options.browser)
+      ? readFileSync(options.browser, "utf-8").split("\n").filter(Boolean)
+      : [];
+    return isDeepStrictEqual(opened, urls)
+      ? { status: 204 }
+      : { json: { expected: urls, opened }, status: 409 };
   },
   release() {
     release();

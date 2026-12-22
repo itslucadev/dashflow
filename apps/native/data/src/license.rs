@@ -9,20 +9,51 @@ const LICENSE_CHECK: bool = match option_env!("DASHFLOW_LICENSE_CHECK") {
     None => false,
 };
 
-/// The Polar server. A build with test overrides (`build.rs`) may name another one at compile time,
-/// the sandbox or the test suite's stand-in: `DASHFLOW_POLAR_URL`.
-#[cfg(test_overrides)]
-const POLAR: &str = match option_env!("DASHFLOW_POLAR_URL") {
-    Some(url) => url,
-    None => "https://api.polar.sh",
-};
+/// One Polar environment, from docs/POLAR.md. Nothing in it is secret.
+struct Polar {
+    api: &'static str,
+    pro_checkout: &'static str,
+    lifetime_checkout: &'static str,
+    portal: &'static str,
+}
+
+/// Live. The links stay empty until Lucas has created the live products; the check below then lets
+/// an Official Build compile.
 #[cfg(not(test_overrides))]
-const POLAR: &str = "https://api.polar.sh";
+const POLAR: Polar = Polar {
+    api: "https://api.polar.sh",
+    pro_checkout: "",
+    lifetime_checkout: "",
+    portal: "",
+};
+
+#[cfg(not(test_overrides))]
+const _: () = assert!(
+    !LICENSE_CHECK
+        || !(POLAR.pro_checkout.is_empty()
+            || POLAR.lifetime_checkout.is_empty()
+            || POLAR.portal.is_empty()),
+    "DASHFLOW_LICENSE_CHECK=1 needs Polar's live checkout and portal links: fill them in at `POLAR` in \
+     data/src/license.rs, or set DASHFLOW_TEST_OVERRIDES=1 to build against the sandbox"
+);
+
+/// The sandbox. Only with test overrides, which a release build refuses (`build.rs`), so a release
+/// contains none of it. `DASHFLOW_POLAR_URL` names another server at compile time: the test suite's stand-in.
+#[cfg(test_overrides)]
+const POLAR: Polar = Polar {
+    api: match option_env!("DASHFLOW_POLAR_URL") {
+        Some(url) => url,
+        None => "https://sandbox-api.polar.sh",
+    },
+    pro_checkout: "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect",
+    lifetime_checkout: "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect",
+    portal: "https://sandbox.polar.sh/dashflow-inc/portal",
+};
 
 /// The grants the license check needs. A Self-Built Version gets none, so it cannot reach Polar.
 pub fn grants() -> Vec<String> {
     if LICENSE_CHECK {
-        vec![format!("net.fetch {POLAR}")]
+        vec![format!("net.fetch {}", POLAR.api)]
     } else {
         vec![]
     }
@@ -57,4 +88,35 @@ pub fn status() -> Value {
         Tier::Free => "free",
     };
     Value::record(vec![Value::str(tier), Value::Bool(unlocked())])
+}
+
+/// Opens one of Polar's pages in the default browser: "pro" or "lifetime" for that plan's checkout,
+/// "portal" for the customer portal.
+pub fn open(page: &str) -> Result<(), String> {
+    let link = match page {
+        "pro" => POLAR.pro_checkout,
+        "lifetime" => POLAR.lifetime_checkout,
+        "portal" => POLAR.portal,
+        _ => return Err(format!("Polar has no page \"{page}\".")),
+    };
+    browse(link).map_err(|_| "macOS couldn't open the page in your browser.".into())
+}
+
+/// With test overrides, `DASHFLOW_TEST_BROWSER` names a file that gets the link instead of the browser:
+/// Exact opens web links for real even in a test drive.
+fn browse(link: &str) -> Result<(), String> {
+    #[cfg(test_overrides)]
+    if let Some(path) = std::env::var_os("DASHFLOW_TEST_BROWSER") {
+        use std::io::Write;
+        return std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .and_then(|mut file| writeln!(file, "{link}"))
+            .map_err(|error| error.to_string());
+    }
+    #[cfg(target_os = "macos")]
+    return super::macos::open_url(link);
+    #[cfg(not(target_os = "macos"))]
+    Err(format!("Requires macOS: {link}"))
 }

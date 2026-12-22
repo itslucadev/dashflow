@@ -23,6 +23,31 @@ test "License: an Official Build without a License Key is Dashflow Free"
   expect text "license-tier" == "Dashflow Free"
   request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}
 
+test "License: Dashflow Free compares both plans and opens the checkout of the one chosen"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "offer-pro-name" == "Dashflow Pro"
+  expect text "offer-pro-price" == "$14.99 per year"
+  expect text "offer-pro-includes" == "Unlocks the Pro Features while the subscription runs."
+  expect text "offer-pro-terms" == "Your first subscription starts with a 14-day Trial. It needs a payment method and becomes paid afterwards unless you cancel."
+  expect text "offer-lifetime-name" == "Dashflow Pro Lifetime"
+  expect text "offer-lifetime-price" == "$34.99 once"
+  expect text "offer-lifetime-includes" == "Unlocks the Pro Features in every version, forever."
+  expect text "offer-lifetime-terms" == "No Trial, but a 30-day refund."
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": []}
+  tap "buy-pro"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect"]}
+  tap "buy-lifetime"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect", "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect"]}
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}
+
 test "Test clock: a clip outlives 29 days and leaves the history after 31"
   request POST "http://127.0.0.1:47321/control/reset"
   tap "tray"
