@@ -5,7 +5,7 @@ Set up on 2026-12-22 for DASH-2. None of these values are secrets. Access tokens
 | | Value |
 | --- | --- |
 | API | `https://sandbox-api.polar.sh` (live: `https://api.polar.sh`) |
-| API version | `Polar-Version: 2026-10` request header |
+| API version | not pinned, see ADR 0003; the recorded answers are from 2026-10 |
 | Organization ID | `67705f2f-7996-4d03-bf8f-8dc7b512e50e` |
 | Customer portal | `https://sandbox.polar.sh/dashflow-inc/portal` |
 
@@ -16,7 +16,7 @@ Set up on 2026-12-22 for DASH-2. None of these values are secrets. Access tokens
 | Benefit ID | `53f77c98-18b9-4f48-82cd-53a428a8bb83` | `879a8306-fac1-42c5-865f-898dfc3aa615` |
 | Checkout link | `https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect` | `https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect` |
 
-Each License Key allows three Activations, and customers may remove them in the portal. "Prevent trial abuse" is on. The organization's default currency was changed from EUR to USD to match the prices.
+Each License Key allows three Activations, and customers may remove them in the portal. "Prevent trial abuse" is on, and the revocation grace period is 0 days. The organization's default currency was changed from EUR to USD to match the prices.
 
 ## Answers of the license endpoints
 
