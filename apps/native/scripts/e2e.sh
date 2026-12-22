@@ -98,7 +98,8 @@ for build in $builds; do
       ;;
     official)
       DASHFLOW_LICENSE_CHECK=1 CARGO_TARGET_DIR="$PWD/target/official" bun exact.mjs test macos \
-        license.test.contract history-limit.test.contract pinboards.test.contract > .exact/artifacts/e2e-official.log 2>&1 || status=1
+        license.test.contract license-check.test.contract history-limit.test.contract \
+        pinboards.test.contract > .exact/artifacts/e2e-official.log 2>&1 || status=1
       license_leaks >> .exact/artifacts/e2e-official.log || status=1
       ;;
     *) echo "unknown build: $build" >&2; exit 2 ;;

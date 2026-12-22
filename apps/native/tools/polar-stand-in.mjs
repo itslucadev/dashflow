@@ -9,7 +9,8 @@
 // A scenario drives it with POST requests that carry JSON:
 //   /control/reset                                   answers, call log and clock back to the start
 //   /control/answer {"with", "to", "times", "hold", "benefit"}
-//       what an endpoint answers from now on; until then every call succeeds as Dashflow Pro
+//       what an endpoint answers from now on; until then every call succeeds, as Dashflow Pro or, for
+//       validate, as the plan the License Key was activated with
 //       "with": a key of ANSWERS or FAILURES below, or the name of a recorded answer
 //       "to": "activate", "validate" or "deactivate"; without it, each one that has such an answer
 //       "times": only the next N calls, then success again
@@ -117,6 +118,8 @@ const recordedName = (endpoint, name) => {
 
 /** The Activation IDs in use, by License Key. */
 let activations = new Map();
+/** The scripted success each License Key was activated with, so a check confirms the same plan. */
+let plans = new Map();
 
 const activationsOf = (key) => {
   if (!activations.has(key)) {
@@ -196,6 +199,7 @@ const reset = () => {
   script = new Map();
   calls = [];
   activations = new Map();
+  plans = new Map();
   rmSync(options.clock, { force: true });
   if (options.browser) {
     rmSync(options.browser, { force: true });
@@ -271,8 +275,9 @@ const CONTROLS = {
 };
 
 /** What the scenario wants `endpoint` to answer now, counting down its `times`. */
-const scripted = (endpoint) => {
-  const entry = script.get(endpoint) ?? { name: "success" };
+const scripted = (endpoint, key) => {
+  const plan = endpoint === "validate" && plans.get(key);
+  const entry = script.get(endpoint) ?? { name: plan || "success" };
   if (entry.times === 1) {
     script.delete(endpoint);
   } else if (entry.times) {
@@ -302,13 +307,16 @@ const answer = (method, path, body, headers) => {
     calls.push({ answer: "invalid request", body, endpoint });
     return broken;
   }
-  const { name, benefit, hold } = scripted(endpoint);
+  const { name, benefit, hold } = scripted(endpoint, body.key);
   let given = recordedName(endpoint, name);
   if (name.startsWith("success")) {
     given = refusal(endpoint, body) ?? given;
   }
   calls.push({ answer: given ?? name, body, endpoint });
   const reply = FAILURES[name] ?? replay(given, body, benefit);
+  if (endpoint === "activate" && reply.status === 200) {
+    plans.set(body.key, name);
+  }
   if (endpoint === "deactivate" && reply.status === 204) {
     activationsOf(body.key).delete(body.activation_id);
   }

@@ -568,8 +568,18 @@ impl DataSource for Dashflow {
                     .copy(text(args, 0)?)
                     .and_then(|_| self.native.paste_previous()),
             ),
-            "licenseStatus" => license::status(),
+            "licenseStatus" => license::status(&self.announce),
             "activateLicense" => return Ok(license::activate(text(args, 0)?)),
+            "checkLicense" => {
+                return Ok(license::check(matches!(
+                    args.first(),
+                    Some(Value::Bool(true))
+                )));
+            }
+            "licenseNoticeShown" => {
+                license::notice_shown(store);
+                reply(Ok(()))
+            }
             "openPolar" => reply(license::open(text(args, 0)?)),
             "restoreTarget" => {
                 #[cfg(target_os = "macos")]
@@ -603,8 +613,10 @@ impl DataSource for Dashflow {
         outcome: Outcome,
     ) -> Result<Answer, DataError> {
         // Polar's answers; every other outcome is a storage operation's.
-        if source == "activateLicense" {
-            return Ok(license::activated(store, text(args, 0)?, outcome));
+        match source {
+            "activateLicense" => return Ok(license::activated(store, &self.announce, outcome)),
+            "checkLicense" => return Ok(license::checked(store, &self.announce, outcome)),
+            _ => {}
         }
         #[cfg(target_os = "macos")]
         {

@@ -153,12 +153,23 @@ shape ClipboardSnapshot
   notice: string
   hidden: bool
 // The license module's answer: "self-built", "free", "pro" or "lifetime", whether the Pro Features are
-// unlocked and the end of the License Key.
+// unlocked and the end of the stored License Key. Three states of a stored key: unlocked; "pro" but not
+// unlocked, when Offline Grace has ended; "free" with `rejected`, when Polar no longer accepts it.
 shape LicenseStatus
   tier: string
   unlocked: bool
   maskedKey: string
-// Why an activation changed nothing ("" when it worked), and whether the customer portal helps.
+  rejected: bool
+  // When Polar last confirmed the license, in words.
+  lastCheck: string
+  // The end of Offline Grace while Polar cannot be asked, else "".
+  offlineUntil: string
+  offlineDays: number
+  // The notice about a rejection has not been on screen yet.
+  notice: bool
+  // A background check is due.
+  due: bool
+// What to tell about an activation ("" when it worked) or a check, and whether the customer portal helps.
 shape LicenseReply
   message: string
   portal: bool
@@ -825,6 +836,11 @@ component Dashflow
   state licenseKey = ""
   state licenseError = ""
   state licensePortal = false
+  // Whether the person pressed Check Now; the result of a background check is not reported.
+  state licenseAsked = false
+  state licenseResult = ""
+  // The notice that Dashflow is Free again, until it is closed or its window is.
+  state licenseNotice = false
   state raycastParts: string[] = ["shortcuts", "favorites", "tone", "login", "menuBar", "clipboard", "compact"]
   state raycastStatus = ""
   state raycastOk = true
@@ -968,7 +984,7 @@ component Dashflow
   resource applications = catalog("apps", applicationQuery, revision) when mode == "settings" and settingsTab == "Applications" as shape Catalog else empty(entries=[], notice="", pick=-1, tileHeight=0, icon=0, font=0, gridWidth=0, gridHeight=0)
   resource clipboardWork = clipboardWork(clipboardEnabled) as shape Reply else empty(ok=false, error="")
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
-  resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="")
+  resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="", rejected=false, lastCheck="", offlineUntil="", offlineDays=0, notice=false, due=false)
   resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
   resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="")
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
@@ -995,6 +1011,8 @@ component Dashflow
   mutation backupImported as shape LoadedSettings then afterBackupImport
   mutation raycastInspected as shape Told then afterRaycastInspect
   mutation licenseActivated as shape LicenseReply refreshes license then afterActivateLicense
+  mutation licenseChecked as shape LicenseReply refreshes license then afterCheckLicense
+  mutation licenseNoticed as shape Reply refreshes license
   mutation raycastImported as shape LoadedSettings then afterRaycastImport
   mutation fileWritten as shape Reply
   mutation fileReplaced as shape Reply then afterReplace
@@ -1228,9 +1246,9 @@ component Dashflow
   derive surfaceOptions = SurfaceOptions(width=clipWidth, cardHeight=cardHeight, cardWidth=cardWidth, padding=clipPad, gap=clipGap, location=clipLocation, margin=clipMargin, radius=clipRadius, columns=(clipSide ? clipColumns : 1), motion=clipMotion, animate=animated, followCursor=followCursor, draggable=launcherDraggable, scale=ui, chrome=clipChrome, position=launcherPosition, capsuleWidth=capsuleWidth, barHeight=barH, barWidth=barW, shareVisible=clipShareVisible)
   derive error = match activated { case some(r) => r.error, case none => "" }
   derive clipError = pasteFailed ? (match pasted { case some(r) => r.error, case none => "" }) : ""
-  // Clippy's message chrome: the access banner and the inline paste error, 34 pt each and 6 pt apart,
+  // Clippy's message chrome: the license notice, the access banner and the inline paste error, 34 pt each and 6 pt apart,
   // plus the gap under the top bar. Reserved in the panel height so the cards keep their size.
-  derive clipBanners = (denied ? 1 : 0) + (clipError != "" ? 1 : 0)
+  derive clipBanners = (licenseNoticeOn ? 1 : 0) + (denied ? 1 : 0) + (clipError != "" ? 1 : 0)
   derive clipChrome = clipBanners == 0 ? 0 : round((clipBanners * 34 + (clipBanners - 1) * 6) * ui) + clipGap
   derive clipEmptyKind = cards.length > 0 ? "" : (board == "clipboard" and clipQuery.trim() == "") ? "history" : clipQuery.trim() != "" ? "search" : "pinboard"
   derive boardTitle = match first(boards.filter(b => b.id == board)) { case some(b) => b.name, case none => "Pinboard" }
@@ -2693,8 +2711,52 @@ component Dashflow
         licensePortal = r.portal
         if r.message == ""
           licenseKey = ""
+          licenseResult = ""
       case none
         licenseError = ""
+  // Activates the stored License Key again, after Polar rejected it.
+  action reactivateLicense
+    if not pending(licenseActivated)
+      licenseError = ""
+      licensePortal = false
+      licenseResult = ""
+      send licenseActivated = activateLicense("")
+  // Dates pass without an event: the license is read again every minute, which also finds a check due,
+  // at the latest a minute after the Mac wakes.
+  action sampleLicense
+    refresh license
+  task licenseClock when license.maskedKey != ""
+    every(60000, sampleLicense)
+  action checkLicenseDue
+    send licenseChecked = checkLicense(false)
+  task licenseCheckDue when license.due and not pending(licenseChecked)
+    after(1, checkLicenseDue)
+  // During a background check, its answer is the one asked for: only one check runs at a time.
+  action checkLicenseNow
+    licenseAsked = true
+    licenseResult = ""
+    if not pending(licenseChecked)
+      send licenseChecked = checkLicense(true)
+  action afterCheckLicense
+    match licenseChecked
+      case some(r)
+        if r.message != ""
+          licenseResult = licenseAsked ? r.message : ""
+      case none
+        licenseResult = ""
+    licenseAsked = false
+  // Shown once, wherever Dashflow is open first: over the shelf or in Settings. The License tab says the
+  // same for as long as it is true, so there the notice counts as shown.
+  derive licenseNoticeOn = license.rejected and (licenseNotice or license.notice)
+  task licenseNoticeDue when license.notice and opened and (mode == "clipboard" or mode == "settings") and not pending(licenseNoticed)
+    after(1, showLicenseNotice)
+  action showLicenseNotice
+    licenseNotice = not (mode == "settings" and settingsTab == "License")
+    send licenseNoticed = licenseNoticeShown()
+  task licenseNoticeOver when licenseNotice and (not opened or not license.rejected or (mode == "settings" and settingsTab == "License"))
+    after(1, closeLicenseNotice)
+  action closeLicenseNotice
+    licenseNotice = false
   action setLauncherKeys(v: string)
     launcherKeys = v
   action setSwitcherKeys(v: string)
@@ -2753,7 +2815,8 @@ component Dashflow
     refresh permissionState
   task permissionUpdates when mode == "settings" and settingsTab == "Permissions"
     every(1000, samplePermissions)
-  // Where every Pro marker leads.
+  // Where every Pro marker and the license notice lead. Presenting Settings again would move an open
+  // window back to its place, so there only the tab changes.
   action openLicense
     setTab("License")
     if mode != "settings"
@@ -2998,6 +3061,14 @@ component Dashflow
             text boardError font-size=round(12 * ui) color="-exact-system-red" testId="board-error"
           if clips.notice != ""
             text clips.notice color="-exact-system-red" font-size=round(12 * ui) testId="clipboard-notice"
+          if licenseNoticeOn
+            row height=round(34 * ui) flex-shrink=0 padding=`0px ${round(12 * ui)}px` gap=round(10 * ui) align-items="center" border-radius=round(9 * ui) background-color="light-dark(#ff950020,#ff950020)" box-sizing="border-box" testId="license-notice"
+              image "symbol:sf/key.fill" width=round(14 * ui) height=round(14 * ui) color="-exact-system-orange" aria-hidden=true
+              text "Dashflow is now Free: Polar no longer accepts your License Key. Nothing was deleted." font-size=round(12 * ui) flex=1 line-clamp=1 testId="license-notice-text"
+              button press=openLicense testId="license-notice-open"
+                text "Show License"
+              button press=closeLicenseNotice testId="license-notice-close" aria-label="Close" appearance="none" border="none" background-color="transparent" padding=0
+                image "symbol:close" width=round(11 * ui) height=round(11 * ui) color="-exact-secondary-label"
           if denied
             row height=round(34 * ui) flex-shrink=0 padding=`0px ${round(12 * ui)}px` gap=round(10 * ui) align-items="center" border-radius=round(9 * ui) background-color="light-dark(#ff950020,#ff950020)" box-sizing="border-box" testId="access-banner"
               image "symbol:sf/exclamationmark.triangle.fill" width=round(14 * ui) height=round(14 * ui) color="-exact-system-orange"
@@ -3299,6 +3370,19 @@ component Dashflow
                 image "symbol:forward-chevron" width=13 height=13
               h1 settingsTab font-size=15 font-weight=600 flex=1
             list id="settings-form" testId="settings-form" appearance="auto" listStyle="inset-grouped" margin-top=-10 flex=1 min-height=0
+              if licenseNoticeOn and settingsTab != "License"
+                section
+                  header
+                    text "License"
+                  row gap=10 align-items="center" testId="license-notice"
+                    image "symbol:sf/key.fill" width=16 height=16 color="-exact-system-orange" aria-hidden=true
+                    column gap=2 flex=1 min-width=0
+                      text "Dashflow is now Free" font-size=13 font-weight=600
+                      text "Polar no longer accepts your License Key. Nothing was deleted." font-size=11 color="-exact-secondary-label" testId="license-notice-text"
+                    button press=openLicense testId="license-notice-open"
+                      text "Show License"
+                    button press=closeLicenseNotice testId="license-notice-close" aria-label="Close" appearance="none" border="none" background-color="transparent" padding=4
+                      image "symbol:close" width=11 height=11 color="-exact-secondary-label"
               if settingsTab == "General"
                 section
                   header
@@ -4154,13 +4238,34 @@ component Dashflow
                       image "symbol:sf/key" width=30 height=30 padding=5.5 box-sizing="border-box" border-radius=8 background-color="light-dark(#ff800019,#ff800019)" color="AccentColor" aria-hidden=true
                       column gap=2 flex=1 min-width=0
                         text (license.tier == "self-built" ? "Self-Built Version" : license.tier == "pro" ? "Dashflow Pro" : license.tier == "lifetime" ? "Dashflow Pro Lifetime" : "Dashflow Free") font-size=13 font-weight=600 testId="license-tier"
-                        text (license.unlocked ? "All Pro Features are unlocked." : "Every feature except the Pro Features, with no time limit.") font-size=11 color="-exact-secondary-label" testId="license-summary"
+                        text (license.unlocked ? "All Pro Features are unlocked." : license.tier == "pro" ? "Pro Features are locked: the 30 days without a license check are over." : "Every feature except the Pro Features, with no time limit.") font-size=11 color="-exact-secondary-label" testId="license-summary"
                   if license.maskedKey != ""
                     row
                       text "License Key" font-size=13 flex=1
                       text license.maskedKey font-size=13 color="-exact-secondary-label" testId="license-masked-key"
+                    if license.rejected
+                      row gap=6 align-items="center"
+                        image "symbol:sf/exclamationmark.triangle.fill" width=14 height=14 aria-hidden=true color="-exact-system-orange"
+                        text "Polar no longer accepts this License Key. The plan may have ended or been refunded, or this Mac was removed in the customer portal." font-size=13 color="-exact-system-orange" flex=1 testId="license-rejected"
+                    if license.offlineUntil != ""
+                      row
+                        column gap=2 flex=1 min-width=0
+                          text "Works Offline Until" font-size=13
+                          text (license.offlineDays == 1 ? "1 day left. Dashflow keeps trying to reach Polar." : `${license.offlineDays} days left. Dashflow keeps trying to reach Polar.`) font-size=11 color="-exact-secondary-label" testId="license-offline-days"
+                        text license.offlineUntil font-size=13 color="-exact-secondary-label" testId="license-offline"
+                    row gap=8 align-items="center"
+                      column gap=2 flex=1 min-width=0
+                        text "Last Successful Check" font-size=13
+                        if licenseResult != ""
+                          text licenseResult font-size=11 color="-exact-secondary-label" testId="license-check-result"
+                      text license.lastCheck font-size=13 color="-exact-secondary-label" testId="license-last-check"
+                      if license.rejected
+                        button press=reactivateLicense disabled=(pending(licenseActivated) or pending(licenseChecked)) testId="license-reactivate"
+                          text "Activate Again"
+                      button press=checkLicenseNow disabled=(pending(licenseChecked) or pending(licenseActivated)) testId="license-check"
+                        text (pending(licenseChecked) ? "Checking…" : "Check Now")
                   footer
-                    text (license.tier == "self-built" ? "Dashflow built from source needs no License Key and never contacts Polar." : license.tier == "free" ? "Pro Features: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes." : license.tier != "" ? "This Mac uses one of the three Activations of your License Key." : "")
+                    text (license.tier == "self-built" ? "Dashflow built from source needs no License Key and never contacts Polar." : license.tier == "free" ? "Pro Features: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes." : license.tier != "" and not license.unlocked ? "Connect to the internet and check again. Your License Key and this Mac's Activation are kept." : license.tier != "" ? "This Mac uses one of the three Activations of your License Key." : "")
                 if license.tier == "free"
                   section testId="license-offers"
                     header
