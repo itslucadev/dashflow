@@ -2749,10 +2749,12 @@ component Dashflow
     after(1, closeLicenseNotice)
   action closeLicenseNotice
     licenseNotice = false
+  // Presenting Settings again would move an open window back to its place, so there only the tab changes.
   action showLicense
     licenseNotice = false
-    settingsTab = "License"
-    settings()
+    setTab("License")
+    if mode != "settings"
+      settings()
   action setLauncherKeys(v: string)
     launcherKeys = v
   action setSwitcherKeys(v: string)
@@ -3356,6 +3358,8 @@ component Dashflow
             list id="settings-form" testId="settings-form" appearance="auto" listStyle="inset-grouped" margin-top=-10 flex=1 min-height=0
               if licenseNoticeOn and settingsTab != "License"
                 section
+                  header
+                    text "License"
                   row gap=10 align-items="center" testId="license-notice"
                     image "symbol:sf/key.fill" width=16 height=16 color="-exact-system-orange" aria-hidden=true
                     column gap=2 flex=1 min-width=0
