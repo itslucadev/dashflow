@@ -11,7 +11,7 @@
 use super::clipboard::{self, Rep};
 use super::settings::{Settings, counted, listed};
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, params};
 use serde_json::{Value as Json, json};
 use std::{
     fs,
@@ -356,23 +356,28 @@ fn read(archive: &mut Archive, name: &str) -> Result<Option<Vec<u8>>, String> {
     Ok(Some(data))
 }
 
-/// Boards match by id, then by name; others are created. Returns backup id -> local id.
-fn import_boards(db: &Connection, data: &[u8]) -> Result<Vec<(String, String)>, String> {
+/// Where a pinboard of the backup is here, and whether this import created it.
+struct Board {
+    id: String,
+    local: String,
+    created: bool,
+}
+
+/// Stores the backup's pinboards that are missing here.
+fn import_boards(db: &Connection, data: &[u8]) -> Result<Vec<Board>, String> {
     let boards: Vec<Json> = serde_json::from_slice(data).map_err(|_| DAMAGED.to_string())?;
     let mut map = Vec::new();
     for board in boards {
         let (Some(id), Some(name)) = (board["id"].as_str(), board["name"].as_str()) else {
             continue;
         };
-        let known: Option<String> = db
-            .query_row("SELECT id FROM boards WHERE id=?1", [id], |r| r.get(0))
-            .optional()
-            .map_err(|e| e.to_string())?;
-        let local = match known {
-            Some(local) => local,
-            None => clipboard::board_named(db, name, board["color"].as_str().unwrap_or(""))?,
-        };
-        map.push((id.to_string(), local));
+        let color = board["color"].as_str().unwrap_or("");
+        let (local, created) = clipboard::import_board(db, id, name, color)?;
+        map.push(Board {
+            id: id.into(),
+            local,
+            created,
+        });
     }
     Ok(map)
 }
@@ -420,7 +425,15 @@ fn import_clips(
         else {
             return Err(DAMAGED.into());
         };
-        if clipboard::holds(&transaction, captured, kind, &text("text"))? {
+        let boards = || {
+            let pinned = clip["boards"].as_array().into_iter().flatten();
+            pinned.filter_map(|id| boards.iter().find(|b| Some(b.id.as_str()) == id.as_str()))
+        };
+        // A clip already here only returns to the pinboards that were missing.
+        if let Some(id) = clipboard::stored(&transaction, captured, kind, &text("text"))? {
+            for board in boards().filter(|board| board.created) {
+                clipboard::pin_stored(&transaction, id, &board.local)?;
+            }
             continue;
         }
         let mut items = Vec::new();
@@ -461,13 +474,8 @@ fn import_clips(
             remote: false,
         };
         let id = clipboard::insert(&transaction, &row, &items)?;
-        for board in clip["boards"].as_array().into_iter().flatten() {
-            if let Some((_, local)) = boards
-                .iter()
-                .find(|(id, _)| Some(id.as_str()) == board.as_str())
-            {
-                clipboard::pin(&transaction, id, local)?;
-            }
+        for board in boards() {
+            clipboard::pin(&transaction, id, &board.local)?;
         }
         added.push(id);
     }

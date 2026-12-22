@@ -1538,19 +1538,7 @@ fn apply_board(db: &Connection, record: &CKRecord, id: &str) -> Result<Applied, 
     }
     // Names are unique ignoring case; another pinboard with the name gets this one a suffix.
     let wanted = get_string(record, "name").unwrap_or_default();
-    let mut name = wanted.clone();
-    let mut n = 2;
-    while db
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM boards WHERE lower(name)=lower(?1) AND id<>?2)",
-            params![name, id],
-            |r| r.get::<_, bool>(0),
-        )
-        .map_err(|e| e.to_string())?
-    {
-        name = format!("{wanted} {n}");
-        n += 1;
-    }
+    let name = clipboard::free_board_name(db, &wanted, id)?;
     let color = get_string(record, "color").unwrap_or_default();
     if local.is_some() {
         db.execute(

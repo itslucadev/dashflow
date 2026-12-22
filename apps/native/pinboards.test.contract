@@ -1,0 +1,431 @@
+// Custom Pinboards in Dashflow Free, against the build with the license check on (scripts/e2e.sh).
+// fixtures/pinboards.dashflow is a backup of a Mac with Dashflow Pro: see tools/make-pinboards-fixture.py.
+
+test "Pinboards: in Dashflow Free an imported Custom Pinboard is kept and read-only, and its clips stay usable"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-BOARDS-FRESH"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-BOARDS-FRESH"
+  type "settings-search" ""
+  tap "settings-Sync & Backup"
+  clock data
+  tap "choose-backup"
+  pick "backup-open" "fixtures/pinboards.dashflow"
+  clock data
+  tap "import-backup"
+  clock data
+  expect state backupOk == true
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect state boards.5.name == "Invoices"
+  expect tree missing "boards-pro"
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock settle
+  expect enabled "pin-links"
+  expect disabled "pin-board-1700000000000000000"
+  expect tree has "pin-menu-pro"
+  tap "pin-links"
+  clock data
+  expect state clips.entries.0.pinned == true
+  // Its clip is from 2025, yet there, found and inspected.
+  tap "board-board-1700000000000000000"
+  clock data
+  expect tree has "boards-pro"
+  expect tree has "clip-2"
+  type "clip-search" "INVOICE"
+  clock +80
+  clock data
+  expect tree has "clip-2"
+  type "clip-search" key "Escape"
+  clock settle
+  tap "clip-2" contextmenu
+  clock settle
+  expect disabled "pin-clip"
+  tap "inspect-clip"
+  clock data
+  expect tree has "clip-inspector"
+  expect state inspection.rows.0.value == "Text"
+  tap "close-inspector"
+  clock settle
+  tap "board-board-1700000000000000000" contextmenu
+  clock settle
+  expect disabled "rename-board-item"
+  expect disabled "color-board"
+  expect disabled "delete-board"
+  tap "board-menu-pro"
+  clock data
+  clock +350 real
+  expect text "license-tier" == "Dashflow Free"
+  type "tinycast-settings" key "Escape"
+  clock data
+  tap "board-board-1700000000000000000"
+  clock data
+  tap "boards-pro"
+  clock data
+  clock +350 real
+  expect text "license-tier" == "Dashflow Free"
+  type "tinycast-settings" key "Escape"
+  clock data
+  tap "board-board-1700000000000000000"
+  clock data
+  // A clip can be deleted from history also when it is pinned to a Custom Pinboard.
+  tap "clip-2" contextmenu
+  clock settle
+  tap "delete-clip"
+  clock data
+  expect tree missing "clip-2"
+  expect text "clipboard-empty" == "Empty Pinboard"
+  expect state boards.5.name == "Invoices"
+
+test "Pinboards: Default Pinboards work in full in Dashflow Free, can be deleted and be restored"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-BOARDS-NOTE"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-BOARDS-NOTE"
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "board-links" contextmenu
+  clock settle
+  tap "rename-board-item"
+  clock settle
+  type "rename-board" "Reading"
+  type "rename-board" key "Enter"
+  clock data
+  tap "board-links" contextmenu
+  clock settle
+  tap "color-board"
+  clock settle
+  tap "color-red"
+  clock data
+  type "clipboard-history" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect state boards.1.name == "Reading"
+  expect state boards.1.color == "red"
+  // Still a Default Pinboard after both.
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock settle
+  tap "pin-links"
+  clock data
+  tap "board-links"
+  clock data
+  expect tree has "clip-1"
+  expect tree missing "boards-pro"
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock data
+  expect tree missing "clip-1"
+  tap "board-links" contextmenu
+  clock settle
+  expect tree missing "restore-boards"
+  tap "delete-board"
+  clock data
+  expect tree missing "board-links"
+  // Adding is what Free lacks, not getting a Default Pinboard back.
+  tap "add-pinboard"
+  clock settle
+  expect tree has "boards-pro"
+  expect tree missing "board-name"
+  tap "restore-boards-offer"
+  clock data
+  expect state boards.length == 5
+  expect state boards.1.id == "links"
+  expect state boards.1.name == "Useful Links"
+  expect tree missing "restore-boards-offer"
+  tap "board-notes"
+  clock data
+  expect tree missing "boards-pro"
+  tap "board-notes" contextmenu
+  clock settle
+  tap "delete-board"
+  clock data
+  expect tree missing "board-notes"
+  tap "board-clipboard" contextmenu
+  clock settle
+  tap "restore-boards"
+  clock data
+  expect tree has "board-notes"
+
+test "Pinboards: a backup brings a deleted Default Pinboard back as one with its clips, also in Dashflow Free"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-BOARDS-READING"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-BOARDS-READING"
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock settle
+  tap "pin-links"
+  clock data
+  tap "board-links" contextmenu
+  clock settle
+  tap "rename-board-item"
+  clock settle
+  type "rename-board" "Reading List"
+  type "rename-board" key "Enter"
+  clock data
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-Sync & Backup"
+  clock data
+  tap "export-backup"
+  pick "backup-save" ".exact/artifacts/license/pinboards.dashflow"
+  clock data
+  expect state backupOk == true
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "board-links" contextmenu
+  clock settle
+  tap "delete-board"
+  clock data
+  expect tree missing "board-links"
+  expect state clips.entries.0.pinned == false
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-Sync & Backup"
+  clock data
+  tap "choose-backup"
+  pick "backup-open" ".exact/artifacts/license/pinboards.dashflow"
+  clock data
+  tap "import-backup"
+  clock data
+  expect state backupOk == true
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect state boards.1.id == "links"
+  expect state boards.1.name == "Reading List"
+  expect state clips.entries.length == 1
+  tap "board-links"
+  clock data
+  expect tree has "clip-1"
+  expect tree missing "boards-pro"
+  tap "board-links" contextmenu
+  clock settle
+  tap "rename-board-item"
+  clock settle
+  type "rename-board" "Reading Again"
+  type "rename-board" key "Enter"
+  clock data
+  expect state boards.1.name == "Reading Again"
+
+test "Pinboards: a Raycast import in Dashflow Free keeps its pins on a Custom Pinboard"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-Sync & Backup"
+  clock data
+  tap "choose-raycast"
+  pick "raycast-open" "fixtures/sample.rayconfig"
+  clock data
+  type "raycast-passphrase" "12345678"
+  tap "raycast-part-shortcuts"
+  tap "raycast-part-login"
+  tap "raycast-part-menuBar"
+  tap "import-raycast"
+  clock data
+  expect state raycastOk == true
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect state boards.5.name == "Pinned"
+  type "clipboard-history" key "Shift+Tab"
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-RAYCAST-PIN"
+  expect tree has "boards-pro"
+  tap "clip-1" contextmenu
+  clock settle
+  expect disabled "pin-clip"
+
+test "Pinboards: the service refuses every change to a Custom Pinboard once Pro ends, and accepts it with Pro"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000BRDS0016"
+  tap "license-activate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  tap "settings-Sync & Backup"
+  clock data
+  tap "choose-backup"
+  pick "backup-open" "fixtures/pinboards.dashflow"
+  clock data
+  tap "import-backup"
+  clock data
+  expect state backupOk == true
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clip-1"
+  expect tree has "clip-2"
+  // The view reads the license once a minute. When Offline Grace ends in between, it still offers
+  // everything, and only the clipboard service can refuse.
+  tap "board-board-1700000000000000000" contextmenu
+  clock settle
+  tap "rename-board-item"
+  clock settle
+  type "rename-board" "Bills"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  type "rename-board" key "Enter"
+  clock data
+  expect text "board-error" == "Custom Pinboards need Dashflow Pro."
+  expect state boards.5.name == "Invoices"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
+  type "rename-board" key "Enter"
+  clock data
+  expect state boards.5.name == "Bills"
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  tap "board-board-1700000000000000000" contextmenu
+  clock settle
+  tap "color-board"
+  clock settle
+  tap "color-green"
+  clock data
+  expect text "board-error" == "Custom Pinboards need Dashflow Pro."
+  expect state boards.5.color == "pink"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "board-board-1700000000000000000" contextmenu
+  clock settle
+  tap "color-board"
+  clock settle
+  tap "color-green"
+  clock data
+  expect state boards.5.color == "green"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  tap "clip-2" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock settle
+  tap "pin-board-1700000000000000000"
+  clock data
+  expect text "board-error" == "Custom Pinboards need Dashflow Pro."
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "board-board-1700000000000000000"
+  clock data
+  expect tree has "clip-1"
+  expect tree missing "clip-2"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock data
+  expect text "board-error" == "Custom Pinboards need Dashflow Pro."
+  expect tree has "clip-1"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "board-clipboard"
+  clock data
+  tap "clip-2" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock settle
+  tap "pin-board-1700000000000000000"
+  clock data
+  tap "board-board-1700000000000000000"
+  clock data
+  expect tree has "clip-2"
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock data
+  expect tree missing "clip-1"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  tap "board-board-1700000000000000000" contextmenu
+  clock settle
+  tap "delete-board"
+  clock data
+  expect text "board-error" == "Custom Pinboards need Dashflow Pro."
+  expect state boards.5.name == "Bills"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "add-pinboard"
+  clock settle
+  type "board-name" "Travel"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  type "board-name" key "Enter"
+  clock data
+  expect text "board-error" == "Custom Pinboards need Dashflow Pro."
+  expect state boards.length == 6
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
+  type "board-name" key "Enter"
+  clock data
+  expect state boards.6.name == "Travel"
+  tap "board-board-1700000000000000000" contextmenu
+  clock settle
+  tap "delete-board"
+  clock data
+  expect state boards.length == 6
+  expect state boards.5.name == "Travel"
