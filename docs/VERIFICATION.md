@@ -93,7 +93,7 @@ Screenshots, the journal and the repeatable report are in `apps/native/.exact/ar
 
 ## Optional Tinycast comparison videos
 
-`AGENTS.md` requires a labelled Dashflow video of every change; a side-by-side Tinycast comparison is optional. To record one anyway, as for the emoji parity workflow, run from `apps/native`, sequentially:
+`AGENTS.md` requires a Dashflow video of every change; a side-by-side Tinycast comparison is optional. To record one anyway, as for the emoji parity workflow, run from `apps/native`, sequentially:
 
 ```sh
 CARGO_INCREMENTAL=0 EXACT_FEEDBACK=0 bun run check
