@@ -1,6 +1,6 @@
 # Third-party references
 
-Dashflow's porting references are Tinycast by Ammar Abueammar and contributors (AGPL-3.0-or-later), Switchy and contributors (GPL-3.0), Handy and contributors (MIT), Vorssaint and contributors (GPL-3.0-or-later), and Lucas's Clippy.
+Dashflow's porting references are Tinycast by Ammar Abueammar and contributors (AGPL-3.0-or-later), Switchy and contributors (GPL-3.0; a fork of AltTab, https://github.com/lwouis/alt-tab-macos, by lwouis and contributors, GPL-3.0), Handy and contributors (MIT), Vorssaint and contributors (GPL-3.0-or-later), and Lucas's Clippy.
 
 The UI runtime is Exact by Expo and contributors (MIT). Exact includes its own third-party dependencies and notices. Preserve their notices when distributing binaries.
 

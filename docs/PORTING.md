@@ -2,7 +2,7 @@
 
 ## Product contract
 
-Native macOS utility. Contract UI on Expo Exact, Rust application logic and system services. One-time purchase, open source, no AI credits or mandatory subscription. Purchased major versions remain usable; later major versions may be sold separately. Local processing, with optional iCloud sync. No silent cloud inference fallback.
+Native macOS utility. Contract UI on Expo Exact, Rust application logic and system services. Open source, no AI credits or mandatory subscription: Dashflow Free has no time limit, Dashflow Pro is a yearly subscription, Dashflow Pro Lifetime a one-time purchase covering every version (`docs/adr/0001` to `0003`, terms in `GLOSSARY.md`). Local processing, with optional iCloud sync. No silent cloud inference fallback.
 
 The source applications define behavior unless this document says otherwise. Port working user journeys one module at a time; do not equate a port with feature parity before testing it. Each module is independently enabled. Disabled modules perform no background work.
 
@@ -33,10 +33,10 @@ All settings use Tinycast’s settings design: sidebar, navigation toolbar and g
 | --- | --- | --- |
 | https://github.com/expo/exact | a3970a4184767ab8217a8c07ea185e54e036d879 | MIT |
 | https://github.com/abue-ammar/tinycast | 6fa8ba1225be0777ef769f1816bffc7da213f91d | AGPL-3.0-or-later |
-| https://github.com/itslucadev/switchy | 31df4277644d4f76d64d57e104e4a0679d8b97b8 | GPL-3.0 |
+| https://github.com/itslucadev/switchy (fork of https://github.com/lwouis/alt-tab-macos) | 31df4277644d4f76d64d57e104e4a0679d8b97b8 | GPL-3.0 |
 | https://github.com/cjpais/Handy | Not yet pinned for port | MIT |
 | https://github.com/vorssaint/vorssaint-utils | Not yet pinned for port | GPL-3.0-or-later |
-| Clippy | Local source, no verified remote | Verify before copying code |
+| Clippy | Local source, no verified remote | Written by Lucas, modelled on Paste (his statement, 2026-12-22); no license file found |
 
 Local Exact patches (apply in the Exact checkout with `git apply`; reapply after every Exact update until upstream has them):
 
