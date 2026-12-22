@@ -38,7 +38,8 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 130' INT TERM
-mkdir -p .exact/artifacts/sync-backup
+mkdir -p .exact/artifacts/sync-backup .exact/artifacts/license
+rm -f .exact/artifacts/license/e2e.dashflow
 swift tools/preserve-clipboard.swift save "$scratch/pasteboard.json" || exit 1
 pasteboard=$scratch/pasteboard.json
 
@@ -62,6 +63,20 @@ if ! kill -0 "$stand_in" 2>/dev/null; then
 fi
 
 export DASHFLOW_TEST_OVERRIDES=1 DASHFLOW_POLAR_URL="$polar" DASHFLOW_TEST_CLOCK="$clock"
+# The License Keys of the scenarios may only be in Exact's secret store, which stands in for the Keychain.
+license_leaks() {
+  key=DASHFLOW-E2E00000
+  backup=.exact/artifacts/license/e2e.dashflow
+  data=${TMPDIR:-/tmp}/dashflow-tools-tests
+  settings=$(find "$data" -path '*/config/settings.json' -newer "$pasteboard")
+  if [ -z "$settings" ] || ! unzip -tq "$backup" >/dev/null; then
+    echo "License Key leaks: no settings file or no backup to look into"; return 1
+  fi
+  if unzip -p "$backup" | grep -aq "$key"; then echo "License Key leaks: in the backup"; return 1; fi
+  found=$(find "$data" -type f -newer "$pasteboard" -exec grep -al "$key" {} +)
+  if [ -n "$found" ]; then echo "License Key leaks: in $found"; return 1; fi
+  echo "License Key leaks: none in the backup, the settings file and the app's data"
+}
 status=0
 for build in $builds; do
   case $build in
@@ -73,6 +88,7 @@ for build in $builds; do
     official)
       DASHFLOW_LICENSE_CHECK=1 CARGO_TARGET_DIR="$PWD/target/official" bun exact.mjs test macos \
         license.test.contract > .exact/artifacts/e2e-official.log 2>&1 || status=1
+      license_leaks >> .exact/artifacts/e2e-official.log || status=1
       ;;
     *) echo "unknown build: $build" >&2; exit 2 ;;
   esac

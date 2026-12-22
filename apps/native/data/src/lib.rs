@@ -7,7 +7,6 @@ mod catalog;
 mod characters;
 #[cfg(target_os = "macos")]
 mod clipboard;
-#[cfg(target_os = "macos")]
 mod clock;
 #[cfg(target_os = "macos")]
 mod cloud_sync;
@@ -45,6 +44,7 @@ mod panel_options;
 mod permissions;
 #[cfg(target_os = "macos")]
 mod placement;
+mod polar;
 #[cfg(target_os = "macos")]
 mod previews;
 mod raycast;
@@ -75,6 +75,7 @@ pub struct Dashflow {
     clipboard: clipboard::Clipboard,
     /// Where native observers announce topics a resource watches (`switcher.frontmost`).
     announce: exact_runner::Native,
+    license_loaded: bool,
 }
 
 fn text(args: &[Value], index: usize) -> Result<&str, DataError> {
@@ -213,6 +214,9 @@ impl DataSource for Dashflow {
         source: &str,
         args: &[Value],
     ) -> Result<Answer, DataError> {
+        if !std::mem::replace(&mut self.license_loaded, true) {
+            license::load(store);
+        }
         #[cfg(target_os = "macos")]
         {
             static KEYGATE: std::sync::Once = std::sync::Once::new();
@@ -561,6 +565,7 @@ impl DataSource for Dashflow {
                     .and_then(|_| self.native.paste_previous()),
             ),
             "licenseStatus" => license::status(),
+            "activateLicense" => return Ok(license::activate(text(args, 0)?)),
             "restoreTarget" => {
                 #[cfg(target_os = "macos")]
                 let result = self.native.restore();
@@ -587,11 +592,15 @@ impl DataSource for Dashflow {
     }
     fn parse(
         &mut self,
-        _: &mut Store,
+        store: &mut Store,
         source: &str,
         args: &[Value],
         outcome: Outcome,
     ) -> Result<Answer, DataError> {
+        // Polar's answers; every other outcome is a storage operation's.
+        if source == "activateLicense" {
+            return Ok(license::activated(store, text(args, 0)?, outcome));
+        }
         #[cfg(target_os = "macos")]
         {
             let value = match stored(outcome) {

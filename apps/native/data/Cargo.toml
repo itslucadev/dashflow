@@ -27,6 +27,7 @@ dispatch2 = "0.3"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = [
   "NSArray",
+  "NSHost",
   "NSValue",
   "NSString",
   "NSURL",

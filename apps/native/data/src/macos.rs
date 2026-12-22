@@ -204,6 +204,16 @@ pub fn open_app(path: &Path) -> Result<(), String> {
     })
 }
 
+/// This Mac's name in System Settings, if it has one. `NSHost` is deprecated for its network lookups;
+/// its replacement, the Network framework, has no computer name.
+#[expect(deprecated)]
+pub fn computer_name() -> Option<String> {
+    let name = objc2_foundation::NSHost::currentHost()
+        .localizedName()?
+        .to_string();
+    (!name.trim().is_empty()).then_some(name)
+}
+
 pub fn open_url(value: &str) -> Result<(), String> {
     let url = NSURL::URLWithString(&NSString::from_str(value)).ok_or("Invalid settings URL.")?;
     NSWorkspace::sharedWorkspace()

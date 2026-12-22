@@ -148,10 +148,17 @@ shape Clip
 shape ClipboardSnapshot
   entries: Clip[]
   notice: string
-// The license module's answer: "self-built" or "free", and whether the Pro Features are unlocked.
+// The license module's answer: "self-built", "free", "pro" or "lifetime", whether the Pro Features are
+// unlocked, the end of the License Key and the customer portal's address.
 shape LicenseStatus
   tier: string
   unlocked: bool
+  maskedKey: string
+  portal: string
+// Why an activation changed nothing ("" when it worked), and whether the customer portal helps.
+shape LicenseReply
+  message: string
+  portal: bool
 shape ICloudStatus
   account: string
   lastSync: string
@@ -810,6 +817,10 @@ component Dashflow
   state raycastName = ""
   state raycastExport = false
   state raycastPassphrase = ""
+  // Never persisted: once activated, the License Key lives in the Keychain alone.
+  state licenseKey = ""
+  state licenseError = ""
+  state licensePortal = false
   state raycastParts: string[] = ["shortcuts", "favorites", "tone", "login", "menuBar", "clipboard", "compact"]
   state raycastStatus = ""
   state raycastOk = true
@@ -953,7 +964,7 @@ component Dashflow
   resource applications = catalog("apps", applicationQuery, revision) when mode == "settings" and settingsTab == "Applications" as shape Catalog else empty(entries=[], notice="", pick=-1, tileHeight=0, icon=0, font=0, gridWidth=0, gridHeight=0)
   resource clipboardWork = clipboardWork(clipboardEnabled) as shape Reply else empty(ok=false, error="")
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
-  resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false)
+  resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="", portal="")
   resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
   resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="")
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
@@ -979,6 +990,7 @@ component Dashflow
   mutation inspected as shape BackupContents then afterInspect
   mutation backupImported as shape LoadedSettings then afterBackupImport
   mutation raycastInspected as shape Told then afterRaycastInspect
+  mutation licenseActivated as shape LicenseReply refreshes license then afterActivateLicense
   mutation raycastImported as shape LoadedSettings then afterRaycastImport
   mutation fileWritten as shape Reply
   mutation fileReplaced as shape Reply then afterReplace
@@ -2655,6 +2667,26 @@ component Dashflow
         raycastStatus = s.message
       case none
         raycastStatus = ""
+  action setLicenseKey(v: string)
+    licenseKey = v
+    licenseError = ""
+    licensePortal = false
+  action activateLicense
+    if licenseKey.trim() != "" and not pending(licenseActivated)
+      licenseError = ""
+      licensePortal = false
+      send licenseActivated = activateLicense(licenseKey)
+  action afterActivateLicense
+    match licenseActivated
+      case some(r)
+        licenseError = r.message
+        licensePortal = r.portal
+        if r.message == ""
+          licenseKey = ""
+      case none
+        licenseError = ""
+  action openPortal
+    openURL(license.portal)
   action setLauncherKeys(v: string)
     launcherKeys = v
   action setSwitcherKeys(v: string)
@@ -4100,10 +4132,41 @@ component Dashflow
                     row gap=10 align-items="center"
                       image "symbol:sf/key" width=30 height=30 padding=5.5 box-sizing="border-box" border-radius=8 background-color="light-dark(#ff800019,#ff800019)" color="AccentColor" aria-hidden=true
                       column gap=2 flex=1 min-width=0
-                        text (license.tier == "self-built" ? "Self-Built Version" : "Dashflow Free") font-size=13 font-weight=600 testId="license-tier"
+                        text (license.tier == "self-built" ? "Self-Built Version" : license.tier == "pro" ? "Dashflow Pro" : license.tier == "lifetime" ? "Dashflow Pro Lifetime" : "Dashflow Free") font-size=13 font-weight=600 testId="license-tier"
                         text (license.unlocked ? "All Pro Features are unlocked." : "Every feature except the Pro Features, with no time limit.") font-size=11 color="-exact-secondary-label" testId="license-summary"
                   footer
                     text (license.tier == "self-built" ? "Dashflow built from source needs no License Key and never contacts Polar." : license.tier == "free" ? "Pro Features: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes." : "")
+                if license.maskedKey != ""
+                  section
+                    header
+                      text "License Key"
+                    row
+                      text "License Key" font-size=13 flex=1
+                      text license.maskedKey font-size=13 color="-exact-secondary-label" testId="license-masked-key"
+                    footer
+                      text "This Mac uses one of the three Activations of your License Key."
+                if license.tier == "free"
+                  section
+                    header
+                      text "Activate"
+                    row
+                      text "License Key" font-size=13
+                      input value=licenseKey input=setLicenseKey submit=activateLicense disabled=pending(licenseActivated) placeholder="Paste your License Key" aria-label="License Key" flex=1 min-width=0 testId="license-key"
+                    row gap=8 align-items="center"
+                      text (pending(licenseActivated) ? "Asking Polar…" : "Activate this Mac") font-size=13 flex=1
+                      if pending(licenseActivated)
+                        progress width=16 height=16 aria-label="Activating"
+                      button press=activateLicense disabled=(licenseKey.trim() == "" or pending(licenseActivated)) testId="license-activate"
+                        text (pending(licenseActivated) ? "Activating…" : "Activate")
+                    if licenseError != ""
+                      row gap=6 align-items="center"
+                        image "symbol:sf/exclamationmark.triangle.fill" width=14 height=14 aria-hidden=true color="-exact-system-orange"
+                        text licenseError font-size=13 color="-exact-system-orange" flex=1 testId="license-error"
+                        if licensePortal
+                          button press=openPortal testId="license-portal"
+                            text "Open Portal"
+                    footer
+                      text "Activating sends this Mac's name to Polar, so you can recognize it in the customer portal." testId="license-privacy"
               else if settingsTab == "Permissions"
                 section
                   header

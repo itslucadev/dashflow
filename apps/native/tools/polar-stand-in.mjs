@@ -14,16 +14,20 @@
 //       "times": only the next N calls, then success again
 //       "hold": true keeps the answer back until /control/release
 //       "benefit": another benefit ID in a success, such as one Dashflow does not know
-//   /control/release                                 sends every answer held back
+//   /control/release                                 sends every answer held back, waiting for the first one
 //   /control/clock {"days", "hours", "minutes"}      how far the test clock runs ahead of the wall clock
+//   /control/expect-mac-name                         409 unless this Mac's name labels every activate call
 //   /control/expect-calls {"count", "to"}            409 with the call log unless exactly that many calls came
 // GET /control/calls returns the call log.
 //
 // Successes keep count as Polar does: each activation of a key gets its own Activation ID, a fourth is
-// refused, and an Activation that was removed (or never made since the reset) is not found.
+// refused, and an Activation that was removed (or never made since the reset) is not found. A request that
+// breaks Polar's contract, or carries a token or an API version (ADR 0003), is refused whatever is scripted.
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 const { values: options } = parseArgs({
@@ -39,6 +43,14 @@ if (!options.clock) {
 
 const ENDPOINTS = ["activate", "validate", "deactivate"];
 const ACTIVATION_LIMIT = 3;
+/** The sandbox organization in docs/POLAR.md. */
+const ORGANIZATION = "67705f2f-7996-4d03-bf8f-8dc7b512e50e";
+/** What each endpoint requires in the body. */
+const REQUIRED = {
+  activate: ["key", "organization_id", "label"],
+  deactivate: ["key", "organization_id", "activation_id"],
+  validate: ["key", "organization_id"],
+};
 const PREFIX = "/v1/customer-portal/license-keys/";
 const recorded = new Map(
   JSON.parse(
@@ -146,6 +158,22 @@ const refusal = (endpoint, { key, activation_id }) => {
   return `${endpoint} removed Activation`;
 };
 
+/** Why Polar would not even look at the License Key, or undefined. */
+const invalid = (endpoint, body, headers) => {
+  const banned = ["authorization", "polar-version"].find((h) => headers[h]);
+  if (banned) {
+    return { json: { detail: `${banned} must not be sent` }, status: 400 };
+  }
+  const missing = REQUIRED[endpoint].filter((field) => !body[field]);
+  if (missing.length > 0) {
+    const detail = missing.map((field) => ({ loc: ["body", field] }));
+    return { json: { detail, error: "RequestValidationError" }, status: 422 };
+  }
+  if (body.organization_id !== ORGANIZATION) {
+    return replay(ANSWERS["not-found"][endpoint], body);
+  }
+};
+
 const release = () => {
   const waiting = held;
   held = [];
@@ -194,7 +222,22 @@ const CONTROLS = {
       ? { status: 204 }
       : { json: { calls, expected: count, got: seen.length }, status: 409 };
   },
-  release() {
+  "expect-mac-name"() {
+    const expected = execFileSync("scutil", ["--get", "ComputerName"], {
+      encoding: "utf-8",
+    }).trim();
+    const labels = calls
+      .filter((c) => c.endpoint === "activate")
+      .map((c) => c.body.label);
+    return labels.length > 0 && labels.every((label) => label === expected)
+      ? { status: 204 }
+      : { json: { expected, labels }, status: 409 };
+  },
+  async release() {
+    for (let i = 0; held.length === 0 && i < 100; i += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- polls until the app's request has arrived
+      await wait(50);
+    }
     release();
     return { status: 204 };
   },
@@ -204,7 +247,18 @@ const CONTROLS = {
   },
 };
 
-const answer = (method, path, body) => {
+/** What the scenario wants `endpoint` to answer now, counting down its `times`. */
+const scripted = (endpoint) => {
+  const entry = script.get(endpoint) ?? { name: "success" };
+  if (entry.times === 1) {
+    script.delete(endpoint);
+  } else if (entry.times) {
+    entry.times -= 1;
+  }
+  return entry;
+};
+
+const answer = (method, path, body, headers) => {
   if (path === "/control/calls" && method === "GET") {
     return { json: calls, status: 200 };
   }
@@ -220,14 +274,12 @@ const answer = (method, path, body) => {
     }
     return { json: { detail: "Not Found" }, status: 404 };
   }
-  const { name, times, benefit, hold } = script.get(endpoint) ?? {
-    name: "success",
-  };
-  if (times === 1) {
-    script.delete(endpoint);
-  } else if (times) {
-    script.get(endpoint).times = times - 1;
+  const broken = invalid(endpoint, body, headers);
+  if (broken) {
+    calls.push({ answer: "invalid request", body, endpoint });
+    return broken;
   }
+  const { name, benefit, hold } = scripted(endpoint);
   let given = recordedName(endpoint, name);
   if (name.startsWith("success")) {
     given = refusal(endpoint, body) ?? given;
@@ -254,8 +306,13 @@ const server = createServer(async (request, response) => {
     chunks.push(chunk);
   }
   const body = parse(Buffer.concat(chunks).toString());
-  const { method, url } = request;
-  const { status, json, text, drop, hold } = answer(method, url, body);
+  const { headers, method, url } = request;
+  const { status, json, text, drop, hold } = await answer(
+    method,
+    url,
+    body,
+    headers
+  );
   if (options.log) {
     const line = { at: new Date().toISOString(), body, method, status, url };
     appendFileSync(options.log, `${JSON.stringify(line)}\n`);
