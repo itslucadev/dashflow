@@ -50,3 +50,28 @@ test "History limit: a Self-Built Version shows clips of any age"
   clock data
   expect tree has "clip-1"
   request POST "http://127.0.0.1:47321/control/reset"
+
+test "Pro services: a Self-Built Version runs iCloud sync and Keystrokes without a Pro marker"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-Sync & Backup"
+  clock data
+  expect tree missing "icloud-pro"
+  tap "toggle-icloud"
+  clock data
+  expect state icloudWork.ok == true
+  expect tree has "icloud-sync-now"
+  tap "settings-Keystrokes"
+  clock data
+  expect tree missing "keycast-pro"
+  tap "toggle-keycast"
+  clock data
+  expect state keycastEnabled == true
+  expect text "keycast-status" != "Needs Dashflow Pro"
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-keycast"
+  clock data
+  expect state keycastEnabled == false

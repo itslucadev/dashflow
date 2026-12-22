@@ -16,7 +16,8 @@
 //!
 //! With sync switched on and nothing in the store, the first push uploads the local values; with
 //! values already in the store they win. A store written by a newer schema is left alone.
-//! `icloudSync` itself is not a synced key.
+//! `icloudSync` itself is not a synced key. Losing the Pro Features pauses both directions; sync resumes
+//! as if it had just been switched on.
 use super::settings::{Item, KEYS, Kind};
 use block2::RcBlock;
 use exact_runner::{Native, Value};
@@ -181,7 +182,8 @@ fn observe(native: &Native) {
 }
 
 /// The `icloudSettings` resource: the valid values in the store with a revision that grows with
-/// every answer. Without the entitlement or in an agent run the store is not touched.
+/// every answer. Without the Pro Features, without the entitlement or in an agent run the store is not
+/// touched and the revision is 0, which the Contract does not adopt.
 pub fn answer(native: &Native) -> Value {
     let mut present = Vec::new();
     let mut values = Vec::new();
@@ -222,6 +224,9 @@ pub fn answer(native: &Native) -> Value {
             ));
         }
         None => {
+            // When sync resumes, the store's values are adopted first: a push of local values built
+            // before that is out of date.
+            lock(&STATE).revision += 1;
             revision = 0;
             values.extend(KEYS.iter().map(|(_, kind)| kind.placeholder()));
         }

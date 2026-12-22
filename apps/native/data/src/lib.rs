@@ -224,6 +224,7 @@ impl DataSource for Dashflow {
         }
         #[cfg(target_os = "macos")]
         if source == "keyboardVisualizer" {
+            store.observe_topic(license::TOPIC);
             return keycast::status(args).map(Answer::Now);
         }
         #[cfg(target_os = "macos")]
@@ -456,15 +457,18 @@ impl DataSource for Dashflow {
             }
             #[cfg(target_os = "macos")]
             "icloudWork" => {
-                // The sync switch: on starts the CKSyncEngine, off stops it and keeps its state.
+                // The sync switch: on starts the CKSyncEngine, off stops it and keeps its state. So does
+                // the end of the Pro Features; `ok` says whether sync is on after both.
+                store.observe_topic(license::TOPIC);
                 let on = matches!(args.first(), Some(Value::Bool(true)));
-                cloud_sync::configure(on, text(args, 1)?, &self.announce);
-                reply(Ok(()))
+                let on = cloud_sync::configure(on, text(args, 1)?, &self.announce);
+                Value::record(vec![Value::Bool(on), Value::str("")])
             }
             #[cfg(target_os = "macos")]
             "icloudSettings" => {
                 // Remote changes of the key-value store announce this topic.
                 store.observe_topic(icloud_settings::TOPIC);
+                store.observe_topic(license::TOPIC);
                 icloud_settings::answer(&self.announce)
             }
             #[cfg(target_os = "macos")]
