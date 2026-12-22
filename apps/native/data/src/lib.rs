@@ -26,9 +26,9 @@ mod icloud_settings;
 mod images;
 #[cfg(target_os = "macos")]
 mod keycast;
+mod keychain;
 #[cfg(target_os = "macos")]
 mod keygate;
-mod keychain;
 mod license;
 #[cfg(target_os = "macos")]
 mod links;
