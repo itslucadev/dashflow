@@ -68,8 +68,12 @@ test "Pro services: a Self-Built Version runs iCloud sync and Keystrokes without
   expect tree missing "keycast-pro"
   tap "toggle-keycast"
   clock data
+  clock +400
+  clock +200 real
+  clock +400
+  clock data
   expect state keycastEnabled == true
-  expect text "keycast-status" != "Needs Dashflow Pro"
+  expect state keycast.active == true
   type "tinycast-settings" key "Escape"
   tap "tray"
   tap "tray-keycast"
