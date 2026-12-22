@@ -2166,6 +2166,7 @@ component Dashflow
     if not pending(boardsRestored)
       send boardsRestored = restoreBoards()
   action afterBoardsRestored
+    addingLocked = false
     boardRefused(match boardsRestored { case some(r) => r.error, case none => "" })
   action editBoard(v: string)
     boardName = v
