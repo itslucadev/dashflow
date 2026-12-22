@@ -1,4 +1,5 @@
-//! `cfg(test_overrides)`: another Polar server and a test clock, for the E2E suite and the Polar sandbox.
+//! `cfg(test_overrides)`: another Polar server, a test clock, and files in place of the browser and iCloud's
+//! settings, for the E2E suite and the Polar sandbox.
 //! Opt-in, because Exact builds development apps without debug assertions, and refused in a release.
 fn main() {
     println!("cargo:rustc-check-cfg=cfg(test_overrides)");

@@ -1,7 +1,7 @@
 // iCloud sync and Keystrokes against the build with the license check on (scripts/e2e.sh). A test drive never
 // reaches iCloud, so `icloudWork.ok` stands for "clipboard sync runs": what the sync service itself decided.
 // A resource that is asked no more keeps its last answer, so `registered` shows a released shortcut only after a
-// restart; before it, `keycastOn` is the condition every Keystrokes shortcut is registered under.
+// restart. The synced settings use a file in place of iCloud (`/control/icloud`).
 
 test "Pro services: Dashflow Free locks iCloud sync and Keystrokes wherever they could be turned on"
   request POST "http://127.0.0.1:47321/control/reset"
@@ -132,7 +132,6 @@ test "Pro services: a rejection in the background stops both, a renewal resumes 
   expect state keycast.active == false
   expect state keycast.customizing == false
   expect state keycastPlacing == false
-  expect state keycastOn == false
   expect state icloudWork.ok == false
   // The choices are remembered, also over a restart in Free.
   reload
@@ -227,8 +226,16 @@ test "Pro services: the end of Offline Grace stops both, the next successful che
   expect state keycastEnabled == true
   expect state icloudSync == true
   expect state keycast.active == false
-  expect state keycastOn == false
   expect state icloudWork.ok == false
+  reload
+  clock data
+  clock +200 real
+  clock data
+  expect state license.unlocked == false
+  expect state keycast.active == false
+  expect state keycastShortcut.registered == false
+  expect state keycastLargerShortcut.registered == false
+  expect state keycastPlaceShortcut.registered == false
   request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
   request POST "http://127.0.0.1:47321/control/clock" {"days": 30, "hours": 3}
   clock +61000
@@ -243,3 +250,89 @@ test "Pro services: the end of Offline Grace stops both, the next successful che
   expect state keycastShortcut.registered == true
   expect state keycastLargerShortcut.registered == true
   expect state icloudWork.ok == true
+
+test "Pro services: after a time without Pro the longer clip retention wins, and nothing it kept is deleted"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SRVC0034"
+  tap "license-activate"
+  clock data
+  tap "settings-Sync & Backup"
+  clock data
+  tap "toggle-icloud"
+  clock settle
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "month", "emojiColumns": 8}
+  // Polar rejects the License Key, and the person keeps the history longer in Free.
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  clock +61000
+  clock data
+  expect state license.unlocked == false
+  type "settings-search" "DASHFLOW-E2E-RETENTION"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-RETENTION"
+  type "settings-search" ""
+  tap "settings-Clipboard"
+  clock data
+  type "clip-retention" "year"
+  clock settle
+  request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "month"}
+  type "tinycast-settings" key "Escape"
+  reload
+  request POST "http://127.0.0.1:47321/control/icloud" {"emojiColumns": 6}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 41}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  clock +61000
+  clock data
+  clock settle
+  clock +600
+  clock data
+  expect state license.unlocked == true
+  // The other settings follow iCloud, as when sync is switched on.
+  expect state emojiColumns == 6
+  expect state clipRetention == "year"
+  expect state clips.entries.0.text == "DASHFLOW-E2E-RETENTION"
+  request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "year", "emojiColumns": 6}
+  // From here on a deliberate change syncs again, also to a shorter time and from another Mac.
+  request POST "http://127.0.0.1:47321/control/icloud" {"clipRetention": "3months"}
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-Sync & Backup"
+  clock data
+  tap "icloud-sync-now"
+  clock data
+  clock settle
+  expect state clipRetention == "3months"
+  tap "settings-Clipboard"
+  clock data
+  type "clip-retention" "month"
+  clock settle
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "month"}
+  // Switching sync on by hand takes what iCloud holds.
+  tap "settings-Sync & Backup"
+  clock data
+  tap "toggle-icloud"
+  clock settle
+  tap "settings-Clipboard"
+  clock data
+  type "clip-retention" "year"
+  clock settle
+  tap "settings-Sync & Backup"
+  clock data
+  tap "toggle-icloud"
+  clock settle
+  clock data
+  expect state clipRetention == "month"
+  request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "month"}

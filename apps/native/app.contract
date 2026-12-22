@@ -2,6 +2,7 @@ use EmojiCell, Character from "./emoji-cell.contract"
 use ShortcutButton from "./shortcuts.contract"
 use FeatureSwitch from "./feature-switch.contract"
 use PlanOffer from "./plan-offer.contract"
+use BoardsPro from "./boards-pro.contract"
 use ProMarker from "./pro-marker.contract"
 use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts"
 use loginItemStatus, registerLoginItem, unregisterLoginItem, openLoginItemSettings, LoginItemStatus from "@exact/login-item"
@@ -167,7 +168,7 @@ shape LicenseStatus
   // The end of Offline Grace while Polar cannot be asked, else "".
   offlineUntil: string
   offlineDays: number
-  // The notice about a rejection has not been on screen yet.
+  // The notice that Pro has ended has not been on screen yet.
   notice: bool
   // A background check is due.
   due: bool
@@ -350,14 +351,17 @@ shape Told
 shape Time
   epochAtZero: number
   utcOffset: number
-// `builtin`: a Default Pinboard. `locked`: a Custom Pinboard in Dashflow Free, which is read-only.
+// `locked`: a Custom Pinboard in Dashflow Free, which is read-only.
 shape Board
   id: string
   name: string
   color: string
   hex: string
-  builtin: bool
   locked: bool
+shape Pinboards
+  boards: Board[]
+  // The user deleted at least one Default Pinboard.
+  defaultsMissing: bool
 shape InspectRow
   label: string
   value: string
@@ -822,6 +826,8 @@ component Dashflow
   state switcherEnabled = true persist
   state clipboardEnabled = true persist
   state icloudSync = false persist
+  // Pro ended while sync was on, and iCloud has not taken this Mac's settings since.
+  state icloudPaused = false persist
   // The settings revision this Mac applied last. 0 holds back local pushes until the newest remote snapshot is adopted.
   state settingsAdopted = 0
   // Sync & Backup: the settings file, a .dashflow backup and a Raycast export (Tinycast's Backup pane).
@@ -1018,7 +1024,8 @@ component Dashflow
   // when it moves, not on every poll. It is also read again when the Pro Features unlock or lock.
   resource pasteboard = pasteboardChange() when clipboardEnabled as shape number else empty()
   resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention, ignoreConfidential, ignoreTransient, linkPreviews, pasteboard, license.unlocked) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="", hidden=false, unsearched=false)
-  resource boards = clipboardBoards(license.unlocked) when clipboardEnabled as shape Board[] else empty()
+  resource pinboards = clipboardBoards(license.unlocked) when clipboardEnabled as shape Pinboards else empty(boards=[], defaultsMissing=false)
+  derive boards = pinboards.boards
   // Paste needs Accessibility access; asked again while the shelf is open so the banner follows the grant.
   resource denied = accessibilityDenied() when clipboardEnabled and mode == "clipboard" and opened as shape bool else empty()
   // Every stored pasteboard representation of the clip being inspected (Clippy's Inspect Clipboard Data).
@@ -1027,7 +1034,7 @@ component Dashflow
   resource motion = exactViewport() as shape Motion else empty(prefersReducedMotion=false, prefersColorScheme="light", height=0)
   resource page = exactPage() as shape Page else empty(visibilityState="hidden", hasFocus=true, restores=0)
   mutation resized as shape Reply
-  mutation settingsPushed as shape Reply
+  mutation settingsPushed as shape Reply then afterPushSettings
   mutation iCloudSynced as shape Reply
   mutation iCloudFetched as shape Reply
   mutation exported as shape Told then afterExport
@@ -1055,11 +1062,11 @@ component Dashflow
   mutation windowActed as shape Reply refreshes catalog
   mutation loginChanged as shape LoginItemStatus
   mutation pasted as shape Reply then afterPaste
-  mutation addedBoard as shape Reply refreshes boards then afterBoard
-  mutation boardEdited as shape Reply refreshes boards then afterBoardEdit
-  mutation boardRemoved as shape Reply refreshes boards then afterBoardRemoved
-  mutation boardColored as shape Reply refreshes boards then afterBoardColor
-  mutation boardsRestored as shape Reply refreshes boards then afterBoardsRestored
+  mutation addedBoard as shape Reply refreshes pinboards then afterBoard
+  mutation boardEdited as shape Reply refreshes pinboards then afterBoardEdit
+  mutation boardRemoved as shape Reply refreshes pinboards then afterBoardRemoved
+  mutation boardColored as shape Reply refreshes pinboards then afterBoardColor
+  mutation boardsRestored as shape Reply refreshes pinboards then afterBoardsRestored
   mutation purged as shape PurgeResult then afterPurge
   mutation appChooser as shape Reply
   mutation polarOpened as shape Reply
@@ -1297,9 +1304,7 @@ component Dashflow
   derive aimedLocked = boards.filter(b => b.id == aimedBoard and b.locked).length > 0
   // What the Pro marker beside the pinboards says, "" for none.
   derive boardsPro = (addingLocked and not license.unlocked) ? "More pinboards" : boardLocked ? "Read-only pinboard" : ""
-  // There are five Default Pinboards.
-  derive boardsMissing = boards.length > 0 and boards.filter(b => b.builtin).length < 5
-  derive boardsOffer = boardsMissing and addingLocked and not license.unlocked
+  derive boardsOffer = pinboards.defaultsMissing and addingLocked and not license.unlocked
   derive pinnedHere = match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(board), case none => false }
   action sampleClipboard
     refresh pasteboard
@@ -1601,7 +1606,7 @@ component Dashflow
     aimedClip = ""
     aimedBoard = ""
     refresh clips
-    refresh boards
+    refresh pinboards
     refresh denied
     send target = rememberTarget()
     if icloudSync
@@ -2116,7 +2121,7 @@ component Dashflow
   action boardRefused(error: string)
     boardError = error
     if error != ""
-      refresh boards
+      refresh pinboards
   action afterClipAction
     boardRefused(match clipAction { case some(r) => r.error, case none => "" })
   // Deletes the card the context menu opened on, through the same store path as retention and sync,
@@ -2386,7 +2391,10 @@ component Dashflow
         clipWidth = icloudSettings.clipWidth
       if icloudSettings.present.includes("clipPadding")
         clipPadding = icloudSettings.clipPadding
-      if icloudSettings.present.includes("clipRetention")
+      // iCloud wins, but after a time without Pro only with a longer retention: a shorter one would delete the
+      // clips that were kept meanwhile. The push that follows sends the longer one.
+      let kept = ["day", "week", "month", "3months", "year"]
+      if icloudSettings.present.includes("clipRetention") and not (icloudPaused and kept.indexOf(clipRetention) > kept.indexOf(icloudSettings.clipRetention))
         clipRetention = icloudSettings.clipRetention
       if icloudSettings.present.includes("switcherStyle")
         switcherStyle = icloudSettings.switcherStyle
@@ -2425,6 +2433,13 @@ component Dashflow
     change(adoptSettings)
   action pushLocalSettings
     send settingsPushed = pushSettings(settingsPayload)
+  action afterPushSettings
+    if match settingsPushed { case some(r) => r.ok, case none => false }
+      icloudPaused = false
+  action pauseICloud
+    icloudPaused = true
+  task icloudPause when icloudSync and proLocked and not icloudPaused
+    after(1, pauseICloud)
   task pushSettingsToICloud when icloudSync and settingsAdopted > 0 key=settingsPayload
     change(pushLocalSettings)
   action syncNow
@@ -2432,6 +2447,7 @@ component Dashflow
   action toggleICloud(checked: bool)
     if license.unlocked
       icloudSync = checked
+      icloudPaused = false
       settingsAdopted = 0
   // Applies the keys a loaded file set; Launch at login goes through the login-item service.
   action applyLoaded(s: LoadedSettings)
@@ -2853,13 +2869,14 @@ component Dashflow
     licenseAsked = false
   // Shown once, wherever Dashflow is open first: over the shelf or in Settings. The License tab says the
   // same for as long as it is true, so there the notice counts as shown.
-  derive licenseNoticeOn = license.rejected and (licenseNotice or license.notice)
+  derive licenseEnded = license.maskedKey != "" and not license.unlocked
+  derive licenseNoticeOn = licenseEnded and (licenseNotice or license.notice)
   task licenseNoticeDue when license.notice and opened and (mode == "clipboard" or mode == "settings") and not pending(licenseNoticed)
     after(1, showLicenseNotice)
   action showLicenseNotice
     licenseNotice = not (mode == "settings" and settingsTab == "License")
     send licenseNoticed = licenseNoticeShown()
-  task licenseNoticeOver when licenseNotice and (not opened or not license.rejected or (mode == "settings" and settingsTab == "License"))
+  task licenseNoticeOver when licenseNotice and (not opened or not licenseEnded or (mode == "settings" and settingsTab == "License"))
     after(1, closeLicenseNotice)
   action closeLicenseNotice
     licenseNotice = false
@@ -3166,17 +3183,10 @@ component Dashflow
               button press=newBoard aria-label="Add Pinboard" testId="add-pinboard" border="none" background-color="transparent" width=round(28 * ui) height=round(28 * ui)
                 image "symbol:add" width=round(14 * ui) height=round(14 * ui)
             if boardsPro != "" and not clipSide
-              ProMarker(control="boards-pro", note=boardsPro, open=openLicense, scale=ui)
-            if boardsOffer and not clipSide
-              button press=restoreBoards testId="restore-boards-offer" appearance="none" border="none" background-color="transparent" flex-shrink=0 height=round(30 * ui) padding=`0px ${round(4 * ui)}px`
-                text "Restore Default Pinboards" font-size=round(12 * ui) color="-exact-secondary-label" white-space="nowrap"
-          // The side layouts are as narrow as a card, so there both go below the pinboards.
+              BoardsPro(note=boardsPro, offer=boardsOffer, stacked=false, open=openLicense, restore=restoreBoards, scale=ui)
+          // The side layouts are as narrow as a card, so there it goes below the pinboards.
           if boardsPro != "" and clipSide
-            column flex-shrink=0 align-items="center" gap=round(4 * ui)
-              ProMarker(control="boards-pro", note=boardsPro, open=openLicense, scale=ui)
-              if boardsOffer
-                button press=restoreBoards testId="restore-boards-offer" appearance="none" border="none" background-color="transparent" height=round(24 * ui) padding=0
-                  text "Restore Default Pinboards" font-size=round(12 * ui) color="-exact-secondary-label" white-space="nowrap"
+            BoardsPro(note=boardsPro, offer=boardsOffer, stacked=true, open=openLicense, restore=restoreBoards, scale=ui)
           if boardError != ""
             text boardError font-size=round(12 * ui) color="-exact-system-red" testId="board-error"
           if clips.notice != ""
@@ -3184,7 +3194,7 @@ component Dashflow
           if licenseNoticeOn
             row height=round(34 * ui) flex-shrink=0 padding=`0px ${round(12 * ui)}px` gap=round(10 * ui) align-items="center" border-radius=round(9 * ui) background-color="light-dark(#ff950020,#ff950020)" box-sizing="border-box" testId="license-notice"
               image "symbol:sf/key.fill" width=round(14 * ui) height=round(14 * ui) color="-exact-system-orange" aria-hidden=true
-              text "Dashflow is now Free: Polar no longer accepts your License Key. Nothing was deleted." font-size=round(12 * ui) flex=1 line-clamp=1 testId="license-notice-text"
+              text (license.rejected ? "Dashflow is now Free: Polar no longer accepts your License Key. Nothing was deleted." : "Dashflow is now Free: no successful license check for 30 days. Connect to the internet and check again.") font-size=round(12 * ui) flex=1 line-clamp=1 testId="license-notice-text"
               button press=openLicense testId="license-notice-open"
                 text "Show License"
               button press=closeLicenseNotice testId="license-notice-close" aria-label="Close" appearance="none" border="none" background-color="transparent" padding=0
@@ -3303,7 +3313,7 @@ component Dashflow
               hr
               button press=openLicense testId="board-menu-pro" popovertarget="board-menu" popovertargetaction="hide"
                 text "Unlock Custom Pinboards with Pro…"
-            if boardsMissing
+            if pinboards.defaultsMissing
               hr
               button press=restoreBoards testId="restore-boards" popovertarget="board-menu" popovertargetaction="hide"
                 text "Restore Default Pinboards"
@@ -3510,7 +3520,7 @@ component Dashflow
                     image "symbol:sf/key.fill" width=16 height=16 color="-exact-system-orange" aria-hidden=true
                     column gap=2 flex=1 min-width=0
                       text "Dashflow is now Free" font-size=13 font-weight=600
-                      text "Polar no longer accepts your License Key. Nothing was deleted." font-size=11 color="-exact-secondary-label" testId="license-notice-text"
+                      text (license.rejected ? "Polar no longer accepts your License Key. Nothing was deleted." : "No successful license check for 30 days. Connect to the internet and check again.") font-size=11 color="-exact-secondary-label" testId="license-notice-text"
                     button press=openLicense testId="license-notice-open"
                       text "Show License"
                     button press=closeLicenseNotice testId="license-notice-close" aria-label="Close" appearance="none" border="none" background-color="transparent" padding=4
@@ -4519,7 +4529,6 @@ component Dashflow
         button press=confirmAction commandfor="confirm-system-action" command="close" destructive=true testId="confirm-system-action"
           text "Continue"
       dialog id="confirm-note-delete" role="alertdialog" aria-label="Move Note to Trash?"
-        h2 "Move Note to Trash?"
         text "You can recover it from the Trash."
         button commandfor="confirm-note-delete" command="close"
           text "Cancel"
@@ -4532,7 +4541,6 @@ component Dashflow
         button press=removeLicense commandfor="confirm-license-remove" command="close" destructive=true testId="confirm-license-remove"
           text "Remove This Mac"
       dialog id="confirm-settings-file" role="alertdialog" aria-label="Import the existing settings file?"
-        h2 "Import the existing settings file?"
         text `${settingsFile.path} already exists. Import applies its settings here; Replace overwrites it with the current ones.`
         button commandfor="confirm-settings-file" command="close" testId="cancel-settings-file"
           text "Cancel"

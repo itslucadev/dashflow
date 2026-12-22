@@ -17,7 +17,8 @@
 //! With sync switched on and nothing in the store, the first push uploads the local values; with
 //! values already in the store they win. A store written by a newer schema is left alone.
 //! `icloudSync` itself is not a synced key. Losing the Pro Features pauses both directions; sync resumes
-//! as if it had just been switched on.
+//! as if it had just been switched on, except that the longer of the two clip retentions wins (`adoptSettings`):
+//! a shorter one from the store would delete clips kept on purpose meanwhile.
 use super::settings::{Item, KEYS, Kind};
 use block2::RcBlock;
 use exact_runner::{Native, Value};
@@ -36,7 +37,7 @@ use std::{
 /// answers again.
 pub const TOPIC: &str = "settings.sync";
 
-const SCHEMA_KEY: &str = "settings.schema";
+const SCHEMA_KEY: &str = "schema";
 const SCHEMA: f64 = 1.0;
 const PREFIX: &str = "settings.";
 
@@ -66,10 +67,35 @@ fn log(message: &str) {
     super::cloud_sync::log(&format!("settings {message}"));
 }
 
-fn store() -> Option<Retained<AnyObject>> {
+/// Where the synced settings are kept: iCloud, or in a scenario a JSON file.
+enum KeyValues {
+    ICloud(Retained<AnyObject>),
+    #[cfg(test_overrides)]
+    File(std::path::PathBuf),
+}
+
+/// The store, unless nothing may be exchanged now. With test overrides, `DASHFLOW_TEST_ICLOUD` names a
+/// file that takes the place of iCloud, which a test drive never reaches; clips have no such stand-in.
+fn store() -> Option<KeyValues> {
+    #[cfg(test_overrides)]
+    if let Some(path) = std::env::var_os("DASHFLOW_TEST_ICLOUD") {
+        return super::license::unlocked().then(|| KeyValues::File(path.into()));
+    }
+    if !super::cloud_sync::allowed() {
+        return None;
+    }
     let class = AnyClass::get(c"NSUbiquitousKeyValueStore")?;
     // SAFETY: A class method without arguments that returns the shared store.
-    unsafe { msg_send![class, defaultStore] }
+    let store: Option<Retained<AnyObject>> = unsafe { msg_send![class, defaultStore] };
+    store.map(KeyValues::ICloud)
+}
+
+#[cfg(test_overrides)]
+fn contents(path: &std::path::Path) -> serde_json::Value {
+    std::fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
 }
 
 fn namespaced(key: &str) -> Retained<NSString> {
@@ -77,12 +103,22 @@ fn namespaced(key: &str) -> Retained<NSString> {
 }
 
 /// Asks the system to bring the store up to date (documented to call once at launch).
-fn synchronize(store: &AnyObject) {
+fn synchronize(store: &KeyValues) {
+    let store = match store {
+        KeyValues::ICloud(store) => &**store,
+        #[cfg(test_overrides)]
+        KeyValues::File(_) => return,
+    };
     // SAFETY: Documented instance method.
     let _: Bool = unsafe { msg_send![store, synchronize] };
 }
 
-fn read(store: &AnyObject, key: &str, kind: &Kind) -> Option<Item> {
+fn read(store: &KeyValues, key: &str, kind: &Kind) -> Option<Item> {
+    let store = match store {
+        KeyValues::ICloud(store) => &**store,
+        #[cfg(test_overrides)]
+        KeyValues::File(path) => return kind.read_json(&contents(path)[key]),
+    };
     let name = namespaced(key);
     // SAFETY: Documented accessor; returns an object of the stored property-list type or nil.
     let object: Option<Retained<AnyObject>> = unsafe { msg_send![store, objectForKey: &*name] };
@@ -106,7 +142,21 @@ fn read(store: &AnyObject, key: &str, kind: &Kind) -> Option<Item> {
     kind.valid(item)
 }
 
-fn write(store: &AnyObject, key: &str, item: &Item) {
+fn write(store: &KeyValues, key: &str, item: &Item) {
+    let store = match store {
+        KeyValues::ICloud(store) => &**store,
+        #[cfg(test_overrides)]
+        KeyValues::File(path) => {
+            let mut json = contents(path);
+            json[key] = match item {
+                Item::Text(text) => text.as_str().into(),
+                Item::Number(number) => (*number).into(),
+                Item::Flag(flag) => (*flag).into(),
+            };
+            let _ = std::fs::write(path, json.to_string());
+            return;
+        }
+    };
     let name = namespaced(key);
     // SAFETY: Documented setters with the matching Objective-C argument types.
     unsafe {
@@ -125,19 +175,11 @@ fn write(store: &AnyObject, key: &str, item: &Item) {
     }
 }
 
-fn schema(store: &AnyObject) -> Option<f64> {
-    let name = NSString::from_str(SCHEMA_KEY);
-    // SAFETY: Documented accessor.
-    let object: Option<Retained<AnyObject>> = unsafe { msg_send![store, objectForKey: &*name] };
-    let number = object?.downcast::<NSNumber>().ok()?;
-    // SAFETY: Plain accessor on an NSNumber.
-    Some(unsafe { msg_send![&*number, doubleValue] })
-}
-
-fn write_schema(store: &AnyObject) {
-    let name = NSString::from_str(SCHEMA_KEY);
-    // SAFETY: Documented setter.
-    let _: () = unsafe { msg_send![store, setDouble: SCHEMA, forKey: &*name] };
+fn schema(store: &KeyValues) -> Option<f64> {
+    match read(store, SCHEMA_KEY, &Kind::Range(0.0, f64::MAX)) {
+        Some(Item::Number(version)) => Some(version),
+        _ => None,
+    }
 }
 
 /// Observes the external-change notification once. The reasons follow the documentation: a server
@@ -189,7 +231,7 @@ pub fn answer(native: &Native) -> Value {
     let mut values = Vec::new();
     let mut error = String::new();
     let revision;
-    match store().filter(|_| super::cloud_sync::allowed()) {
+    match store() {
         Some(store) => {
             observe(native);
             synchronize(&store);
@@ -241,10 +283,11 @@ pub fn answer(native: &Native) -> Value {
 }
 
 /// The `pushSettings` mutation. The payload is `r=<revision the Contract adopted>` followed by one
-/// `key=value` line per synced key. Only differing values are written.
+/// `key=value` line per synced key. Only differing values are written. An error means that the store has
+/// not taken the values.
 pub fn push(payload: &str) -> Result<(), String> {
-    let Some(store) = store().filter(|_| super::cloud_sync::allowed()) else {
-        return Ok(());
+    let Some(store) = store() else {
+        return Err("iCloud sync is not running.".into());
     };
     let mut adopted = None;
     let mut local = Vec::new();
@@ -268,7 +311,7 @@ pub fn push(payload: &str) -> Result<(), String> {
                 "push dropped, adopted {adopted:?}, current {}",
                 state.revision
             ));
-            return Ok(());
+            return Err("iCloud holds newer settings.".into());
         }
     }
     let mut written = 0;
@@ -279,7 +322,7 @@ pub fn push(payload: &str) -> Result<(), String> {
         }
     }
     if schema(&store) != Some(SCHEMA) {
-        write_schema(&store);
+        write(&store, SCHEMA_KEY, &Item::Number(SCHEMA));
     }
     if written > 0 {
         synchronize(&store);
@@ -290,7 +333,7 @@ pub fn push(payload: &str) -> Result<(), String> {
 
 /// "Sync now": asks the store to synchronize and makes the Contract read it again.
 pub fn sync_now(native: &Native) {
-    if let Some(store) = store().filter(|_| super::cloud_sync::allowed()) {
+    if let Some(store) = store() {
         synchronize(&store);
     }
     super::cloud_sync::sync_now();

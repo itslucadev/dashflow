@@ -1,0 +1,17 @@
+// What stands beside the pinboards when Dashflow Free locks something about them, and the offer to bring back
+// deleted Default Pinboards, which Free includes. In a row, or stacked in the narrow side layouts.
+use ProMarker from "./pro-marker.contract"
+component BoardsPro
+  props
+    note: string
+    offer: bool
+    stacked: bool
+    open: action
+    restore: action
+    scale: number
+  view
+    row flex-shrink=0 flex-direction=(stacked ? "column" : "row") align-items="center" gap=round((stacked ? 4 : 8) * scale)
+      ProMarker(control="boards-pro", note=note, open=open, scale=scale)
+      if offer
+        button press=restore testId="restore-boards-offer" appearance="none" border="none" background-color="transparent" flex-shrink=0 height=round((stacked ? 24 : 30) * scale) padding=(stacked ? "0px" : `0px ${round(4 * scale)}px`)
+          text "Restore Default Pinboards" font-size=round(12 * scale) color="-exact-secondary-label" white-space="nowrap"

@@ -532,9 +532,9 @@ impl DataSource for Dashflow {
             #[cfg(target_os = "macos")]
             "clipboardBoards" => {
                 store.observe_topic(cloud_sync::TOPIC);
-                self.clipboard
-                    .boards()
-                    .unwrap_or_else(|_| Value::list(vec![]))
+                self.clipboard.boards().unwrap_or_else(|_| {
+                    Value::record(vec![Value::list(vec![]), Value::Bool(false)])
+                })
             }
             #[cfg(target_os = "macos")]
             "addBoard" => reply(self.clipboard.add_board(text(args, 0)?)),

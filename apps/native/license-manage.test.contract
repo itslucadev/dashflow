@@ -743,5 +743,4 @@ test "License: Remove This Mac stops iCloud sync and Keystrokes at once"
   clock data
   expect text "license-tier" == "Dashflow Free"
   expect state keycast.active == false
-  expect state keycastOn == false
   expect state icloudWork.ok == false

@@ -6,7 +6,7 @@
 //! thread, one batch at a time, and never on the data thread that serves the shelf. A generation
 //! counter cancels it when the clipboard module is turned off: queued jobs are dropped and a job in
 //! flight is discarded when it finishes. Without the Pro Features `Clipboard::history` starts no batch;
-//! one that was running when they ended finishes, and its text is stored but not searched.
+//! one that is running when they end leaves out the clips it has not begun, for a batch after unlocking.
 //!
 //! Neither framework has a Rust binding, so they are reached through the Objective-C runtime.
 use exact_runner::Native;
@@ -135,10 +135,14 @@ fn run(database: &PathBuf, jobs: Vec<Job>, generation: u64, native: &Native) {
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .ok();
-    let mut produced = false;
     for job in jobs {
         if !current(generation) {
             return;
+        }
+        // Pro ended meanwhile: the clip stays without text.
+        if !super::license::unlocked() {
+            lock(queued()).remove(&job.id);
+            continue;
         }
         // A clip that cannot be read is recorded as having no text, so it is not retried forever.
         let text = db
@@ -150,9 +154,9 @@ fn run(database: &PathBuf, jobs: Vec<Job>, generation: u64, native: &Native) {
         }
         lock(&RESULTS).push((job.id, text));
         lock(queued()).remove(&job.id);
-        produced = true;
     }
-    if produced && current(generation) {
+    // Also when every clip was left out: unlocked again since, the next read starts the next batch.
+    if current(generation) {
         native.changed(TOPIC);
     }
 }

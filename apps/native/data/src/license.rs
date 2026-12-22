@@ -150,8 +150,8 @@ struct License {
     checked: i64,
     /// Polar answered that it no longer accepts the key: Dashflow Free, with the key kept.
     rejected: bool,
-    /// The notice about that rejection has not been on screen yet.
-    unannounced: bool,
+    /// The notice that Pro has ended was on screen. The next successful check arms it again.
+    announced: bool,
     /// Activations this Mac no longer needs since its key was replaced, until Polar has released them.
     /// Stored with the license that replaced them, so quitting in between loses none.
     leftovers: Vec<Activation>,
@@ -167,7 +167,7 @@ impl License {
             tier,
             checked: clock::now_ms(),
             rejected: false,
-            unannounced: false,
+            announced: false,
             leftovers: vec![],
             cancel_pro: false,
         }
@@ -195,7 +195,7 @@ impl License {
                 .find(|t| t.name() == tier)?,
             checked: json["checked"].as_i64()?,
             rejected: json["rejected"] == true,
-            unannounced: json["unannounced"] == true,
+            announced: json["announced"] == true,
             leftovers: leftovers
                 .into_iter()
                 .flatten()
@@ -212,7 +212,7 @@ impl License {
             "tier": self.tier.name(),
             "checked": self.checked,
             "rejected": self.rejected,
-            "unannounced": self.unannounced,
+            "announced": self.announced,
             "leftovers": self.leftovers.iter().map(Activation::json).collect::<Vec<_>>(),
             "cancel_pro": self.cancel_pro,
         })
@@ -236,6 +236,12 @@ impl License {
 
     fn unlocks(&self) -> bool {
         !self.rejected && self.grace_left().is_none_or(|left| left >= 0)
+    }
+
+    /// Whether to show the notice that Pro has ended: once until the next successful check, so a rejection
+    /// after the end of Offline Grace gives no second one.
+    fn notice_due(&self) -> bool {
+        !self.unlocks() && !self.announced
     }
 }
 
@@ -401,7 +407,7 @@ pub fn status(native: &Native) -> Value {
         ("offlineDays", Value::Number(days_left as f64)),
         (
             "notice",
-            Value::Bool(license.is_some_and(|l| l.unannounced)),
+            Value::Bool(license.is_some_and(License::notice_due)),
         ),
         ("due", Value::Bool(state.due())),
         (
@@ -483,15 +489,13 @@ pub fn checked(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
                 license.tier = tier;
                 license.checked = clock::now_ms();
                 license.rejected = false;
-                license.unannounced = false;
+                license.announced = false;
                 ("Polar confirmed your License Key.", true)
             }
             Some(None) => (FOREIGN, false),
             None => (NO_ANSWER, false),
         },
         Verdict::NotFound => {
-            // One notice for each time the license ends, not for each check that says so.
-            license.unannounced |= !license.rejected;
             license.rejected = true;
             ("Polar doesn't accept this License Key.", true)
         }
@@ -511,10 +515,10 @@ pub fn checked(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
     reply(message, false)
 }
 
-/// The notice about a rejection is on screen, so no later launch shows it again.
+/// The notice that Pro has ended is on screen, so no later launch shows it again.
 pub fn notice_shown(store: &mut Store) {
-    if let Some(license) = state().license.as_mut().filter(|l| l.unannounced) {
-        license.unannounced = false;
+    if let Some(license) = state().license.as_mut().filter(|l| l.notice_due()) {
+        license.announced = true;
         let _ = keychain::save(store, ITEM, Some(&license.text()));
     }
 }

@@ -245,7 +245,7 @@ impl Kind {
         self.valid(item)
     }
 
-    fn read_json(&self, value: &Json) -> Option<Item> {
+    pub(crate) fn read_json(&self, value: &Json) -> Option<Item> {
         let item = match value {
             Json::String(text) => Item::Text(text.clone()),
             Json::Number(n) => Item::Number(n.as_f64()?),

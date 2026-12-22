@@ -380,3 +380,106 @@ test "License: an answer about a License Key that has since changed is ignored"
   expect text "license-masked-key" == "****-WK0020"
   expect state license.unlocked == true
   expect tree missing "license-rejected"
+
+test "License: the end of Offline Grace gives one notice, and a rejection that follows gives no second one"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000GRCN0021"
+  tap "license-activate"
+  clock data
+  tap "settings-General"
+  clock data
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 29, "hours": 23}
+  clock +61000
+  clock data
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  clock +350 real
+  clock data
+  expect state license.unlocked == true
+  expect tree missing "license-notice"
+  type "clippy-shelf" key "Escape"
+  clock +400
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 30, "hours": 1}
+  clock +61000
+  clock data
+  expect state license.unlocked == false
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  clock +350 real
+  clock data
+  expect text "license-notice-text" == "Dashflow is now Free: no successful license check for 30 days. Connect to the internet and check again."
+  type "clippy-shelf" key "Escape"
+  clock +400
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  clock +350 real
+  clock data
+  expect tree missing "license-notice"
+  type "clippy-shelf" key "Escape"
+  clock +400
+  reload
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  clock +350 real
+  clock data
+  expect tree missing "license-notice"
+  type "clippy-shelf" key "Escape"
+  clock +400
+  // Polar rejects the License Key while Pro is locked already.
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 30, "hours": 3}
+  clock +61000
+  clock data
+  expect state license.rejected == true
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  clock +350 real
+  clock data
+  expect tree missing "license-notice"
+  type "clippy-shelf" key "Escape"
+  clock +400
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  expect tree missing "license-notice"
+  tap "settings-License"
+  clock data
+  expect tree has "license-rejected"
+  // A successful check arms it again, in Settings with the same reason.
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  tap "license-check"
+  clock data
+  expect state license.unlocked == true
+  tap "settings-General"
+  clock data
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 61}
+  clock +61000
+  clock data
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  expect text "license-notice-text" == "No successful license check for 30 days. Connect to the internet and check again."
+  tap "license-notice-open"
+  clock data
+  expect text "license-summary" == "Pro Features are locked: the 30 days without a license check are over."
+  clock +10
+  tap "settings-General"
+  clock data
+  expect tree missing "license-notice"

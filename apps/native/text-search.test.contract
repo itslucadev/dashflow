@@ -197,3 +197,69 @@ test "Text search: one Pro marker names both limits when older clips match too"
   clock data
   expect text "clipboard-empty" == "No Search Results"
   expect text "history-pro" == "ProSearch inside images and PDFs"
+
+test "Text search: a batch that is running when Pro ends stops, and unlocking catches up"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000TEXT0022"
+  tap "license-activate"
+  clock data
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  // Offline Grace is over, so six images wait for one batch. The test clock ends and restores it at once.
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  clock +61000
+  clock data
+  expect state license.unlocked == false
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "QUARRY HARBOR"}
+  clock +600
+  clock data
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "WALNUT HARBOR"}
+  clock +600
+  clock data
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "ZEBRA HARBOR"}
+  clock +600
+  clock data
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "COPPER HARBOR"}
+  clock +600
+  clock data
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "MEADOW HARBOR"}
+  clock +600
+  clock data
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "ANCHOR HARBOR"}
+  clock +600
+  clock data
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clip-6"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
+  type "clip-search" "image"
+  clock +80
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  // Long enough for all six. The newest is read first, so the oldest shows that the batch ended.
+  clock +6000 real
+  clock data
+  tap "clip-1" contextmenu
+  clock settle
+  tap "inspect-clip"
+  clock data
+  expect tree has "clip-inspector"
+  expect state inspection.rows.3.label == "Image dimensions"
+  expect state inspection.rows.4.label == "Captured size"
+  tap "close-inspector"
+  clock settle
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31, "hours": 2}
+  clock +61000
+  clock data
+  expect state license.unlocked == true
+  type "clip-search" "quarry"
+  clock +80
+  clock until state clips.entries.0.id == "1" within 20000
+  expect tree missing "clip-2"

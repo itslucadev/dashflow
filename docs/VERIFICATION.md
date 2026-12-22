@@ -150,10 +150,11 @@ sh scripts/e2e.sh official
 | Setting | Read | Release build |
 | --- | --- | --- |
 | `DASHFLOW_LICENSE_CHECK=1`: the license check, off by default | at compile time | needs the live IDs and links, see below |
-| `DASHFLOW_TEST_OVERRIDES=1`: compiles the Polar sandbox and the three overrides below instead of live, off by default | at compile time | refuses to build |
+| `DASHFLOW_TEST_OVERRIDES=1`: compiles the Polar sandbox and the four overrides below instead of live, off by default | at compile time | refuses to build |
 | `DASHFLOW_POLAR_URL`: another Polar server than the sandbox, such as the stand-in | at compile time, because Exact fixes network grants in the build | does not exist |
 | `DASHFLOW_TEST_CLOCK`: a file with the milliseconds the clock runs ahead | on every read of `clock::now_ms` | does not exist |
 | `DASHFLOW_TEST_BROWSER`: a file that gets each opened Polar link, one per line, instead of the browser | on every click | does not exist |
+| `DASHFLOW_TEST_ICLOUD`: a JSON file in place of iCloud's key-value store, which holds the synced settings | on every read and write of a synced setting | does not exist |
 
 The live and sandbox configurations are the two `POLAR` constants in `data/src/license.rs`. With the license check on and without test overrides, the build fails until the live organization ID, benefit IDs, checkout and portal links are filled in there.
 
@@ -175,28 +176,35 @@ request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": []}
 
 The stand-in counts Activations as Polar does, refuses a request that lacks a required field, names another organization or carries an access token or `Polar-Version`, and can check that this Mac's name is the Activation label (`expect-mac-name`). After the official scenarios the script looks for their License Keys in the exported backup, the settings file and the app's data (`License Key leaks:` in the log).
 
+The one notice that Pro has ended comes after a rejection or at the end of Offline Grace, whichever is first, and again only after a successful check (`notice_due` in `data/src/license.rs`).
+
 How the license changes over time is in `license-check.test.contract`. Move the date with `/control/clock`, then let the app's minute timer notice with `clock +61000`; that is also what a wake after a long sleep looks like. A check is due at launch, 24 hours after the last one, and an hour after one without a verdict. Until a scenario scripts `validate`, it confirms the plan the key was activated with.
 
-Managing the license (remove this Mac, replace the key, the customer portal) is in `license-manage.test.contract`. `/control/expect-activations` asks the stand-in how many Activations of a key are in use, and `/control/keychain` makes the test drive's secret store refuse to save. An Activation that is no longer needed is stored with the license as a leftover until Polar has released it, so it survives quitting; it is tried again at launch, after an hour and on "Check Now". Save the license only through `data/src/keychain.rs`: Exact's `store.set` answers before the Keychain has written and reports no failure.
+Managing the license (remove this Mac, replace the key, the customer portal) is in `license-manage.test.contract`. `/control/answer` with `hold` keeps answers back and `/control/release` sends them, all or the oldest `count`; meanwhile a `clock +N` that reaches a timer waits for the held answer until the request times out, so wait with `clock until state` instead. `/control/expect-activations` asks the stand-in how many Activations of a key are in use, and `/control/keychain` makes the test drive's secret store refuse to save. An Activation that is no longer needed is stored with the license as a leftover until Polar has released it, so it survives quitting; it is tried again at launch, after an hour and on "Check Now". Save the license only through `data/src/keychain.rs`: Exact's `store.set` answers before the Keychain has written and reports no failure.
 
 Services learn of a change through one topic, `license::TOPIC`: a source calls `store.observe_topic(license::TOPIC)`, is asked again whenever `license::unlocked()` changes, and reads it. In the view, use `license.unlocked`.
 
-A test drive keeps secrets in files of its scratch store, never in the Keychain. The real Keychain path is checked by hand, with a throwaway key and bundle ID: `captures/parity/2026-12-22-license-activation/keychain-check.sh`.
+A test drive keeps secrets in files of its scratch store, never in the Keychain. The real Keychain path is checked by hand, with a throwaway key and bundle ID: `sh tools/keychain-check.sh` (exit 0; it builds, takes the native UI lock and removes everything it made).
 
 In Dashflow Free the clipboard history holds the last 24 hours. The rule is `history_start` in `data/src/clipboard.rs`; reads that show, search, inspect, pin, copy or paste a clip follow it, while capture, retention, sync and backups see every clip. A scenario about older clips therefore activates a License Key first or expects them hidden. `ProMarker` (`pro-marker.contract`) marks whatever Free hides or locks and leads to the License tab.
 
 Custom Pinboards are read-only in Dashflow Free. The rule is `require_editable` in `data/src/clipboard.rs`: every new way for a person to change a pinboard or its pins calls it, imports do not. A pinboard is a Default Pinboard by its id alone (`DEFAULT_BOARDS`). `pinboards.test.contract` imports `fixtures/pinboards.dashflow` (written by `tools/make-pinboards-fixture.py`) to get a Custom Pinboard in Free. The view disables what is locked, so to test a gate in the service, move `/control/clock` past the 30 days of Offline Grace: Rust locks at once, the view within a minute.
 
-Search inside images and PDFs needs Pro too. Without it `Clipboard::history` starts no text extraction and does not read `clip_text`; stored text stays. `text-search.test.contract` copies images and PDFs through the stand-in's `/control/copy` (`tools/copy-text-fixture.swift` draws them) and waits for macOS's real recognition with `clock until state`. The shelf shows one Pro marker for everything Free leaves out (`clipsLeftOut` in `app.contract`); for images and PDFs it only says that they were not searched inside, never that they match.
+Search inside images and PDFs needs Pro too. Without it `Clipboard::history` starts no text extraction and does not read `clip_text`, and a running batch leaves out the clips it has not begun; stored text stays. The end of Offline Grace shows that: `/control/clock` locks Rust at once, in the middle of a batch. `text-search.test.contract` copies images and PDFs through the stand-in's `/control/copy` (`tools/copy-text-fixture.swift` draws them) and waits for macOS's real recognition with `clock until state`. The shelf shows one Pro marker for everything Free leaves out (`clipsLeftOut` in `app.contract`); for images and PDFs it only says that they were not searched inside, never that they match.
 
 iCloud sync and Keystrokes stop without the Pro Features and resume with them (`pro-services.test.contract`). The gates are `cloud_sync::allowed` and `cloud_sync::configure` for clips and settings, and `keycast::status` for the overlay, its event monitors and the position customizer; the view releases the shortcuts. The switches (`icloudSync`, `keycastEnabled`) keep the person's choice, and no backup, settings file or Raycast import carries them. `fixtures/pro-services.dashflow` is a backup edited to try it, written by `tools/make-pro-services-fixture.py`.
 
-A test drive never reaches iCloud (`EXACT_AGENT`), so the suite sees the sync service's decision (`icloudWork.ok`), not its traffic. Still to verify with two Macs, a signed Official Build and a test iCloud account, never real data (DASH-12):
+A test drive never reaches iCloud (`EXACT_AGENT`), so the suite sees the clip sync's decision (`icloudWork.ok`), not its traffic. The synced settings run their real code against the file `DASHFLOW_TEST_ICLOUD` names: `/control/icloud` changes it as another Mac would (Sync Now makes the app read it), and `/control/expect-icloud` checks it. That covers which value wins and what is sent, not iCloud's own delivery, conflicts or change notifications.
+
+When sync resumes after a time without Pro, iCloud's settings win, except for the clip retention: the longer of the two wins and is sent, because a shorter one would delete clips on the next read of the history. `icloudPaused` in `app.contract` remembers that time, also over a restart, until iCloud has taken this Mac's settings. After that, and whenever sync is switched on by hand, a shorter retention syncs like any other setting.
+
+Still to verify with two Macs, a signed Official Build and a test iCloud account, never real data (DASH-12):
 
 - Pro ends by a rejection and by the end of Offline Grace while sync runs, also in the middle of a pull: nothing more is fetched or sent, by the shelf, app activation, wake, the 15 minute timer or Sync Now, and neither clips, pinboards nor the zone are removed.
 - Offline Grace ends while the Mac sleeps: the fetch on wake does nothing.
 - Clips, pins, pinboards and deletions made in Free on either Mac arrive on both after Pro returns, without a restart and without opening Settings.
-- Appearance settings do not travel in Free. When Pro returns, the values in iCloud win over local changes to the same settings made in Free, as when sync is switched on.
+- Appearance settings do not travel in Free. When Pro returns, the values in iCloud win over local changes to the same settings made in Free, as when sync is switched on, except for the clip retention.
+- "Keep history for" is 1 Month in iCloud and is set to 1 Year in Free, with an unpinned clip older than a month. When Pro returns, the clip stays, and both Macs show 1 Year, also when iCloud delivers its values late or another Mac changed the retention meanwhile. A later change to a shorter time on either Mac reaches the other.
 - One Mac in Free and one with Pro on the same iCloud account: the Pro Mac keeps syncing, the Free one catches up later.
 - An app started in Free with the switch on starts no sync, and resumes after activation.
 

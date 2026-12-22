@@ -2,9 +2,10 @@
 // A local stand-in for Polar's public license key endpoints, for the native E2E suite. It replays the
 // answers recorded from Polar's sandbox (fixtures/polar/sandbox-answers.json, docs/POLAR.md) and sets the
 // test clock: the app adds the milliseconds in the clock file to the wall clock. It also stands in for the
-// browser: a test build writes the links it would open to the browser file, one per line.
+// browser: a test build writes the links it would open to the browser file, one per line. And it stands in for
+// iCloud's settings: a test build keeps them in the iCloud file, as JSON.
 //
-//   bun tools/polar-stand-in.mjs --port 47321 --clock <file> [--browser <file>] [--log <file>]
+//   bun tools/polar-stand-in.mjs --port 47321 --clock <file> [--browser <file>] [--icloud <file>] [--log <file>]
 //
 // A scenario drives it with POST requests that carry JSON:
 //   /control/reset                                   answers, call log and clock back to the start
@@ -28,6 +29,8 @@
 //   /control/keychain {"key", "locked"}              whether the store that holds this License Key refuses to save;
 //       a test drive's stand-in for the Keychain, a directory of Exact's. Reset and the end unlock it
 //   /control/expect-opened {"urls"}                  409 unless exactly these links were opened, in this order
+//   /control/icloud {<setting>: <value>}             another Mac changes these settings in iCloud
+//   /control/expect-icloud {<setting>: <value>}      409 unless iCloud holds these values
 // GET /control/calls returns the call log.
 //
 // Successes keep count as Polar does: each activation of a key gets its own Activation ID, a fourth is
@@ -54,6 +57,7 @@ const { values: options } = parseArgs({
   options: {
     browser: { type: "string" },
     clock: { type: "string" },
+    icloud: { type: "string" },
     log: { type: "string" },
     port: { default: "47321", type: "string" },
   },
@@ -227,12 +231,19 @@ const reset = () => {
   activations = new Map();
   plans = new Map();
   rmSync(options.clock, { force: true });
-  if (options.browser) {
-    rmSync(options.browser, { force: true });
+  for (const file of [options.browser, options.icloud]) {
+    if (file) {
+      rmSync(file, { force: true });
+    }
   }
 };
 
 const refuse = (error) => ({ json: { error }, status: 400 });
+
+const inICloud = () =>
+  options.icloud && existsSync(options.icloud)
+    ? JSON.parse(readFileSync(options.icloud, "utf-8"))
+    : {};
 
 const CONTROLS = {
   answer({ with: name, to, times = Number.POSITIVE_INFINITY, ...how }) {
@@ -280,6 +291,12 @@ const CONTROLS = {
       ? { status: 204 }
       : { json: { calls, expected: count, got: seen.length }, status: 409 };
   },
+  "expect-icloud"(expected) {
+    const got = inICloud();
+    return Object.entries(expected).every(([key, value]) => got[key] === value)
+      ? { status: 204 }
+      : { json: { expected, got }, status: 409 };
+  },
   "expect-mac-name"() {
     const expected = execFileSync("scutil", ["--get", "ComputerName"], {
       encoding: "utf-8",
@@ -301,6 +318,16 @@ const CONTROLS = {
     return isDeepStrictEqual(opened, urls)
       ? { status: 204 }
       : { json: { expected: urls, opened }, status: 409 };
+  },
+  icloud(changed) {
+    if (!options.icloud) {
+      return refuse("started without --icloud");
+    }
+    writeFileSync(
+      options.icloud,
+      JSON.stringify({ ...inICloud(), ...changed })
+    );
+    return { status: 204 };
   },
   keychain({ key, locked: on }) {
     const stores = globSync(

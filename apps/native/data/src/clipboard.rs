@@ -289,7 +289,7 @@ fn require_editable(board: &str) -> Result<(), String> {
 
 const LOCKED_BOARD: &str = "Custom Pinboards need Dashflow Pro.";
 
-/// Clippy's pinboard palette, plus the extra hues its built-in boards use.
+/// Clippy's pinboard palette, plus the extra hues of the Default Pinboards.
 const BOARD_COLORS: [(&str, &str); 11] = [
     ("red", "#ff3b30"),
     ("orange", "#ff9500"),
@@ -370,8 +370,12 @@ fn history_start() -> i64 {
     }
 }
 
-/// Refuses a clip that `history_start` hides everywhere: one a view still names from an earlier read.
-fn require_visible(db: &Connection, id: i64) -> Result<(), String> {
+/// The clip a view names by `id`. Refuses one that `history_start` hides everywhere, which a view may still
+/// name from an earlier read.
+fn visible_clip(db: &Connection, id: &str) -> Result<i64, String> {
+    let id: i64 = id
+        .parse()
+        .map_err(|_| "This clipboard entry was removed.".to_string())?;
     let hidden: bool = db
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM clips WHERE id=?1 AND captured<=?2
@@ -383,7 +387,7 @@ fn require_visible(db: &Connection, id: i64) -> Result<(), String> {
     if hidden {
         return Err("Clips older than 24 hours need Dashflow Pro.".into());
     }
-    Ok(())
+    Ok(id)
 }
 
 /// Removes unpinned clips past the retention cutoff, with their representations, and the link
@@ -1243,6 +1247,15 @@ fn name_taken(db: &Connection, name: &str, except: &str) -> Result<bool, String>
     .map_err(|e| e.to_string())
 }
 
+fn board_exists(db: &Connection, id: &str) -> Result<bool, String> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM boards WHERE id=?1)",
+        [id],
+        |r| r.get(0),
+    )
+    .map_err(|e| e.to_string())
+}
+
 /// The local id of a pinboard from a backup: the one with its id, else for a Custom Pinboard the one with
 /// its name, else a new one. That keeps its id, so a deleted Default Pinboard comes back as one. Also
 /// whether it is new.
@@ -1252,14 +1265,7 @@ pub(super) fn import_board(
     name: &str,
     color: &str,
 ) -> Result<(String, bool), String> {
-    let exists: bool = db
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM boards WHERE id=?1)",
-            [id],
-            |r| r.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-    if exists {
+    if board_exists(db, id)? {
         return Ok((id.into(), false));
     }
     // The id becomes an iCloud record name, so from a file only the known forms are taken.
@@ -1575,7 +1581,7 @@ impl Clipboard {
         // Checked before storing: an idle worker has already pushed every result.
         let idle = !ocr::busy();
         self.store_text()?;
-        // Asked on every read, so a batch that was running when Pro ended is the last one.
+        // Asked on every read; a running batch asks before each clip.
         let inside = super::license::unlocked();
         if idle && inside && ocr::enabled() {
             self.schedule_text(excluded, native)?;
@@ -1802,6 +1808,7 @@ impl Clipboard {
         ]))
     }
 
+    /// The view's `Pinboards`: all of them, and whether a Default Pinboard is missing.
     pub fn boards(&mut self) -> Result<Value, String> {
         let mut s = self
             .db()?
@@ -1821,6 +1828,9 @@ impl Clipboard {
             .map_err(|e| e.to_string())?;
         // A restored Default Pinboard returns to its place; Custom Pinboards follow by age.
         rows.sort_by_key(|(id, ..)| default_board(id).unwrap_or(DEFAULT_BOARDS.len()));
+        let missing = DEFAULT_BOARDS
+            .iter()
+            .any(|(known, ..)| !rows.iter().any(|(id, ..)| id == known));
         let mut list = Vec::new();
         for (position, (id, name, color)) in rows.into_iter().enumerate() {
             let color = if BOARD_COLORS.iter().any(|(known, _)| *known == color) {
@@ -1833,11 +1843,10 @@ impl Clipboard {
                 Value::str(&name),
                 Value::str(&color),
                 Value::str(board_hex(&color)),
-                Value::Bool(default_board(&id).is_some()),
                 Value::Bool(board_locked(&id)),
             ]));
         }
-        Ok(Value::list(list))
+        Ok(Value::record(vec![Value::list(list), Value::Bool(missing)]))
     }
 
     /// Clippy's `canAddPinboard`: the trimmed name is non-empty and no other pinboard has it, ignoring
@@ -1869,14 +1878,7 @@ impl Clipboard {
         let db = self.db()?;
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
         for (id, name, color) in DEFAULT_BOARDS {
-            let exists: bool = transaction
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM boards WHERE id=?1)",
-                    [id],
-                    |r| r.get(0),
-                )
-                .map_err(|e| e.to_string())?;
-            if !exists {
+            if !board_exists(&transaction, id)? {
                 insert_board(&transaction, id, name, color)?;
             }
         }
@@ -1965,11 +1967,8 @@ impl Clipboard {
             return Err("Choose a pinboard.".into());
         }
         require_editable(board)?;
-        let id: i64 = id
-            .parse()
-            .map_err(|_| "This clipboard entry was removed.".to_string())?;
         let db = self.db()?;
-        require_visible(db, id)?;
+        let id = visible_clip(db, id)?;
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
         let removed = transaction
             .execute(
@@ -1993,11 +1992,8 @@ impl Clipboard {
     /// Clippy's "Inspect Clipboard Data": what Dashflow knows about a clip and every stored
     /// representation, grouped by type.
     pub fn inspect(&mut self, id: &str) -> Result<Value, String> {
-        let clip: i64 = id
-            .parse()
-            .map_err(|_| "This clipboard entry was removed.".to_string())?;
         let db = self.db()?;
-        require_visible(db, clip)?;
+        let clip = visible_clip(db, id)?;
         let row = db
             .query_row(
                 "SELECT captured,kind,text,source,language,color,pages,width,height FROM clips WHERE id=?1",
@@ -2169,11 +2165,8 @@ impl Clipboard {
     /// Clippy's `PasteService`: one pasteboard item per stored item, each with all of its
     /// representations, then the change count is adopted so the copy is not captured again.
     pub fn copy(&mut self, id: &str) -> Result<(), String> {
-        let id: i64 = id
-            .parse()
-            .map_err(|_| "This clipboard entry was removed.".to_string())?;
         let db = self.db()?;
-        require_visible(db, id)?;
+        let id = visible_clip(db, id)?;
         let items = stored_items(db, id)?;
         if items.is_empty() {
             return Err("This clipboard entry was removed.".into());
