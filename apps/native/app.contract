@@ -4531,7 +4531,7 @@ component Dashflow
           text "Continue"
       dialog id="confirm-note-delete" role="alertdialog" aria-label="Move Note to Trash?"
         text "You can recover it from the Trash."
-        button commandfor="confirm-note-delete" command="close"
+        button commandfor="confirm-note-delete" command="close" testId="cancel-note-delete"
           text "Cancel"
         button press=confirmDelete commandfor="confirm-note-delete" command="close" destructive=true testId="confirm-note-delete"
           text "Move to Trash"
