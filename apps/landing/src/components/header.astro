@@ -1,0 +1,82 @@
+---
+import { Image } from "astro:assets";
+import icon from "../assets/icon.png";
+import GetButton from "./get-button.astro";
+---
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="/"><Image src={icon} alt="" width={36} height={36} loading="eager" />Dashflow</a>
+    <nav aria-label="Main">
+      <a href="/#features">Features</a>
+      <a href="/#get">Get it</a>
+      <a href="/changelog">Changelog</a>
+      <a href="/#faq">FAQ</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn outline gh" href="/account">Account</a>
+      <GetButton />
+    </div>
+  </div>
+</header>
+
+<style>
+  .nav {
+    position: sticky;
+    top: 12px;
+    z-index: 10;
+    margin: calc(var(--gutter) + var(--bar-gap)) calc(var(--gutter) + var(--bar-gap)) 0;
+    border-radius: calc(var(--bar) / 2);
+    background: #fff;
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 10px 30px -12px rgb(8 20 110 / 0.35);
+  }
+  .nav-in {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    height: var(--bar);
+    padding-inline: 18px 12px;
+  }
+  .brand {
+    justify-self: start;
+  }
+  nav {
+    display: flex;
+    gap: 28px;
+  }
+  nav a {
+    font-weight: 500;
+    text-decoration: none;
+    padding: 10px 0;
+  }
+  nav a:hover {
+    color: var(--breaker);
+  }
+  .nav-cta {
+    display: flex;
+    gap: 8px;
+    justify-self: end;
+  }
+  .nav-cta :global(.btn) {
+    min-height: 44px;
+    padding-inline: 20px;
+  }
+  @media (max-width: 960px) {
+    .nav-in {
+      grid-template-columns: 1fr auto;
+      padding-inline: 14px 8px;
+    }
+    nav,
+    .gh {
+      display: none;
+    }
+  }
+  @media (max-width: 360px) {
+    .nav-cta :global(.btn) {
+      padding-inline: 14px;
+      font-size: 0.875rem;
+    }
+  }
+</style>

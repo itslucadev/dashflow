@@ -56,6 +56,10 @@ Clippy now captures real text, links, code, images, PDFs, file URLs and rich tex
 
 The earlier web/server scaffold remains in `apps/web`, `apps/server`, `apps/desktop` and `packages`. It is not used by the native app. Its original instructions are retained in [LEGACY_SCAFFOLD.md](docs/LEGACY_SCAFFOLD.md).
 
+## Landing page
+
+Static Astro site in `apps/landing`: `bun run --cwd apps/landing dev` (port 4330) or `build`. Download link, prices and the Polar customer portal are set in `apps/landing/src/site.ts`; until there is a download link, its buttons lead to the "Get it" section. The changelog is `apps/landing/src/data/changelog.ts`.
+
 ## License
 
 AGPL-3.0-or-later. See [LICENSE](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md) and the reference revisions in [PORTING.md](docs/PORTING.md).

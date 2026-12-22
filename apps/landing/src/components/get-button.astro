@@ -1,0 +1,12 @@
+---
+import { site } from "../site";
+
+interface Props {
+  tone?: "solid" | "light";
+}
+const { tone = "solid" } = Astro.props;
+---
+
+<a class:list={["btn", tone]} href={site.downloadUrl ?? "/#get"}>
+  {site.downloadUrl ? "Download for Mac" : "Get Dashflow"}
+</a>

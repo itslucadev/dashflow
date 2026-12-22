@@ -1,0 +1,381 @@
+---
+import { Image } from "astro:assets";
+import icon from "../assets/icon.png";
+import Clip from "../components/clip.astro";
+import Footer from "../components/footer.astro";
+import Header from "../components/header.astro";
+import { days, kindOrder, kinds } from '../data/changelog';
+import type { Kind } from '../data/changelog';
+import Base from "../layouts/base.astro";
+
+const all = days.flatMap((d) => d.changes);
+const count = (k: Kind) => all.filter(([x]) => x === k).length;
+const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
+const long = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", timeZone: "UTC" });
+const short = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
+const swells = days.map((d, i) => ({
+  counts: { better: 0, fixed: 0, new: 0, ...Object.fromEntries(kindOrder.map((k) => [k, d.changes.filter(([x]) => x === k).length])) },
+  id: d.date,
+  label: short.format(at(d.date)),
+  title: d.title,
+  x: 0.95 - (0.9 * i) / (days.length - 1),
+}));
+---
+
+<Base title="Changelog - Dashflow" description="Every change to Dashflow, day by day: what is new, what got better and what got fixed.">
+  <Header />
+  <main id="main">
+    <section class="sea on-wave" data-swells={JSON.stringify(swells)}>
+      <div class="wrap top">
+        <h1>Every change makes a wave</h1>
+        <p>The higher the wave, the more changed that day. Dashflow has no public version yet, so this is the road to the first one.</p>
+        <div class="filter" role="group" aria-label="Show changes">
+          <button type="button" data-kind="all" aria-pressed="true">All <b>{all.length}</b></button>
+          {kindOrder.map((k) => <button type="button" data-kind={k} aria-pressed="false">{kinds[k]} <b>{count(k)}</b></button>)}
+        </div>
+      </div>
+      <div class="water">
+        <svg aria-hidden="true" preserveAspectRatio="none"><path class="w3" /><path class="w2" /><path class="w1" /></svg>
+        {
+          swells.toReversed().map((s) => (
+            <a class="buoy" href={`#${s.id}`} data-id={s.id} style={`left:${s.x * 100}%`} aria-label={`${s.label}: ${s.title}`}>
+              <i />
+              <span>{s.label}</span>
+            </a>
+          ))
+        }
+        <Image class="surfer" src={icon} alt="" width={56} height={56} loading="eager" />
+      </div>
+    </section>
+
+    <ol class="wrap days">
+      {
+        days.map((d) => (
+          <li class="day" id={d.date} data-day={d.date}>
+            <time datetime={d.date}>{long.format(at(d.date))}</time>
+            <div class="body">
+              <h2>{d.title}</h2>
+              {d.clip && <div class="frame"><Clip {...d.clip} /></div>}
+              <ul>
+                {d.changes.map(([k, area, text]) => (
+                  <li data-kind={k}>
+                    <span class={`tag ${k}`}>{kinds[k]}</span>
+                    <p><b>{area}</b> {text}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .sea {
+    --h: clamp(300px, 34vw, 440px);
+    position: relative;
+    overflow: hidden;
+    margin: calc(-1 * (var(--bar) + var(--bar-gap))) var(--gutter) 0;
+    padding-top: calc(var(--bar) + clamp(64px, 7vw, 104px));
+    border-radius: var(--panel) var(--panel) 0 0;
+    color: #fff;
+    background: linear-gradient(#08146e, #1b45e6 62%, #5f8dff);
+  }
+  .top {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(2.5rem, 6.4vw, 5rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .top p {
+    max-width: 52ch;
+    margin: 22px auto 28px;
+    font-size: 1.1875rem;
+    color: #dbe6ff;
+  }
+  .filter {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 27px;
+    background: rgb(5 12 78 / 0.55);
+  }
+  .filter button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 22px;
+    color: #fff;
+    background: none;
+    font: 500 1rem var(--font-body);
+    cursor: pointer;
+  }
+  .filter button:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+  .filter button[aria-pressed="true"] {
+    color: var(--deep);
+    background: #fff;
+  }
+  .filter b {
+    margin-left: 4px;
+    font-weight: 500;
+    opacity: 0.7;
+  }
+  .water {
+    position: relative;
+    height: var(--h);
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .w3 { fill: rgb(169 195 255 / 0.35); }
+  .w2 { fill: rgb(214 227 255 / 0.55); }
+  .w1 { fill: var(--foam); }
+  .buoy {
+    position: absolute;
+    top: 0;
+    display: grid;
+    justify-items: center;
+    width: 44px;
+    min-height: 44px;
+    margin-left: -22px;
+    padding-top: 15px;
+    color: var(--ink);
+    text-decoration: none;
+    font: 500 0.875rem/1 var(--font-body);
+    white-space: nowrap;
+  }
+  .buoy i {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 4px var(--breaker);
+    transition: scale 0.2s ease-out;
+  }
+  .buoy:hover i,
+  .buoy.on i {
+    scale: 1.35;
+    background: #ffc04d;
+  }
+  .buoy span {
+    margin-top: 14px;
+  }
+  .surfer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    pointer-events: none;
+    filter: drop-shadow(0 8px 10px rgb(8 20 110 / 0.4));
+  }
+  .days {
+    margin-block: 0;
+    padding: clamp(56px, 7vw, 96px) 0 clamp(80px, 11vw, 152px);
+    list-style: none;
+  }
+  .day {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    gap: 16px 48px;
+    padding-block: clamp(36px, 4.6vw, 64px);
+  }
+  .day + .day {
+    border-top: 1px solid var(--line);
+  }
+  .day[hidden] {
+    display: none;
+  }
+  time {
+    position: sticky;
+    top: 112px;
+    align-self: start;
+    font: 500 1.25rem/1.4 var(--font-display);
+    color: var(--breaker);
+  }
+  h2 {
+    font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  }
+  .frame {
+    overflow: hidden;
+    margin-top: 24px;
+    border-radius: 28px;
+  }
+  .body ul {
+    margin-top: 24px;
+    list-style: none;
+  }
+  .body li {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    padding-block: 9px;
+  }
+  .body li[hidden] {
+    display: none;
+  }
+  .body p {
+    max-width: 62ch;
+    padding-top: 2px;
+  }
+  .body b {
+    font-weight: 600;
+  }
+  .tag {
+    padding: 4px 0;
+    border-radius: 999px;
+    text-align: center;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .tag.new { background: #ffd98f; color: #4d3200; }
+  .tag.better { background: #bff0d4; color: #06422a; }
+  .tag.fixed { background: #ffcbc4; color: #641510; }
+  @media (max-width: 760px) {
+    .day {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    time {
+      position: static;
+    }
+    .frame {
+      border-radius: 20px;
+    }
+    .buoy span {
+      display: none;
+    }
+    .filter button {
+      padding: 0 9px;
+      font-size: 0.9375rem;
+    }
+    .filter {
+      gap: 0;
+    }
+    .surfer {
+      width: 44px;
+      height: 44px;
+    }
+  }
+</style>
+
+<script>
+  import { one } from "../dom";
+
+  type Counts = Record<"new" | "better" | "fixed", number>;
+  const sea = one(".sea");
+  const swells: { id: string; x: number; counts: Counts }[] = JSON.parse(sea.dataset.swells ?? "[]");
+  const water = one(".water", sea);
+  const svg = one<SVGSVGElement>("svg", water);
+  const paths = [...svg.querySelectorAll("path")];
+  const buoys = [...water.querySelectorAll<HTMLElement>(".buoy")];
+  const surfer = one(".surfer", water);
+  const days = [...document.querySelectorAll<HTMLElement>("[data-day]")];
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const most = Math.max(...swells.map((s) => s.counts.new + s.counts.better + s.counts.fixed));
+
+  let kind = "all";
+  const goal = (s: (typeof swells)[number]) => (kind === "all" ? s.counts.new + s.counts.better + s.counts.fixed : s.counts[kind as keyof Counts]) / most;
+  // Each swell rises to its goal, oldest first on load.
+  const height = swells.map((s) => (still ? goal(s) : 0));
+  const at = (id?: string) => swells.find((s) => s.id === id)?.x ?? 1;
+  let h = 0;
+  let w = 0;
+  let here = swells.at(-1)?.x ?? 1;
+  let surf = here;
+
+  // The surface at x (0 to 1), as a share of the water's height from the top.
+  const surface = (x: number, t: number, layer: number) => {
+    let up = 0;
+    for (const [i, s] of swells.entries()) {up += height[i] * Math.exp(-(((x - s.x - layer * 0.016) / (0.036 + layer * 0.006)) ** 2));}
+    const ripple = Math.sin(x * 17 + t * (1.1 - layer * 0.2) + layer * 2) * 0.012 + Math.sin(x * 41 - t * 1.6 + layer) * 0.005;
+    return 0.74 - layer * 0.035 - Math.min(up, 1.3) * 0.52 * (1 - layer * 0.1) + ripple;
+  };
+  const draw = (t: number) => {
+    const n = Math.max(80, Math.round(w / 8));
+    for (const [i, p] of paths.entries()) {
+      const layer = 2 - i;
+      let d = `M0 ${h}`;
+      for (let k = 0; k <= n; k += 1) {d += `L${((k / n) * w).toFixed(1)} ${(surface(k / n, t, layer) * h).toFixed(1)}`;}
+      p.setAttribute("d", `${d}L${w} ${h}Z`);
+    }
+    for (const b of buoys) {b.style.transform = `translateY(${surface(at(b.dataset.id), t, 0) * h - 8}px)`;}
+    const size = surfer.offsetWidth; const y = surface(surf, t, 0) * h; const tilt = Math.atan2((surface(surf + 0.006, t, 0) - surface(surf - 0.006, t, 0)) * h, 0.012 * w);
+    surfer.style.transform = `translate(${Math.max(4, Math.min(w - size - 4, surf * w - size / 2))}px, ${y - size - 12}px) rotate(${Math.max(-0.5, Math.min(0.5, tilt))}rad)`;
+  };
+
+  let began = 0; let frame = 0; let last = 0; let visible = true;
+  const step = (now: number) => {
+    began ||= now;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    for (const [i, s] of swells.entries()) {
+      const wait = 250 + (swells.length - 1 - i) * 90;
+      if (now - began > wait) {height[i] += (goal(s) - height[i]) * (1 - Math.exp(-dt * 5));}
+    }
+    surf += (here - surf) * (1 - Math.exp(-dt * 4));
+    draw(now / 1000);
+    if (visible) {frame = requestAnimationFrame(step);}
+  };
+  const settle = () => {
+    for (const [i, s] of swells.entries()) {height[i] = goal(s);}
+    surf = here;
+    draw(0);
+  };
+  new ResizeObserver(() => {
+    w = water.clientWidth;
+    h = water.clientHeight;
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    draw(still ? 0 : last / 1000);
+  }).observe(water);
+  if (!still)
+    {new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      cancelAnimationFrame(frame);
+      if (visible) {frame = requestAnimationFrame(step);}
+    }).observe(water);}
+
+  const ride = (id?: string) => {
+    here = at(id);
+    for (const b of buoys) {b.classList.toggle("on", b.dataset.id === id);}
+    if (still) {settle();}
+  };
+  ride(swells[0].id);
+  for (const b of buoys) {
+    for (const e of ["pointerenter", "focus"]) {b.addEventListener(e, () => ride(b.dataset.id));}
+  }
+
+  const filter = (next: string) => {
+    kind = next;
+    for (const d of days) {
+      const rows = [...d.querySelectorAll<HTMLElement>("li[data-kind]")];
+      for (const r of rows) {r.hidden = next !== "all" && r.dataset.kind !== next;}
+      d.hidden = rows.every((r) => r.hidden);
+    }
+    for (const b of buoys) {b.hidden = days.some((d) => d.dataset.day === b.dataset.id && d.hidden);}
+    const first = days.find((d) => !d.hidden);
+    if (first) {ride(first.dataset.day);}
+  };
+  const filters = [...sea.querySelectorAll<HTMLButtonElement>(".filter button")];
+  for (const button of filters) {
+    button.addEventListener("click", () => {
+      for (const f of filters) {f.setAttribute("aria-pressed", String(f === button));}
+      filter(button.dataset.kind ?? "all");
+    });
+  }
+</script>
