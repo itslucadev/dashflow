@@ -1,0 +1,124 @@
+---
+import { dashflow, rows } from '../data/compare';
+import type { App } from '../data/compare';
+
+interface Props {
+  kind: App["kind"];
+  apps: App[];
+}
+const { kind, apps } = Astro.props;
+const columns = [{ cells: dashflow[kind], name: "Dashflow", slug: "" }, ...apps];
+---
+
+<div class="scroll" tabindex="0" role="region" aria-label="Feature comparison">
+  <table class:list={{ many: columns.length > 2 }}>
+    <thead>
+      <tr>
+        <th scope="col">Feature</th>
+        {columns.map((c) => <th scope="col">{c.slug && columns.length > 2 ? <a href={`/vs/${c.slug}`}>{c.name}</a> : c.name}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows[kind].map(([key, label]) => (
+          <tr>
+            <th scope="row">{label}</th>
+            {columns.map((c) => {
+              const v = c.cells[key];
+              return (
+                <td class:list={{ no: v === false, yes: v === true }}>
+                  {typeof v === "boolean" ? (
+                    <span class="mark">
+                      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="12" /><path d={v ? "M7 12.5l3.4 3.4L17 9" : "M8.5 8.5l7 7m0-7l-7 7"} /></svg>
+                      {v ? "Yes" : "No"}
+                    </span>
+                  ) : v}
+                </td>
+              );
+            })}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .scroll {
+    overflow-x: auto;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    line-height: 1.4;
+  }
+  .many {
+    min-width: 1120px;
+    font-size: 0.9375rem;
+  }
+  th,
+  td {
+    padding: 14px clamp(12px, 2vw, 24px);
+    text-align: left;
+    vertical-align: top;
+    font-weight: 400;
+  }
+  .many :is(th, td) {
+    padding-inline: 14px;
+  }
+  tr + tr > *,
+  tbody tr > * {
+    border-top: 1px solid var(--line);
+  }
+  thead th {
+    font: 600 1.0625rem var(--font-display);
+  }
+  tbody th {
+    color: var(--muted);
+    width: 30%;
+  }
+  table:not(.many) {
+    table-layout: fixed;
+  }
+  table:not(.many) thead th:first-child {
+    width: 30%;
+  }
+  .many tbody th {
+    width: 170px;
+  }
+  /* Dashflow's column */
+  tr > :nth-child(2) {
+    background: #e9f0ff;
+  }
+  td:nth-child(2) {
+    font-weight: 500;
+  }
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mark svg {
+    flex: none;
+    fill: #0c8f58;
+  }
+  .mark path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .no {
+    color: var(--muted);
+  }
+  .no svg {
+    fill: #ffd9d3;
+  }
+  .no path {
+    stroke: #b3261e;
+  }
+</style>

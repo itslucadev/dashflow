@@ -1,0 +1,404 @@
+---
+// The three main features with real recordings, then small things to try in the page.
+import Clip from "./clip.astro";
+
+const chapters = [
+  {
+    clip: { at: 1, focus: "50% 32%", label: "The launcher finds Calculator, then opens emoji search.", name: "launcher", zoom: 1.5 }, points: ["Apps, commands and system settings in one search", "Your own shortcut buttons beside the search field", "Place it anywhere on screen by dragging"], text: "Starts as a slim bar and grows only when there is something to show.", title: "Launcher", tone: "sky",
+  },
+  {
+    clip: { at: 0.8, focus: "50% 50%", label: "The window switcher steps through four windows.", name: "switcher", zoom: 1.1 }, points: ["Thumbnails, app icons or a plain list of titles", "Close, minimize or quit without leaving the switcher", "Filter by app, Space or display"], text: "Every window has its own tile, even when five belong to the same app.", title: "Window switcher", tone: "peach",
+  },
+  {
+    clip: { at: 0.8, focus: "50% 100%", label: "The clipboard shelf, searched down to one note.", name: "clipboard", zoom: 1.12 }, points: ["Pin what you reuse to boards", "Leave out password managers and any app you choose", "With Pro, search also reads the text inside images and PDFs"], text: "Text, links, code, images and files, kept as you copied them.", title: "Clipboard", tone: "mint",
+  },
+] as const;
+
+// A small part of the real emoji list, enough to show the idea.
+const emoji = [
+  ["🌊", "wave water sea welle meer vague mer ola"], ["👋", "wave hello hi bye hallo winken salut hola"], ["🎉", "party celebrate feiern fete fiesta release"],
+  ["🥳", "party birthday geburtstag fete fiesta happy"], ["😀", "happy smile glücklich lachen heureux feliz"], ["😊", "happy smile glücklich froh heureux feliz"],
+  ["😂", "laugh funny lachen lustig rire risa"], ["❤️", "love heart liebe herz amour coeur amor"], ["😍", "love eyes liebe verliebt amour amor"],
+  ["🚀", "rocket launch start rakete release fusee cohete"], ["🔥", "fire hot feuer heiß feu fuego"], ["☀️", "sun summer sonne sommer soleil sol"],
+  ["🏖️", "beach holiday strand urlaub plage playa sea meer"], ["☕️", "coffee break kaffee pause cafe"], ["🍕", "pizza food essen lunch"],
+  ["🐶", "dog animal hund tier chien perro"], ["🐱", "cat animal katze tier chat gato"], ["💡", "idea light idee licht lumiere luz"],
+  ["✅", "done check fertig erledigt fait hecho"], ["😴", "sleep tired schlafen müde dormir"], ["😭", "sad cry traurig weinen triste"],
+  ["🙏", "thanks please danke bitte merci gracias"], ["💪", "strong muscle stark kraft fort fuerte"], ["🌈", "rainbow regenbogen arc arcoiris"],
+];
+---
+
+<section class="wrap features" id="features">
+  <h2>Three shortcuts you’ll use all day</h2>
+  {
+    chapters.map((c) => (
+      <article class={`chapter ${c.tone}`}>
+        <div class="text">
+          <h3>{c.title}</h3>
+          <p>{c.text}</p>
+          <ul>{c.points.map((p) => <li>{p}</li>)}</ul>
+        </div>
+        <div class="frame"><Clip {...c.clip} /></div>
+      </article>
+    ))
+  }
+</section>
+
+<section class="wrap toys" id="try">
+  <h2>The little things count too</h2>
+  <div class="grid">
+    <div class="toy keys" id="keys">
+      <div class="stage" role="img" aria-label="The keys you press appear here">
+        <span class="cap">⌘</span><span class="cap">K</span>
+      </div>
+      <h3>Keystrokes <span class="pro">Pro</span></h3>
+      <p>Press any keys. Dashflow shows them on screen like this while you present or record.</p>
+      <div class="tap"><button type="button" data-keys="⌘ C">⌘ C</button><button type="button" data-keys="⌥ ⇥">⌥ ⇥</button><button type="button" data-keys="⇧ ⌘ V">⇧ ⌘ V</button></div>
+    </div>
+    <div class="toy emoji" id="emoji">
+      <div class="stage">
+        <input type="search" aria-label="Search emoji" placeholder="Try wave, party or Welle" autocomplete="off" />
+        <div class="results" aria-live="polite">{emoji.map(([e, words]) => <span data-words={words}>{e}</span>)}</div>
+        <p class="none" hidden>Not in this small sample. The app knows them all.</p>
+      </div>
+      <h3>Emoji & symbols</h3>
+      <p>Search by meaning in nine languages and paste straight into the app you came from.</p>
+    </div>
+    <div class="toy sync">
+      <div class="stage" aria-hidden="true">
+        <div class="mac"><i class="stay"></i><i class="stay"></i></div>
+        <div class="mac"><i class="stay"></i></div>
+        <i class="fly"></i>
+      </div>
+      <h3>iCloud sync <span class="pro">Pro</span></h3>
+      <p>Copy on one Mac, paste on the other. Clips travel through your own iCloud, and only if you turn it on.</p>
+    </div>
+    <div class="toy boards">
+      <div class="stage" aria-hidden="true">
+        <span style="--c:#6fb6ff">Useful Links</span><span style="--c:#ffb357">Important Notes</span><span style="--c:#62d6a0">Email Templates</span><span style="--c:#e58bff">Code Snippets</span>
+      </div>
+      <h3>Boards</h3>
+      <p>Keep the clips you reuse. Four starter boards wait for them, and Pro lets you add your own.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .features {
+    padding-block: clamp(80px, 11vw, 152px) 0;
+  }
+  .chapter {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+    gap: clamp(28px, 4vw, 64px);
+    margin-top: 16px;
+    padding: clamp(16px, 1.6vw, 20px);
+    padding-left: clamp(28px, 4vw, 56px);
+    border-radius: 44px;
+  }
+  h2 + .chapter {
+    margin-top: clamp(40px, 5vw, 64px);
+  }
+  .chapter:nth-of-type(even) {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    padding-inline: clamp(16px, 1.6vw, 20px) clamp(28px, 4vw, 56px);
+  }
+  .chapter:nth-of-type(even) .frame {
+    order: -1;
+  }
+  .sky { background: #bcd3ff; }
+  .peach { background: #ffcfa3; }
+  .mint { background: #b5edcf; }
+  .chapter h3 {
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+  .chapter .text > p {
+    margin-top: 14px;
+    font-size: 1.1875rem;
+    line-height: 1.45;
+  }
+  .chapter ul {
+    margin-top: 24px;
+    list-style: none;
+  }
+  .chapter li {
+    padding: 11px 0;
+    border-top: 1px solid rgb(7 15 74 / 0.16);
+    line-height: 1.4;
+  }
+  .frame {
+    overflow: hidden;
+    border-radius: 26px;
+  }
+
+  .toys {
+    padding-block: clamp(80px, 11vw, 152px);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px 16px;
+    margin-top: clamp(40px, 5vw, 64px);
+  }
+  .stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 300px;
+    overflow: hidden;
+    border-radius: 36px;
+    background: var(--c);
+  }
+  .toy h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .toy > p {
+    max-width: 52ch;
+    margin-top: 6px;
+    color: var(--muted);
+  }
+  .pro {
+    padding: 3px 11px;
+    border-radius: 999px;
+    color: #fff;
+    background: var(--breaker);
+    font: 600 0.875rem/1.4 var(--font-body);
+    letter-spacing: 0;
+  }
+  .keys .stage {
+    --c: var(--deep);
+  }
+  .keys :global(.cap) {
+    display: grid;
+    place-items: center;
+    min-width: 84px;
+    height: 84px;
+    padding: 0 22px;
+    border-radius: 18px;
+    color: #10131f;
+    background: linear-gradient(#fff, #e9edf5);
+    box-shadow: 0 6px 0 #a7b0c4, 0 18px 30px rgb(2 6 50 / 0.55);
+    font: 500 1.75rem/1 var(--font-body);
+    white-space: nowrap;
+    animation: down 0.18s ease-out;
+  }
+  @keyframes down {
+    from { translate: 0 -8px; scale: 1.06; }
+    60% { translate: 0 5px; }
+  }
+  .tap {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .tap button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 22px;
+    color: var(--deep);
+    background: #dfe9ff;
+    font: 600 1rem var(--font-body);
+    cursor: pointer;
+  }
+  .tap button:hover {
+    background: #c9daff;
+  }
+  .emoji .stage {
+    --c: #ffd766;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 24px;
+  }
+  .emoji input {
+    width: min(100%, 380px);
+    min-height: 52px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 26px;
+    color: var(--ink);
+    background: #fff;
+    font: 500 1.0625rem var(--font-body);
+  }
+  .emoji input::placeholder {
+    color: #5f6890;
+  }
+  .results {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    width: min(100%, 460px);
+    font-size: 30px;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .results.few {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 64px;
+    line-height: 1.3;
+  }
+  .none {
+    margin-top: 24px;
+  }
+  .sync .stage {
+    --c: #9fe3e8;
+    justify-content: space-around;
+    padding-inline: 8%;
+  }
+  .mac {
+    position: relative;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    width: 38%;
+    aspect-ratio: 16 / 10.5;
+    padding: 12px;
+    border: 7px solid #10131f;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1b45e6, #08146e);
+  }
+  .mac::after {
+    content: "";
+    position: absolute;
+    inset: calc(100% + 7px) -12% auto;
+    height: 9px;
+    border-radius: 2px 2px 9px 9px;
+    background: #e9edf5;
+  }
+  .stay,
+  .fly {
+    width: 30px;
+    height: 36px;
+    border-radius: 7px;
+    background: linear-gradient(#58d68d 32%, #fff 0);
+  }
+  .stay:nth-child(2) {
+    background: linear-gradient(#ffb357 32%, #fff 0);
+  }
+  .fly {
+    position: absolute;
+    left: 26%;
+    top: 52%;
+    background: linear-gradient(#ff8f7a 32%, #fff 0);
+    box-shadow: 0 10px 18px rgb(8 20 110 / 0.35);
+    animation: fly 4s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+  }
+  @keyframes fly {
+    0% { translate: 0 0; opacity: 0; scale: 0.6; }
+    15% { translate: 0 0; opacity: 1; scale: 1; }
+    40% { translate: 110px -96px; }
+    65%, 90% { translate: 240px 14px; opacity: 1; }
+    100% { translate: 240px 14px; opacity: 0; }
+  }
+  .boards .stage {
+    --c: #ffb3d1;
+    flex-direction: column;
+    gap: 0;
+  }
+  .boards .stage span {
+    width: 62%;
+    padding: 18px 24px 34px;
+    border-radius: 20px;
+    background: var(--c);
+    font: 500 1.125rem/1 var(--font-display);
+    box-shadow: 0 -8px 20px rgb(100 20 60 / 0.16);
+    transition: translate 0.25s ease-out;
+  }
+  .boards .stage span + span {
+    margin-top: -20px;
+  }
+  .boards .stage:hover span:hover {
+    translate: 0 -10px;
+  }
+  @media (max-width: 860px) {
+    .chapter,
+    .chapter:nth-of-type(even) {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 28px 12px 12px;
+      border-radius: 32px;
+    }
+    .chapter .text {
+      padding-inline: 12px;
+    }
+    .chapter:nth-of-type(even) .frame {
+      order: 0;
+    }
+    .frame {
+      border-radius: 20px;
+    }
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fly {
+      animation-name: fly-small;
+    }
+  }
+  @keyframes fly-small {
+    0% { translate: 0 0; opacity: 0; scale: 0.6; }
+    15% { translate: 0 0; opacity: 1; scale: 1; }
+    40% { translate: 24vw -80px; }
+    65%, 90% { translate: 44vw 8px; opacity: 1; }
+    100% { translate: 44vw 8px; opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fly,
+    .keys :global(.cap) {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { one } from "../dom";
+
+  const keys = one("#keys");
+  const stage = one(".stage", keys);
+  const names: Record<string, string> = { " ": "space", Alt: "⌥", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", Backspace: "⌫", Control: "⌃", Enter: "↩", Escape: "esc", Meta: "⌘", Shift: "⇧", Tab: "⇥" };
+  const press = (list: string[]) =>
+    stage.replaceChildren(
+      ...list.map((k) => {
+        const cap = document.createElement("span");
+        cap.className = "cap";
+        cap.textContent = k;
+        return cap;
+      }),
+    );
+  let near = false;
+  new IntersectionObserver(([e]) => (near = e.isIntersecting), { threshold: 0.6 }).observe(stage);
+  addEventListener("keydown", (e) => {
+    // Never echo what someone types into a field.
+    if (!near || e.repeat || (e.target as Element).closest?.("input, textarea")) {return;}
+    const mods = [e.ctrlKey && "⌃", e.altKey && "⌥", e.shiftKey && "⇧", e.metaKey && "⌘"].filter((m): m is string => !!m);
+    const key = names[e.key] ?? (e.code.startsWith('Key') ? e.code.slice(3) : e.key.toUpperCase());
+    press(mods.includes(key) ? mods : [...mods, key]);
+  });
+  for (const b of keys.querySelectorAll<HTMLButtonElement>("[data-keys]")) {
+    b.addEventListener("click", () => press((b.dataset.keys ?? "").split(" ")));
+  }
+
+  const toy = one("#emoji");
+  const input = one<HTMLInputElement>("input", toy);
+  const results = one(".results", toy);
+  const none = one(".none", toy);
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    let found = 0;
+    for (const s of results.querySelectorAll("span")) {
+      s.hidden = !!q && !(s.dataset.words ?? "").split(" ").some((w) => w.startsWith(q));
+      found += Number(!s.hidden);
+    }
+    results.classList.toggle("few", !!q && found < 7);
+    none.hidden = found > 0;
+  });
+</script>

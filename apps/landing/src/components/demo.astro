@@ -1,0 +1,452 @@
+---
+import { Image } from "astro:assets";
+import macbook from "../assets/macbook.webp";
+
+// The hero demo: three real recordings on a MacBook, each with the shortcut that opens it.
+const scenes = [
+  { alt: "The Dashflow launcher opens, finds Calculator, then opens emoji search and looks for wave.", id: "launcher", keys: [["⌘", "command"], ["", "space"]], label: "Find it", says: "Command Space" },
+  { alt: "The Dashflow window switcher steps through thumbnails of four open windows.", id: "switcher", keys: [["⌥", "option"], ["⇥", "tab"]], label: "Switch to it", says: "Option Tab" },
+  { alt: "The Dashflow clipboard shelf shows copied text, a link, code and an image, then a search narrows it to one note.", id: "clipboard", keys: [["⇧", "shift"], ["⌘", "command"], ["V", ""]], label: "Paste it", says: "Shift Command V" },
+];
+---
+
+<div class="demo" id="demo">
+  <div class="mac">
+  <div class="stage">
+  <div class="body">
+    <div class="screen">
+      {
+        scenes.map((s, i) => (
+          <video
+            id={`scene-${s.id}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${s.id}`}
+            aria-label={s.alt}
+            class:list={{ on: i === 0 }}
+            muted
+            playsinline
+            width="1600"
+            height="1000"
+            preload={i === 0 ? "auto" : "none"}
+            poster={`/media/${s.id}.jpg`}
+            src={`/media/${s.id}.mp4`}
+          />
+        ))
+      }
+      <div class="menubar" aria-hidden="true">
+        <span><b>Finder</b> <span>File</span> <span>Edit</span> <span>View</span> <span>Go</span> <span>Window</span> <span>Help</span></span>
+        <span>Tue 22 Dec 9:41</span>
+      </div>
+    </div>
+    <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
+    <video class="lid" muted playsinline preload="auto" aria-hidden="true" tabindex="-1" width="2240" height="1632" poster="/media/macbook-closed.webp">
+      <source src="/media/macbook-open.mov" type='video/quicktime; codecs="hvc1"' />
+      <source src="/media/macbook-open.webm" type="video/webm" />
+    </video>
+  </div>
+  </div>
+  <div class="caps" aria-hidden="true">
+    {
+      scenes.map((s, i) => (
+        <div class:list={["combo", { on: i === 0 }]}>
+          {s.keys.map(([symbol, name]) => (
+            <span class:list={["cap", { wide: name === "space", letter: !name }]}>
+              <span class="symbol">{symbol}</span>
+              <span class="name">{name}</span>
+            </span>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+  </div>
+  <script is:inline>
+    // Runs before the first paint, so the open MacBook never flashes.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {document.querySelector(".mac").classList.add("closed");}
+  </script>
+  <div class="tabs" role="tablist" aria-label="Demo">
+    {
+      scenes.map((s, i) => (
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${s.id}`}
+          aria-label={`${s.label}, ${s.says}`}
+          aria-controls={`scene-${s.id}`}
+          aria-selected={i === 0 ? "true" : "false"}
+          tabindex={i === 0 ? 0 : -1}
+        >
+          {s.label}
+        </button>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  /* An Ultramock render with the screen cut out. The recordings play behind it. Sizes are in cqw, so it scales as one object. */
+  .mac {
+    position: relative;
+    container-type: inline-size;
+  }
+  /* Leans a few degrees towards the pointer. */
+  .body {
+    position: relative;
+    aspect-ratio: 1340 / 976;
+    transform: rotateX(calc(var(--y, 0) * -2deg)) rotateY(calc(var(--x, 0) * 4deg));
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .body::before {
+    content: "";
+    position: absolute;
+    inset: 88% 3% -1.5%;
+    border-radius: 50%;
+    background: rgb(1 4 40 / 0.75);
+    filter: blur(2.4cqw);
+  }
+  .shell,
+  .lid {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .screen {
+    position: absolute;
+    left: 12.91%;
+    top: 5.63%;
+    width: 74.18%;
+    height: 63.84%;
+    overflow: hidden;
+    /* Keeps the clips' stacking inside, under the shell and the lid. */
+    isolation: isolate;
+    background: var(--deep);
+  }
+  /* On load the lid swings up from half open, as a video whose screen wakes on the way. Its last picture equals the still and the recording under it, so the hand-over is not seen. */
+  .lid {
+    opacity: 0;
+    transition: opacity 0.25s linear;
+  }
+  .closed .lid {
+    opacity: 1;
+    transition: none;
+  }
+  .closed :is(.screen, .shell) {
+    visibility: hidden;
+  }
+  .menubar,
+  .caps {
+    transition: opacity 0.5s 0.1s ease-out;
+  }
+  .closed .menubar,
+  .closed .caps {
+    opacity: 0;
+    transition: none;
+  }
+  .stage {
+    perspective: 1800px;
+  }
+  .menubar {
+    z-index: 2;
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 1.75cqw;
+    padding-inline: 1.4cqw;
+    color: #fff;
+    background: rgb(4 10 70 / 0.22);
+    font: 500 0.92cqw/1 -apple-system, var(--font-body);
+  }
+  .menubar > span {
+    display: flex;
+    gap: 1.3cqw;
+  }
+  /* The shortcut, as the keys on a Mac keyboard. They float over the middle of the keyboard deck. */
+  .caps {
+    position: absolute;
+    inset: 86.5% 0 auto;
+    translate: 0 -50%;
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+  }
+  .combo {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 1.2cqw, 14px);
+    visibility: hidden;
+  }
+  .combo.on {
+    visibility: visible;
+  }
+  .cap {
+    --s: clamp(58px, 9cqw, 100px);
+    position: relative;
+    width: calc(var(--s) * 1.24);
+    height: var(--s);
+    border-radius: calc(var(--s) * 0.17);
+    color: #10131f;
+    background: linear-gradient(#fff, #e9edf5);
+    box-shadow:
+      inset 0 0 0 1px #fff,
+      0 calc(var(--s) * 0.07) 0 #a7b0c4,
+      0 calc(var(--s) * 0.2) calc(var(--s) * 0.34) rgb(2 6 50 / 0.55);
+    font: 500 calc(var(--s) * 0.175) / 1 -apple-system, var(--font-body);
+    transition:
+      transform 0.16s ease-out,
+      box-shadow 0.16s ease-out;
+  }
+  .cap.wide {
+    width: calc(var(--s) * 2.7);
+  }
+  .cap.letter {
+    width: var(--s);
+  }
+  .symbol {
+    position: absolute;
+    top: 14%;
+    right: 12%;
+    font-size: calc(var(--s) * 0.24);
+  }
+  .name {
+    position: absolute;
+    bottom: 14%;
+    left: 12%;
+  }
+  .wide .name {
+    left: 0;
+    right: 0;
+    text-align: center;
+  }
+  .letter .symbol {
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: calc(var(--s) * 0.38);
+  }
+  .combo.hit .cap {
+    transform: translateY(calc(var(--s) * 0.06));
+    box-shadow:
+      inset 0 0 0 1px #fff,
+      0 calc(var(--s) * 0.01) 0 #a7b0c4,
+      0 calc(var(--s) * 0.08) calc(var(--s) * 0.16) rgb(2 6 50 / 0.55);
+  }
+  /* Modifier first, then the key. */
+  .combo.hit .cap:nth-child(n + 2) {
+    transition-delay: 0.14s;
+  }
+  /* The next clip fades in over the last one, which stays until it is covered. */
+  .screen video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    visibility: hidden;
+    transition: visibility 0s 0.4s;
+  }
+  .screen video.on {
+    z-index: 1;
+    visibility: inherit;
+    transition: none;
+    animation: clip-in 0.4s ease-out;
+  }
+  @keyframes clip-in {
+    from {
+      opacity: 0;
+    }
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 28px;
+  }
+  .tabs button {
+    --p: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 60px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    color: #fff;
+    font: 500 1.0625rem var(--font-body);
+    cursor: pointer;
+  }
+  .tabs button:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+  .tabs button[aria-selected="true"] {
+    background: rgb(255 255 255 / 0.16);
+  }
+  .tabs button[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 18px;
+    right: 18px;
+    bottom: 0;
+    height: 2px;
+    background: #fff;
+    transform: scaleX(var(--p));
+    transform-origin: left;
+  }
+  @media (max-width: 720px) {
+    .menubar {
+      display: none;
+    }
+    /* The launcher fills only the middle of its recording, so phones get a closer crop. */
+    #scene-launcher {
+      scale: 1.12;
+      transform-origin: 50% 46%;
+    }
+    .tabs {
+      gap: 4px;
+      margin-top: 16px;
+    }
+    .tabs button {
+      min-height: 56px;
+      padding: 12px 2px;
+      font-size: 0.9375rem;
+    }
+  }
+</style>
+
+<script>
+  import { one, start as playVideo } from "../dom";
+
+  const demo = one("#demo");
+  const tabs = [...demo.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+  const videos = [...demo.querySelectorAll<HTMLVideoElement>(".screen video")];
+  const combos = [...demo.querySelectorAll(".combo")];
+  // With reduced motion nothing plays on its own. A click on a tab plays that clip once.
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let current = 0;
+  let visible = true;
+  let started = false;
+  let opened = reduced;
+  const lid = one<HTMLVideoElement>(".lid", demo);
+
+  const play = () => {
+    if (started && visible) {playVideo(videos[current]);}
+    else {videos[current].pause();}
+  };
+  // The bar under the tab follows the clip on every frame.
+  const progress = () => {
+    const v = videos[current];
+    tabs[current].style.setProperty("--p", String(v.currentTime / (v.duration || 1)));
+    if (!v.paused) {requestAnimationFrame(progress);}
+  };
+  let release = 0;
+  const press = () => {
+    clearTimeout(release);
+    for (const c of combos) {c.classList.remove("hit");}
+    void demo.offsetWidth;
+    combos[current].classList.add("hit");
+    release = window.setTimeout(() => combos[current].classList.remove("hit"), 520);
+  };
+  const show = (next: number, focus = false) => {
+    const last = current;
+    current = (next + tabs.length) % tabs.length;
+    if (last !== current) {
+      videos[last].pause();
+      // Rewind the last clip once it is covered, so it is ready for its next turn.
+      setTimeout(() => last !== current && (videos[last].currentTime = 0), 450);
+    }
+    videos[current].currentTime = 0;
+    for (const [i, t] of tabs.entries()) {
+      videos[i].classList.toggle("on", i === current);
+      combos[i].classList.toggle("on", i === current);
+      t.setAttribute("aria-selected", String(i === current));
+      t.tabIndex = i === current ? 0 : -1;
+      t.style.setProperty("--p", "0");
+    }
+    press();
+    if (focus) {tabs[current].focus();}
+    play();
+  };
+  const start = () => {
+    for (const v of videos) {v.preload = "auto";}
+    // Picked while the lid still opens: hurry up, the clip starts from the beginning once it can be seen.
+    if (opened) {started = true;}
+    else {lid.playbackRate = 2;}
+  };
+
+  for (const [i, t] of tabs.entries()) {
+    t.addEventListener("click", () => {
+      start();
+      show(i);
+    });
+  }
+  one("[role=tablist]", demo).addEventListener("keydown", (e) => {
+    const step = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+    if (!step) {return;}
+    e.preventDefault();
+    start();
+    show(current + step, true);
+  });
+  for (const [i, v] of videos.entries()) {
+    v.addEventListener("play", () => requestAnimationFrame(progress));
+    v.addEventListener("ended", () => !reduced && show(i + 1));
+  }
+
+  // The first clip waits until the lid is open.
+  if (!reduced) {
+    const mac = one(".mac", demo);
+    // Its poster is a later frame, so the screen would jump when the clip starts.
+    videos[0].removeAttribute("poster");
+    const open = () => {
+      if (opened) {return;}
+      opened = true;
+      mac.classList.remove("closed");
+      // Show the shortcut before the demo starts.
+      setTimeout(() => {
+        if (started) {return;}
+        start();
+        press();
+        play();
+      }, 700);
+    };
+    // The rest of the clip settles by less than a pixel.
+    const settle = () => (lid.currentTime >= 1.55 ? open() : opened || requestAnimationFrame(settle));
+    lid.addEventListener("playing", settle, { once: true });
+    lid.addEventListener("ended", open);
+    // Opens once the page has loaded, so nothing else competes with the movement, and only when it can be seen.
+    // Whoever scrolls away first or starts further down sees it on the way back.
+    const watch = new IntersectionObserver(async ([e]) => {
+      if (!e.isIntersecting || (e.intersectionRatio < 0.25 && e.boundingClientRect.top < 0)) {return;}
+      watch.disconnect();
+      // Slow connection: skip the opening instead of leaving the lid half open.
+      setTimeout(() => lid.currentTime === 0 && open(), 3000);
+      if (!(await playVideo(lid))) {open();}
+    }, { threshold: [0, 0.1, 0.25] });
+    // A link to a section glides past the MacBook on load, so with one it waits until that is over.
+    const ready = () => (location.hash ? setTimeout(() => watch.observe(lid), 1500) : requestAnimationFrame(() => requestAnimationFrame(() => watch.observe(lid))));
+    if (document.readyState === "complete") {ready();}
+    else {
+      const late = setTimeout(ready, 4000);
+      addEventListener("load", () => {
+        clearTimeout(late);
+        ready();
+      }, { once: true });
+    }
+  }
+  const body = one(".body", demo);
+  if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches)
+    {addEventListener("pointermove", (e) => {
+      body.style.setProperty("--x", String((e.clientX / innerWidth) * 2 - 1));
+      body.style.setProperty("--y", String((e.clientY / innerHeight) * 2 - 1));
+    });}
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    play();
+  }).observe(demo);
+</script>

@@ -1,0 +1,248 @@
+---
+import { Picture } from "astro:assets";
+import waveDeep from "../../assets/wave-deep.jpg";
+import Clip from "../../components/clip.astro";
+import CompareTable from "../../components/compare-table.astro";
+import Footer from "../../components/footer.astro";
+import GetButton from "../../components/get-button.astro";
+import Header from "../../components/header.astro";
+import Way from "../../components/way.astro";
+import { apps, checked } from '../../data/compare';
+import type { App } from '../../data/compare';
+import Base from "../../layouts/base.astro";
+
+export const getStaticPaths = () => apps.map((app) => ({ params: { slug: app.slug }, props: { app } }));
+const { app } = Astro.props as { app: App };
+const own = app.kind;
+const extras = [
+  { at: 0, focus: "50% 32%", label: "The Dashflow launcher finds Calculator, then an emoji.", name: "launcher", text: "Apps, commands and emoji from one search field.", title: "Open anything", zoom: 1.45 },
+  { at: 0.8, focus: "50% 50%", label: "The Dashflow window switcher steps through four windows.", name: "switcher", text: "Hold Option, tap Tab, let go on the right picture.", title: "See every window", zoom: 1.1 },
+  { at: 0.8, focus: "50% 100%", label: "The Dashflow clipboard shelf, searched down to one note.", name: "clipboard", text: "Text, links, code and images come back as cards.", title: "Paste from yesterday", zoom: 1.12 },
+] as const;
+const mine = extras.find((e) => e.name === own) ?? extras[0];
+---
+
+<Base
+  title={`Dashflow vs ${app.name} - Dashflow`}
+  description={`How Dashflow and ${app.name} compare on ${own === "switcher" ? "window switching, search, price and open source" : "clipboard history, search, sync and price"}, and which one fits you.`}
+>
+  <Header />
+  <main id="main" style={`--tint:${app.tint}`}>
+    <section class="hero">
+      <div class="wrap">
+        <h1>Dashflow vs {app.name}</h1>
+        <p class="line">{app.line}</p>
+        <GetButton />
+        <div class="duel">
+          <figure class="them">
+            <div class="stage"><Way view={app.view} /></div>
+            <figcaption><b>{app.name}</b> <span>Our sketch of how it works</span></figcaption>
+          </figure>
+          <figure class="us">
+            <div class="stage"><Clip name={own} label={mine.label} at={mine.at} zoom={mine.zoom} focus={mine.focus} /></div>
+            <figcaption><b>Dashflow</b> <span>Recorded on a Mac</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap story">
+      <h2>What’s the difference?</h2>
+      <p>{app.intro}</p>
+    </section>
+
+    <div class="wrap"><CompareTable kind={own} apps={[app]} /></div>
+
+    <section class="wrap picks">
+      <div class="pick them">
+        <h2>Pick {app.name} if</h2>
+        <ul>{app.pickThem.map((t) => <li>{t}</li>)}</ul>
+      </div>
+      <div class="pick us">
+        <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[800, 1600]} sizes="(max-width: 860px) 100vw, 600px" alt="" />
+        <h2>Pick Dashflow if</h2>
+        <ul>{app.pickUs.map((t) => <li>{t}</li>)}</ul>
+        <GetButton tone="light" />
+      </div>
+    </section>
+
+    <section class="wrap more">
+      <h2>And it doesn’t stop there</h2>
+      <div class="extras">
+        {extras.filter((e) => e.name !== own).map((e) => (
+          <div>
+            <div class="frame"><Clip name={e.name} label={e.label} at={e.at} zoom={e.zoom} focus={e.focus} /></div>
+            <h3>{e.title}</h3>
+            <p>{e.text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="wrap sources">
+      <h2>Where this comes from</h2>
+      <p>
+        Dashflow is our app, and it is not released yet. We checked the other column on {checked} against the pages below. Prices are in US dollars and can change.
+      </p>
+      <ul>{app.sources.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
+    </section>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .hero {
+    margin: calc(-1 * (var(--bar) + var(--bar-gap))) var(--gutter) 0;
+    padding: calc(var(--bar) + clamp(64px, 7vw, 104px)) 0 clamp(20px, 3vw, 44px);
+    border-radius: var(--panel);
+    background: var(--tint);
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(2.5rem, 6.4vw, 5rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .line {
+    max-width: 30ch;
+    margin: 22px auto 28px;
+    font: 500 clamp(1.25rem, 2.2vw, 1.75rem) / 1.25 var(--font-display);
+    text-wrap: balance;
+  }
+  .duel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: clamp(36px, 4vw, 56px);
+  }
+  figure {
+    margin: 0;
+  }
+  .stage {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    border-radius: 28px;
+  }
+  .them .stage {
+    background: color-mix(in oklab, var(--tint), #fff 45%);
+  }
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 16px;
+    padding: 14px 8px 0;
+  }
+  figcaption b {
+    font-weight: 600;
+  }
+  .story {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 24px 64px;
+    padding-block: clamp(72px, 9vw, 128px) clamp(40px, 5vw, 64px);
+  }
+  .story p {
+    font-size: clamp(1.1875rem, 1.8vw, 1.4375rem);
+    line-height: 1.5;
+  }
+  .picks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding-top: clamp(40px, 5vw, 64px);
+  }
+  .pick {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: clamp(28px, 3.6vw, 48px);
+    border-radius: 32px;
+    background: var(--tint);
+  }
+  .pick.us {
+    color: #fff;
+    background: var(--deep);
+  }
+  .pick :global(.bg) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.55;
+  }
+  .pick h2 {
+    font-size: clamp(1.625rem, 3vw, 2.25rem);
+  }
+  .pick ul {
+    margin: 20px 0 32px;
+    padding: 0;
+    list-style: none;
+    font-size: 1.125rem;
+    line-height: 1.45;
+  }
+  .pick li + li {
+    margin-top: 14px;
+  }
+  .pick :global(.btn) {
+    margin-top: auto;
+  }
+  .more {
+    padding-top: clamp(80px, 11vw, 152px);
+  }
+  .extras {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px 16px;
+    margin-top: clamp(32px, 4vw, 56px);
+  }
+  .frame {
+    overflow: hidden;
+    border-radius: 28px;
+  }
+  .extras h3 {
+    margin-top: 20px;
+  }
+  .extras p {
+    margin-top: 6px;
+    color: var(--muted);
+  }
+  .sources {
+    padding-block: clamp(72px, 9vw, 128px);
+    color: var(--muted);
+  }
+  .sources h2 {
+    margin-bottom: 14px;
+    color: var(--ink);
+    font-size: 1.5rem;
+  }
+  .sources :is(p, ul) {
+    max-width: 68ch;
+  }
+  .sources ul {
+    margin-top: 14px;
+    padding-left: 1.2em;
+  }
+  .sources a {
+    color: var(--breaker);
+    font-weight: 500;
+  }
+  @media (max-width: 760px) {
+    .duel,
+    .story,
+    .picks,
+    .extras {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stage,
+    .frame {
+      border-radius: 20px;
+    }
+  }
+</style>

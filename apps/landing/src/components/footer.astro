@@ -1,0 +1,114 @@
+---
+import { Image } from "astro:assets";
+import icon from "../assets/icon.png";
+import { compare, guides, help, product } from "../data/links";
+
+const groups: [string, [string, string][]][] = [
+  ["Dashflow", product],
+  ["Help", help],
+  ["Guides", guides],
+  ["Compare", compare],
+];
+const here = Astro.url.pathname.replace(/(?:\.html|\/)$/u, "");
+---
+
+<footer>
+  <div class="wrap">
+    <div class="about">
+      <a class="brand" href="/"><Image src={icon} alt="" width={36} height={36} />Dashflow</a>
+      <p>Open source under <span class="keep">AGPL-3.0</span>. For macOS 26 and later on Apple silicon.</p>
+    </div>
+    {
+      groups.map(([name, links]) => (
+        <nav aria-label={name} class:list={{ two: links.length > 6 }}>
+          <h2>{name}</h2>
+          <ul>
+            {links.map(([label, href]) => (
+              <li>
+                <a href={href} aria-current={here === href ? "page" : undefined}>{label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
+    <a class="up" href="#top">Top <span aria-hidden="true">↑</span></a>
+  </div>
+</footer>
+
+<style>
+  footer {
+    border-top: 1px solid var(--line);
+    padding-block: 64px 40px;
+  }
+  .wrap {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    gap: 48px 32px;
+  }
+  .about {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 32px;
+  }
+  .about p {
+    color: var(--muted);
+  }
+  .keep {
+    white-space: nowrap;
+  }
+  h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin-bottom: 10px;
+  }
+  ul {
+    list-style: none;
+  }
+  .two ul {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    column-gap: 40px;
+  }
+  li a {
+    display: block;
+    padding: 6px 0;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  li a:hover,
+  li a[aria-current] {
+    color: var(--breaker);
+  }
+  .up {
+    grid-column: 1 / -1;
+    justify-self: end;
+    padding: 10px 0;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .up:hover {
+    color: var(--breaker);
+  }
+  @media (max-width: 1100px) {
+    .wrap {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 40px 24px;
+    }
+    .two {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 480px) {
+    .two ul {
+      display: block;
+    }
+  }
+</style>

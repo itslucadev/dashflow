@@ -1,0 +1,361 @@
+---
+import { Image, Picture } from "astro:assets";
+import Demo from "../components/demo.astro";
+import Footer from "../components/footer.astro";
+import GetButton from "../components/get-button.astro";
+import Header from "../components/header.astro";
+import Showcase from "../components/showcase.astro";
+import Base from "../layouts/base.astro";
+import settings from "../assets/settings.png";
+import waveDeep from "../assets/wave-deep.jpg";
+import { site } from "../site";
+
+const modules = [
+  ["File search", "Look only in the folders you pick."],
+  ["Notes", "Plain Markdown files in a floating editor."],
+  ["System settings & actions", "Open a settings pane, lock or restart from the launcher."],
+  ["Backup", "Save everything to one file, or bring your settings from Raycast."],
+];
+
+const faq = [
+  ["Does anything leave my Mac?", "Search, history and text recognition run on your Mac, and Dashflow Free needs no account. The app uses the network for previews of links you copy, which load from the linked site, for updates, and with Pro for the license check and iCloud sync. Clips, notes and searches never reach us."],
+  ["Which permissions does it need?", "Accessibility, to bring windows forward and paste for you. Screen Recording, only if you want window thumbnails. The launcher works without both."],
+  ["Will it record my passwords?", "Copies that an app marks as confidential can be skipped, and you can exclude whole apps. Excluded apps are filtered out before anything is saved."],
+  ["Which Macs does it run on?", "Macs with Apple silicon on macOS 26 or later."],
+  ["What does Pro add?", "Clipboard history older than 24 hours, your own boards, search inside images and PDFs, iCloud sync and Keystrokes. Pro costs $14.99 a year after a 14-day trial, or $34.99 once. If Pro ends, nothing is deleted by that."],
+  ["Is it really open source?", "Yes, under AGPL-3.0. Dashflow builds on Tinycast, Switchy and AltTab, which are open source too. You can read the code, change it and build it yourself."],
+];
+---
+
+<Base>
+  <Header />
+
+  <main id="main">
+    <section class="hero on-wave">
+      <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[900, 1600, 2880]} sizes="100vw" alt="" loading="eager" fetchpriority="high" />
+      <div class="wrap hero-in">
+        <h1>One dash away.</h1>
+        <p><span>Every app, every window, everything you copied.</span> <span>In one open-source app for your Mac.</span></p>
+        <GetButton tone="light" />
+        <Demo />
+      </div>
+    </section>
+
+    <Showcase />
+
+    <section class="wrap modules" id="modules">
+      <div class="modules-text">
+        <h2>Turn on only what you need</h2>
+        <p class="lead">Each part of Dashflow has its own switch. Switched off, it does no work in the background.</p>
+        <dl>
+          {
+            modules.map(([name, text]) => (
+              <div>
+                <dt>{name}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+      <div class="shot">
+        <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[800, 1600]} sizes="(max-width: 960px) 100vw, 640px" alt="" />
+        <Image class="window" src={settings} alt="Dashflow settings with a sidebar listing Applications, Navigation, Clipboard, File Search, Notes and more." widths={[900, 1800]} sizes="(max-width: 960px) 90vw, 760px" />
+      </div>
+    </section>
+
+    <section class="get on-wave" id="get">
+      <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[900, 1600, 2880]} sizes="100vw" alt="" />
+      <div class="wrap">
+        <h2>Start free, go Pro when you need more</h2>
+        <div class="ways">
+          <div class="way">
+            <h3>Dashflow Free</h3>
+            <p class="cost">$0</p>
+            <p>Launcher, window switcher and a clipboard that remembers the last 24 hours. No time limit, no account.</p>
+          </div>
+          <div class="way ready">
+            <h3>Dashflow Pro</h3>
+            <p class="cost">{site.price.yearly} <span>a year</span></p>
+            <p>Older clipboard history, your own boards, search inside images and PDFs, iCloud sync and Keystrokes. On up to three Macs, with a 14-day trial.</p>
+          </div>
+          <div class="way life">
+            <h3>Pro Lifetime</h3>
+            <p class="cost">{site.price.lifetime} <span>once</span></p>
+            <p>Everything in Pro, in every future version. Pay one time and keep it.</p>
+          </div>
+        </div>
+        <div class="ship">
+          {site.downloadUrl ? <a class="btn light" href={site.downloadUrl}>Download for Mac</a> : <p><b>Not released yet.</b> The download will appear here. Prices are in US dollars, and taxes may be added.</p>}
+          <p>Rather build it yourself? The full code is on GitHub under AGPL-3.0, with everything unlocked. <a href={site.github}>Open on GitHub</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap faq" id="faq">
+      <div>
+        <h2>Questions, answered</h2>
+        <p>Missing something? <a href={`${site.github}/issues`}>Open an issue on GitHub</a></p>
+      </div>
+      <div>
+        {
+          faq.map(([q, a]) => (
+            <details name="faq">
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))
+        }
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</Base>
+
+<style>
+  .hero,
+  .get {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin-inline: var(--gutter);
+    border-radius: var(--panel);
+    color: #fff;
+    background: var(--deep);
+  }
+  .hero :global(.bg),
+  .get :global(.bg),
+  .shot :global(.bg) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2;
+  }
+  .hero {
+    margin-top: calc(-1 * (var(--bar) + var(--bar-gap)));
+    padding: calc(var(--bar) + clamp(64px, 7vw, 104px)) 0 clamp(28px, 4vw, 56px);
+  }
+  .hero :global(.bg) {
+    top: 26%;
+    height: 74%;
+    object-position: 50% 0;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(var(--deep) 26%, rgb(8 20 110 / 0.72) 48%, rgb(8 20 110 / 0.1) 74%, rgb(8 20 110 / 0.5) 100%);
+  }
+  .hero-in {
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(2.75rem, 8.4vw, 7rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  /* Breaks between the two sentences first. */
+  .hero-in > p span {
+    display: inline-block;
+    text-wrap: balance;
+  }
+  .hero-in > p {
+    margin: 24px auto 32px;
+    max-width: 44ch;
+    font-size: clamp(1.125rem, 1.6vw, 1.3125rem);
+    color: #dbe6ff;
+  }
+  .hero-in > :global(.demo) {
+    max-width: 1200px;
+    margin: clamp(24px, 3vw, 40px) auto 0;
+  }
+  /* Low windows, such as laptops: a tighter intro and a MacBook that fits below it, keyboard and shortcut included. */
+  @media (min-width: 800px) and (max-height: 1220px) {
+    .hero {
+      padding-top: calc(var(--bar) + clamp(32px, 6svh, 72px));
+    }
+    h1 {
+      font-size: min(8.4vw, clamp(3.5rem, 10svh, 7rem));
+    }
+    .hero-in > p {
+      margin: 14px auto 20px;
+      max-width: none;
+    }
+    .hero-in > :global(.demo) {
+      margin-top: 24px;
+      /* The rest of the window under the intro, at the MacBook's own proportions. */
+      max-width: clamp(540px, calc((100svh - var(--bar) - clamp(32px, 6svh, 72px) - clamp(3.5rem, 10svh, 7rem) - 190px) * 1340 / 976), 1200px);
+    }
+  }
+
+  .modules {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 64px;
+    align-items: stretch;
+    padding-bottom: clamp(80px, 11vw, 152px);
+  }
+  .modules .lead {
+    margin-top: 20px;
+  }
+  .modules dl {
+    margin-top: 32px;
+  }
+  .modules dl div {
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+  }
+  .modules dt {
+    font-weight: 600;
+  }
+  .modules dd {
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .shot {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 36px;
+    min-height: 480px;
+    display: flex;
+    align-items: center;
+  }
+  .shot :global(.window) {
+    width: calc(100% - 48px);
+    margin-inline: auto;
+    border-radius: 18px;
+    box-shadow: 0 30px 70px rgb(2 6 50 / 0.55);
+  }
+
+  .get {
+    padding-block: clamp(80px, 10vw, 136px);
+  }
+  .get h2 {
+    max-width: 20ch;
+  }
+  .ways {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-top: clamp(40px, 5vw, 64px);
+  }
+  .way {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: clamp(24px, 3vw, 40px);
+    border-radius: 28px;
+    background: rgb(5 12 78 / 0.72);
+  }
+  .way.ready {
+    background: #fff;
+    color: var(--ink);
+  }
+  .cost {
+    margin: 20px 0 12px;
+    font: 500 clamp(2.25rem, 4vw, 3rem) / 1 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+  .way.life {
+    background: #ffc04d;
+    color: var(--ink);
+  }
+  .cost span {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+  .ship {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 48px;
+    align-items: center;
+    margin-top: 28px;
+  }
+  .ship p {
+    max-width: 52ch;
+  }
+  .ship a:not(.btn) {
+    font-weight: 600;
+  }
+  .way > p:not(.cost) {
+    max-width: 44ch;
+  }
+
+  .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 64px;
+    padding-block: clamp(80px, 11vw, 152px);
+  }
+  .faq > div > p {
+    margin-top: 20px;
+    color: var(--muted);
+  }
+  .faq a {
+    color: var(--breaker);
+    font-weight: 600;
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 20px 0;
+    font-weight: 600;
+    font-size: 1.125rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: "";
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background:
+      linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+      linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+    transition: rotate 0.2s ease-out;
+  }
+  details[open] summary::after {
+    background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat;
+    rotate: 180deg;
+  }
+  details p {
+    padding: 0 40px 24px 0;
+    color: var(--muted);
+    max-width: 64ch;
+  }
+
+  @media (max-width: 960px) {
+    .modules,
+    .ways,
+    .ship,
+    .faq {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .modules,
+    .faq {
+      gap: 40px;
+    }
+    .shot {
+      min-height: 0;
+      border-radius: 24px;
+      padding: 28px 0;
+    }
+    .shot :global(.window) {
+      width: calc(100% - 24px);
+      border-radius: 10px;
+    }
+  }
+</style>

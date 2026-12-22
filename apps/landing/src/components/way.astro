@@ -1,0 +1,289 @@
+---
+// How another app shows windows or clips, drawn as a sketch. No logos, no copied screenshots.
+import type { App } from "../data/compare";
+
+interface Props {
+  view: App["view"];
+}
+const { view } = Astro.props;
+const windows = [
+  { c: "#ffd35c", k: "text", t: "Trip to Lisbon" },
+  { c: "#58d68d", k: "grid", t: "Budget 2027" },
+  { c: "#6fb6ff", k: "text", t: "Re: New build" },
+  { c: "#ff8f7a", k: "photo", t: "Beach photos" },
+  { c: "#c79bff", k: "code", t: "index.ts" },
+];
+const cards = view === "shelf";
+---
+
+<div class={`way ${view}`} aria-hidden="true">
+  {
+    (view === "list" || view === "tabs" || view === "rows" || view === "menu") && (
+      <div class="panel">
+        {view !== "rows" && <div class="search"><span>{view === "tabs" ? "fli" : "bud"}</span></div>}
+        {windows.slice(0, view === "tabs" ? 4 : 5).map((w, i) => (
+          <>
+            <div class="row" style={`--i:${i}`}>
+              <i style={`background:${w.c}`} />
+              <span>{w.t}</span>
+              {view === "rows" && <b class={w.k} style={`--c:${w.c}`} />}
+            </div>
+            {view === "tabs" && i < 2 && <div class="row tab" style={`--i:${i}`}><span>{i ? "Sheet 2" : "Flights to LIS"}</span></div>}
+          </>
+        ))}
+        {view !== "tabs" && <div class="pick" />}
+      </div>
+    )
+  }
+  {
+    (view === "grid" || view === "spread" || cards) && (
+      <div class={view === "spread" ? "desk" : "panel"}>
+        {windows.slice(0, view === "grid" ? 4 : 5).map((w, i) => (
+          <div class="tile" style={`--i:${i};--c:${w.c}`}>
+            <span>{w.t}</span>
+            <b class={w.k} />
+          </div>
+        ))}
+        {view === "spread" ? <svg class="cursor" viewBox="0 0 24 24"><path d="M5 2v17l4.6-4.2 3 6.7 3-1.3-3-6.6H19z" /></svg> : <div class="pick" />}
+      </div>
+    )
+  }
+</div>
+
+<style>
+  .way {
+    --ink: #161a35;
+    container-type: inline-size;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+  }
+  .way > div {
+    font: 500 3.1cqw/1.2 var(--font-body);
+  }
+  .panel {
+    position: relative;
+    width: 58%;
+    padding: 2.4cqw;
+    border-radius: 3.4cqw;
+    background: rgb(255 255 255 / 0.82);
+    box-shadow: 0 4cqw 8cqw -2cqw rgb(22 26 53 / 0.45);
+  }
+  .menu .panel {
+    width: 40%;
+  }
+  .search {
+    height: 7cqw;
+    margin-bottom: 1.4cqw;
+    padding: 1.7cqw 2cqw;
+    border-radius: 2cqw;
+    background: rgb(22 26 53 / 0.09);
+    text-align: left;
+  }
+  .search span {
+    display: inline-block;
+    overflow: hidden;
+    white-space: nowrap;
+    border-right: 0.35cqw solid var(--ink);
+    animation: type 5s steps(3) infinite;
+  }
+  .row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 2cqw;
+    height: 7.4cqw;
+    padding-inline: 2cqw;
+  }
+  .row i {
+    width: 3.8cqw;
+    height: 3.8cqw;
+    border-radius: 1cqw;
+  }
+  .tab {
+    height: 5.4cqw;
+    padding-left: 7.8cqw;
+    font-size: 2.6cqw;
+    opacity: 0.75;
+  }
+  .tabs .row:nth-child(3) {
+    border-radius: 2cqw;
+    opacity: 1;
+    background: rgb(22 26 53 / 0.16);
+  }
+  .rows .row b {
+    width: 9cqw;
+    height: 5.6cqw;
+    margin-left: auto;
+  }
+  .pick {
+    position: absolute;
+    border-radius: 2cqw;
+    background: rgb(22 26 53 / 0.16);
+  }
+  .list .pick,
+  .menu .pick {
+    inset: 10.8cqw 2.4cqw auto;
+    height: 7.4cqw;
+    animation: rowstep 5s infinite;
+  }
+  .rows .pick {
+    inset: 2.4cqw 2.4cqw auto;
+    height: 7.4cqw;
+    animation: rows 5s infinite;
+  }
+  /* what a window looks like */
+  b {
+    display: block;
+    border-radius: 1cqw;
+    background-color: #fff;
+  }
+  .text {
+    background-image: repeating-linear-gradient(transparent 0 1.1cqw, #b9c1dc 1.1cqw 1.6cqw);
+  }
+  .grid b.grid,
+  b.grid {
+    background-image: linear-gradient(90deg, #9fdcb8 0.25cqw, transparent 0), linear-gradient(#9fdcb8 0.25cqw, transparent 0);
+    background-size: 3cqw 2cqw;
+  }
+  .photo {
+    background: linear-gradient(#ffc98a 45%, #3f9fd6 45% 70%, #f3dfb0 70%);
+  }
+  .code {
+    background: repeating-linear-gradient(#262a4d 0 1.2cqw, #c79bff 1.2cqw 1.6cqw);
+  }
+  .grid .panel,
+  .shelf .panel {
+    display: flex;
+    gap: 2cqw;
+    width: 88%;
+  }
+  .tile {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+    padding: 1.4cqw;
+    font-size: 2.3cqw;
+    white-space: nowrap;
+  }
+  .tile span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tile b {
+    height: 14cqw;
+    margin-top: 1.2cqw;
+    box-shadow: 0 0 0 0.2cqw rgb(22 26 53 / 0.14);
+  }
+  .grid .pick {
+    top: 2.4cqw;
+    bottom: 2.4cqw;
+    left: 2.4cqw;
+    width: calc((100% - 4.8cqw - 6cqw) / 4);
+    animation: tiles 5s infinite;
+  }
+  .shelf {
+    place-items: end center;
+  }
+  .shelf .panel {
+    margin-bottom: 5cqw;
+    width: 94%;
+  }
+  .shelf .tile {
+    padding: 0;
+    border-radius: 2cqw;
+    overflow: hidden;
+    background: #fff;
+  }
+  .shelf .tile span {
+    padding: 1.4cqw;
+    background: var(--c);
+  }
+  .shelf .tile b {
+    height: 20cqw;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .shelf .pick {
+    display: none;
+  }
+  .desk {
+    position: absolute;
+    inset: 0;
+  }
+  .desk .tile {
+    position: absolute;
+    flex: none;
+    width: 27cqw;
+    padding: 0;
+    text-align: center;
+    animation: gather 5s calc(var(--i) * 0.03s) infinite;
+  }
+  .desk .tile b {
+    height: 17cqw;
+    margin: 0 0 1cqw;
+    box-shadow: 0 1.6cqw 3cqw -1cqw rgb(22 26 53 / 0.5);
+  }
+  .desk .tile {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .desk .tile:nth-child(1) { left: 7%; top: 12%; }
+  .desk .tile:nth-child(2) { left: 38%; top: 8%; }
+  .desk .tile:nth-child(3) { left: 67%; top: 15%; }
+  .desk .tile:nth-child(4) { left: 20%; top: 53%; }
+  .desk .tile:nth-child(5) { left: 54%; top: 56%; }
+  .cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 5cqw;
+    fill: var(--ink);
+    stroke: #fff;
+    stroke-width: 1.5;
+    animation: hunt 5s infinite;
+  }
+  @keyframes type {
+    0%, 12% { max-width: 0; }
+    30%, 100% { max-width: 8cqw; }
+  }
+  @keyframes rowstep {
+    0%, 26% { translate: 0 0; }
+    32%, 100% { translate: 0 7.4cqw; }
+  }
+  @keyframes rows {
+    0%, 14% { translate: 0 0; }
+    18%, 30% { translate: 0 7.4cqw; }
+    34%, 46% { translate: 0 14.8cqw; }
+    50%, 100% { translate: 0 22.2cqw; }
+  }
+  @keyframes tiles {
+    0%, 14% { translate: 0; }
+    19%, 32% { translate: calc(100% + 2cqw); }
+    37%, 50% { translate: calc(200% + 4cqw); }
+    55%, 100% { translate: calc(300% + 6cqw); }
+  }
+  @keyframes gather {
+    0% { translate: calc((36cqw - var(--i) * 14cqw) * 0.8) 12cqw; scale: 1.35; }
+    16%, 100% { translate: 0; scale: 1; }
+  }
+  @keyframes hunt {
+    0%, 20% { translate: 88cqw 50cqw; }
+    42% { translate: 60cqw 20cqw; }
+    64%, 100% { translate: 34cqw 44cqw; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .way * {
+      animation: none !important;
+    }
+    .cursor {
+      translate: 34cqw 44cqw;
+    }
+  }
+</style>

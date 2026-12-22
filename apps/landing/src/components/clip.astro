@@ -1,0 +1,62 @@
+---
+// A real recording that plays while it is on screen. `at` starts a loop later in the clip, `focus` zooms into a part of it.
+interface Props {
+  name: "launcher" | "switcher" | "clipboard";
+  label: string;
+  at?: number;
+  zoom?: number;
+  focus?: string;
+}
+const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
+---
+
+<div class="clip" style={`--zoom:${zoom};--focus:${focus}`}>
+  <video data-clip data-at={at} muted playsinline preload="none" width="1600" height="1000" aria-label={label} poster={`/media/${name}.jpg`} src={`/media/${name}.mp4`}></video>
+</div>
+
+<style>
+  .clip {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    background: var(--deep);
+  }
+  video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    scale: var(--zoom);
+    transform-origin: var(--focus);
+  }
+</style>
+
+<script>
+  import { start } from "../dom";
+
+  // Plays on its own whenever it is in view. With reduced motion only the picture stays.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    {for (const v of document.querySelectorAll<HTMLVideoElement>("video[data-clip]")) {
+      const at = Number(v.dataset.at);
+      let seen = false;
+      const play = () => {
+        if (seen) {start(v);}
+        else {v.pause();}
+      };
+      v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
+      v.addEventListener("ended", () => {
+        v.currentTime = at;
+        play();
+      });
+      // Loads a little ahead, so it moves as soon as it scrolls in.
+      new IntersectionObserver(([e], near) => {
+        if (!e.isIntersecting) {return;}
+        v.preload = "auto";
+        near.disconnect();
+      }, { rootMargin: "600px" }).observe(v);
+      new IntersectionObserver(([e]) => {
+        seen = e.isIntersecting;
+        play();
+      }, { threshold: 0.2 }).observe(v);
+    }}
+</script>

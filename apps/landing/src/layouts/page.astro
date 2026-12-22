@@ -1,0 +1,110 @@
+---
+// Guides and comparisons: nav, one text column, the way to get the app, footer.
+import Footer from "../components/footer.astro";
+import GetButton from "../components/get-button.astro";
+import Header from "../components/header.astro";
+import Base from "./base.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+  lead?: string;
+  frontmatter?: { title: string; description: string; lead: string };
+}
+const { title, description, lead } = { ...Astro.props, ...Astro.props.frontmatter } as { title: string; description: string; lead: string };
+---
+
+<Base title={`${title} - Dashflow`} description={description}>
+  <Header />
+  <main id="main">
+    <header class="wrap">
+      <h1>{title.replaceAll("-", "-\u2060")}</h1>
+      <p class="lead">{lead}</p>
+    </header>
+    <article class="wrap"><slot /></article>
+    <aside class="wrap">
+      <div>
+        <h2>One app for finding, switching and pasting</h2>
+        <GetButton tone="light" />
+      </div>
+    </aside>
+  </main>
+  <Footer />
+</Base>
+
+<style is:global>
+  main > header.wrap {
+    padding-block: clamp(48px, 7vw, 96px) clamp(32px, 4vw, 56px);
+  }
+  main > header h1 {
+    max-width: 18ch;
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
+  main > header .lead {
+    margin-top: 24px;
+    max-width: 62ch;
+  }
+  article.wrap > :is(p, ul, ol, h2, h3) {
+    max-width: 68ch;
+  }
+  article h2 {
+    margin: 64px 0 16px;
+    font-size: clamp(1.625rem, 3vw, 2.125rem);
+    line-height: 1.15;
+  }
+  article > h2:first-child {
+    margin-top: 0;
+  }
+  article p + p,
+  article p + :is(ul, ol),
+  article :is(ul, ol) + p {
+    margin-top: 16px;
+  }
+  article :is(ul, ol) {
+    margin: 0;
+    padding-left: 1.3em;
+  }
+  article li + li {
+    margin-top: 8px;
+  }
+  article a {
+    color: var(--breaker);
+    font-weight: 500;
+  }
+  article img {
+    width: 100%;
+    margin-block: 32px;
+    border-radius: 24px;
+  }
+  article kbd {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 7px;
+    font-size: 0.875rem;
+    background: #fff;
+    box-shadow: 0 0 0 1px var(--line), 0 2px 0 1px var(--line);
+  }
+  aside.wrap {
+    padding-block: clamp(72px, 9vw, 120px);
+  }
+  aside.wrap > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px 48px;
+    padding: clamp(28px, 4vw, 56px);
+    border-radius: 32px;
+    background: var(--deep);
+    color: #fff;
+  }
+  aside.wrap h2 {
+    max-width: 18ch;
+    font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  }
+  aside.wrap :focus-visible {
+    outline-color: #fff;
+  }
+</style>
