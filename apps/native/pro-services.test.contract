@@ -251,7 +251,7 @@ test "Pro services: the end of Offline Grace stops both, the next successful che
   expect state keycastLargerShortcut.registered == true
   expect state icloudWork.ok == true
 
-test "Pro services: after a time without Pro the longer clip retention wins, and nothing it kept is deleted"
+test "Pro services: a longer clip retention set in Dashflow Free wins when Pro returns, and nothing it kept is deleted"
   request POST "http://127.0.0.1:47321/control/reset"
   tap "tray"
   tap "tray-settings"
@@ -336,3 +336,40 @@ test "Pro services: after a time without Pro the longer clip retention wins, and
   clock data
   expect state clipRetention == "month"
   request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "month"}
+
+test "Pro services: a clip retention nobody changed in Dashflow Free follows iCloud when Pro returns"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SRVC0036"
+  tap "license-activate"
+  clock data
+  tap "settings-Clipboard"
+  clock data
+  type "clip-retention" "year"
+  clock settle
+  tap "settings-Sync & Backup"
+  clock data
+  tap "toggle-icloud"
+  clock settle
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "year"}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  clock +61000
+  clock data
+  expect state license.unlocked == false
+  // Another Mac, still with Pro, shortens it meanwhile.
+  request POST "http://127.0.0.1:47321/control/icloud" {"clipRetention": "week"}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 50}
+  clock +61000
+  clock data
+  clock settle
+  expect state license.unlocked == true
+  expect state clipRetention == "week"
+  request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "week"}

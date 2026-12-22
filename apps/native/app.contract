@@ -826,8 +826,8 @@ component Dashflow
   state switcherEnabled = true persist
   state clipboardEnabled = true persist
   state icloudSync = false persist
-  // Pro ended while sync was on, and iCloud has not taken this Mac's settings since.
-  state icloudPaused = false persist
+  // The clip retention was set while the end of Pro held sync back, and iCloud has not taken it since.
+  state retentionSetInFree = false persist
   // The settings revision this Mac applied last. 0 holds back local pushes until the newest remote snapshot is adopted.
   state settingsAdopted = 0
   // Sync & Backup: the settings file, a .dashflow backup and a Raycast export (Tinycast's Backup pane).
@@ -1350,6 +1350,7 @@ component Dashflow
     clipPreset = "custom"
   action setClipRetention(v: string)
     clipRetention = v
+    retentionSetInFree = icloudSync and proLocked
     clipSelected = 0
   action setClipMotion(v: string)
     clipMotion = v
@@ -2391,10 +2392,10 @@ component Dashflow
         clipWidth = icloudSettings.clipWidth
       if icloudSettings.present.includes("clipPadding")
         clipPadding = icloudSettings.clipPadding
-      // iCloud wins, but after a time without Pro only with a longer retention: a shorter one would delete the
-      // clips that were kept meanwhile. The push that follows sends the longer one.
+      // iCloud wins, but not over a longer retention set in Dashflow Free: that would delete the clips it was to
+      // keep. The push that follows sends it.
       let kept = ["day", "week", "month", "3months", "year"]
-      if icloudSettings.present.includes("clipRetention") and not (icloudPaused and kept.indexOf(clipRetention) > kept.indexOf(icloudSettings.clipRetention))
+      if icloudSettings.present.includes("clipRetention") and not (retentionSetInFree and kept.indexOf(clipRetention) > kept.indexOf(icloudSettings.clipRetention))
         clipRetention = icloudSettings.clipRetention
       if icloudSettings.present.includes("switcherStyle")
         switcherStyle = icloudSettings.switcherStyle
@@ -2435,11 +2436,7 @@ component Dashflow
     send settingsPushed = pushSettings(settingsPayload)
   action afterPushSettings
     if match settingsPushed { case some(r) => r.ok, case none => false }
-      icloudPaused = false
-  action pauseICloud
-    icloudPaused = true
-  task icloudPause when icloudSync and proLocked and not icloudPaused
-    after(1, pauseICloud)
+      retentionSetInFree = false
   task pushSettingsToICloud when icloudSync and settingsAdopted > 0 key=settingsPayload
     change(pushLocalSettings)
   action syncNow
@@ -2447,7 +2444,7 @@ component Dashflow
   action toggleICloud(checked: bool)
     if license.unlocked
       icloudSync = checked
-      icloudPaused = false
+      retentionSetInFree = false
       settingsAdopted = 0
   // Applies the keys a loaded file set; Launch at login goes through the login-item service.
   action applyLoaded(s: LoadedSettings)
@@ -2488,6 +2485,7 @@ component Dashflow
       clipPadding = s.clipPadding
     if s.present.includes("clipRetention")
       clipRetention = s.clipRetention
+      retentionSetInFree = icloudSync and proLocked
     if s.present.includes("switcherStyle")
       switcherStyle = s.switcherStyle
     if s.present.includes("switcherTitles")
@@ -2870,6 +2868,7 @@ component Dashflow
   // Shown once, wherever Dashflow is open first: over the shelf or in Settings. The License tab says the
   // same for as long as it is true, so there the notice counts as shown.
   derive licenseEnded = license.maskedKey != "" and not license.unlocked
+  derive licenseEndedWhy = license.rejected ? "Polar no longer accepts your License Key. Nothing was deleted." : "No successful license check for 30 days. Connect to the internet and check again."
   derive licenseNoticeOn = licenseEnded and (licenseNotice or license.notice)
   task licenseNoticeDue when license.notice and opened and (mode == "clipboard" or mode == "settings") and not pending(licenseNoticed)
     after(1, showLicenseNotice)
@@ -3194,7 +3193,7 @@ component Dashflow
           if licenseNoticeOn
             row height=round(34 * ui) flex-shrink=0 padding=`0px ${round(12 * ui)}px` gap=round(10 * ui) align-items="center" border-radius=round(9 * ui) background-color="light-dark(#ff950020,#ff950020)" box-sizing="border-box" testId="license-notice"
               image "symbol:sf/key.fill" width=round(14 * ui) height=round(14 * ui) color="-exact-system-orange" aria-hidden=true
-              text (license.rejected ? "Dashflow is now Free: Polar no longer accepts your License Key. Nothing was deleted." : "Dashflow is now Free: no successful license check for 30 days. Connect to the internet and check again.") font-size=round(12 * ui) flex=1 line-clamp=1 testId="license-notice-text"
+              text `Dashflow is now Free. ${licenseEndedWhy}` font-size=round(12 * ui) flex=1 line-clamp=1 testId="license-notice-text"
               button press=openLicense testId="license-notice-open"
                 text "Show License"
               button press=closeLicenseNotice testId="license-notice-close" aria-label="Close" appearance="none" border="none" background-color="transparent" padding=0
@@ -3521,7 +3520,7 @@ component Dashflow
                     image "symbol:sf/key.fill" width=16 height=16 color="-exact-system-orange" aria-hidden=true
                     column gap=2 flex=1 min-width=0
                       text "Dashflow is now Free" font-size=13 font-weight=600
-                      text (license.rejected ? "Polar no longer accepts your License Key. Nothing was deleted." : "No successful license check for 30 days. Connect to the internet and check again.") font-size=11 color="-exact-secondary-label" testId="license-notice-text"
+                      text licenseEndedWhy font-size=11 color="-exact-secondary-label" testId="license-notice-text"
                     button press=openLicense testId="license-notice-open"
                       text "Show License"
                     button press=closeLicenseNotice testId="license-notice-close" aria-label="Close" appearance="none" border="none" background-color="transparent" padding=4

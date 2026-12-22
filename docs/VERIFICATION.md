@@ -196,7 +196,7 @@ iCloud sync and Keystrokes stop without the Pro Features and resume with them (`
 
 A test drive never reaches iCloud (`EXACT_AGENT`), so the suite sees the clip sync's decision (`icloudWork.ok`), not its traffic. The synced settings run their real code against the file `DASHFLOW_TEST_ICLOUD` names: `/control/icloud` changes it as another Mac would (Sync Now makes the app read it), and `/control/expect-icloud` checks it. That covers which value wins and what is sent, not iCloud's own delivery, conflicts or change notifications.
 
-When sync resumes after a time without Pro, iCloud's settings win, except for the clip retention: the longer of the two wins and is sent, because a shorter one would delete clips on the next read of the history. `icloudPaused` in `app.contract` remembers that time, also over a restart, until iCloud has taken this Mac's settings. After that, and whenever sync is switched on by hand, a shorter retention syncs like any other setting.
+When sync resumes after a time without Pro, iCloud's settings win, with one exception: a longer clip retention set in Dashflow Free wins and is sent, because the shorter one would delete clips on the next read of the history. A retention nobody changed in Free follows iCloud, so another Mac's choice is not undone. `retentionSetInFree` in `app.contract` remembers the change, also over a restart, until the key-value store has taken it. After that, and whenever sync is switched on by hand, a shorter retention syncs like any other setting.
 
 Still to verify with two Macs, a signed Official Build and a test iCloud account, never real data (see Release check, step 4):
 
@@ -213,7 +213,7 @@ The stand-in outlives a scenario, so start each one with `reset`. The test clock
 
 ## Release check: licensing
 
-Before each release that sells licenses, from `apps/native`. Steps 1 and 3 need the sandbox organization token; keep it in a private file and use it only inside a command. `captures/parity/2026-12-22-licensing/` (local) holds the scripts and the results of the first run.
+Before each release that sells licenses, from `apps/native`. Step 3 needs the sandbox organization token; keep it in a private file and use it only inside a command. The control run of step 2 needs a key bought in step 3. `captures/parity/2026-12-22-licensing/` (local) holds the scripts and the results of the first run.
 
 **1. The suite.** `EXACT_FEEDBACK=0 bun run check` and `EXACT_FEEDBACK=0 bun run test:e2e`. Expected: no findings, every scenario of both builds passes, `License Key leaks:` finds none.
 
@@ -234,11 +234,12 @@ Start it with `EXACT_AGENT=live`, an `EXACT_AGENT_STORAGE` name, `DASHFLOW_DATA_
 | Remove the Mac in the portal, Check Now | Dashflow Free, "Polar no longer accepts this License Key..."; Activate Again returns Pro |
 | Cancel at the period's end, Check Now | still Dashflow Pro |
 | Revoke the subscription, restart | Dashflow Free, one notice in the shelf |
+| Refund a Pro order without revoking its subscription, Check Now | still Dashflow Pro: to end Pro, the subscription must be revoked too |
 | Buy and activate Lifetime over Pro | Dashflow Pro Lifetime, the reminder to cancel the subscription; Pro's Activation is released |
 | Refund Lifetime with `revoke_benefits`, Check Now | Dashflow Free |
 | Activate a fourth Mac | the message about three Activations; nothing changes |
 | Remove This Mac | Dashflow Free; Polar counts one Activation less |
-| Pro, then Free, then Pro with a new key, on a store with old clips, a Custom Pinboard, an image and a PDF | the stored rows never change; Free hides and locks them, Pro shows all of them again |
+| Pro, then Free, then Pro with a new key, on a store with old clips, a Custom Pinboard, an image and a PDF, with iCloud Sync and Keystrokes on | the stored rows never change; Free hides and locks them and stops both services, Pro shows all of them again and both run as they were set |
 
 End every test subscription and refund the orders. Compare new answers with the stand-in, and record any that differ in `fixtures/polar/sandbox-answers.json`, without keys, addresses and Mac names.
 

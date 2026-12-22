@@ -242,9 +242,16 @@ test "Text search: a batch that is running when Pro ends stops, and unlocking ca
   type "clip-search" "image"
   clock +80
   request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
-  // Long enough for all six. The newest is read first, so the oldest shows that the batch ended.
+  // Long enough for all six. The newest is read first: it shows that the batch ran, the oldest that it ended.
   clock +6000 real
   clock data
+  tap "clip-6" contextmenu
+  clock settle
+  tap "inspect-clip"
+  clock data
+  expect state inspection.rows.4.label == "Extracted text"
+  tap "close-inspector"
+  clock settle
   tap "clip-1" contextmenu
   clock settle
   tap "inspect-clip"

@@ -17,8 +17,8 @@
 //! With sync switched on and nothing in the store, the first push uploads the local values; with
 //! values already in the store they win. A store written by a newer schema is left alone.
 //! `icloudSync` itself is not a synced key. Losing the Pro Features pauses both directions; sync resumes
-//! as if it had just been switched on, except that the longer of the two clip retentions wins (`adoptSettings`):
-//! a shorter one from the store would delete clips kept on purpose meanwhile.
+//! as if it had just been switched on, except that a longer clip retention set in Dashflow Free wins
+//! (`adoptSettings`): the shorter one from the store would delete the clips it was to keep.
 use super::settings::{Item, KEYS, Kind};
 use block2::RcBlock;
 use exact_runner::{Native, Value};

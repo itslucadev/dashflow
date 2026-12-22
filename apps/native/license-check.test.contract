@@ -235,7 +235,7 @@ test "License: a rejected License Key returns to Free with one notice and can be
   clock data
   clock +350 real
   clock data
-  expect text "license-notice-text" == "Dashflow is now Free: Polar no longer accepts your License Key. Nothing was deleted."
+  expect text "license-notice-text" == "Dashflow is now Free. Polar no longer accepts your License Key. Nothing was deleted."
   type "clippy-shelf" key "Escape"
   clock +400
   tap "tray"
@@ -417,7 +417,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   clock data
   clock +350 real
   clock data
-  expect text "license-notice-text" == "Dashflow is now Free: no successful license check for 30 days. Connect to the internet and check again."
+  expect text "license-notice-text" == "Dashflow is now Free. No successful license check for 30 days. Connect to the internet and check again."
   type "clippy-shelf" key "Escape"
   clock +400
   tap "tray"

@@ -52,6 +52,7 @@ pub(crate) const KEYS: &[(&str, Kind)] = &[
     ("clipPadding", Kind::Set(&[10.0, 14.0, 18.0, 24.0])),
     (
         "clipRetention",
+        // Shortest first; `adoptSettings` in app.contract compares them in this order.
         Kind::Choice(&["day", "week", "month", "3months", "year"]),
     ),
     (
