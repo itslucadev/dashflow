@@ -530,6 +530,8 @@ impl DataSource for Dashflow {
             #[cfg(target_os = "macos")]
             "addBoard" => reply(self.clipboard.add_board(text(args, 0)?)),
             #[cfg(target_os = "macos")]
+            "restoreBoards" => reply(self.clipboard.restore_boards()),
+            #[cfg(target_os = "macos")]
             "togglePin" => reply(self.clipboard.toggle_pin(text(args, 0)?, text(args, 1)?)),
             #[cfg(target_os = "macos")]
             "renameBoard" => reply(self.clipboard.rename_board(text(args, 0)?, text(args, 1)?)),

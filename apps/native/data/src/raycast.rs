@@ -583,6 +583,9 @@ mod tests {
                 ],
                 "emoji": {"skinTone": "medium"},
             },
+            "clipboardHistory": {"clipboardEntries": [
+                entry(serde_json::json!([{"mimeType": "text/plain", "content": "DASHFLOW-E2E-RAYCAST-PIN"}]), "2025-06-15T12:00:00Z", true.into()),
+            ]},
         });
         std::fs::write(path, container(payload.to_string().as_bytes(), 3)).unwrap();
     }
