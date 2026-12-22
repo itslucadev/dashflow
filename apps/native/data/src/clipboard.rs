@@ -320,6 +320,40 @@ const PROMOTE_GRACE: i64 = 2 * 60;
 /// A runaway guard for unpinned clips; Clippy itself has no count limit.
 const UNPINNED_LIMIT: i64 = 2000;
 
+/// The newest clips a read of the history returns.
+const SHOWN: usize = 60;
+
+/// Whether clip `c` matches the search text `?2`.
+const MATCHES: &str = "(?2='' OR instr(lower(c.title||' '||c.text||' '||c.kind||' '||c.language||' '||c.color||' '||c.source),lower(?2))>0
+     OR instr(lower(COALESCE((SELECT text FROM clip_text WHERE clip=c.id),'')),lower(?2))>0)";
+
+/// The clipboard history holds the clips captured after this moment: the last 24 hours in Dashflow
+/// Free, every clip with the Pro Features. Older clips stay stored, and a pinned one stays on its
+/// pinboard. Only what a person sees is limited; capture, retention, sync and backups read every clip.
+fn history_start() -> i64 {
+    if super::license::unlocked() {
+        i64::MIN
+    } else {
+        now() - 24 * 60 * 60
+    }
+}
+
+/// Refuses a clip that `history_start` hides everywhere: one a view still names from an earlier read.
+fn require_visible(db: &Connection, id: i64) -> Result<(), String> {
+    let hidden: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM clips WHERE id=?1 AND captured<=?2
+             AND id NOT IN (SELECT clip FROM pins))",
+            [id, history_start()],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    if hidden {
+        return Err("Clips older than 24 hours need Dashflow Pro.".into());
+    }
+    Ok(())
+}
+
 /// Removes unpinned clips past the retention cutoff, with their representations, and the link
 /// metadata no remaining Link clip needs. Pinned clips never expire.
 pub(super) fn prune(db: &Connection, retention: &str) -> Result<(), String> {
@@ -1417,6 +1451,7 @@ impl Clipboard {
         Ok(())
     }
 
+    /// The view's `ClipboardSnapshot`: the newest matches, no notice, and whether older ones are hidden.
     pub fn history(
         &mut self,
         query: &str,
@@ -1440,11 +1475,18 @@ impl Clipboard {
         // The 60 newest matches first, from `clips_search` alone: a row keeps its icon and preview
         // before the searched columns, so reading those from the table walks every row's overflow
         // pages. The card columns and their lookups are then read for those 60 rows only.
-        let mut stmt = db.prepare("WITH hits AS MATERIALIZED (SELECT c.id FROM clips c
-                WHERE (?1='clipboard' OR EXISTS(SELECT 1 FROM pins WHERE clip=c.id AND board=?1))
-                AND (?2='' OR instr(lower(c.title||' '||c.text||' '||c.kind||' '||c.language||' '||c.color||' '||c.source),lower(?2))>0
-                     OR instr(lower(COALESCE((SELECT text FROM clip_text WHERE clip=c.id),'')),lower(?2))>0)
-                ORDER BY c.captured DESC,c.id DESC LIMIT 60)
+        let query = query.trim();
+        // A pinboard shows its clips at any age.
+        let start = if board == "clipboard" {
+            history_start()
+        } else {
+            i64::MIN
+        };
+        let mut stmt = db.prepare(&format!("WITH hits AS MATERIALIZED (SELECT c.id FROM clips c
+                WHERE c.captured>?3
+                AND (?1='clipboard' OR EXISTS(SELECT 1 FROM pins WHERE clip=c.id AND board=?1))
+                AND {MATCHES}
+                ORDER BY c.captured DESC,c.id DESC LIMIT {SHOWN})
                 SELECT c.id,c.captured,c.kind,c.text,c.preview,c.source,c.icon,c.title,c.language,c.pages,c.width,c.height,c.color,
                 COALESCE((SELECT SUM(length(data)) FROM clip_reps WHERE clip=c.id),length(c.data)),
                 EXISTS(SELECT 1 FROM pins WHERE clip=c.id),
@@ -1455,10 +1497,10 @@ impl Clipboard {
                     ('public.jpeg','public.heic','com.compuserve.gif','org.webmproject.webp','public.png','public.tiff')
                     ORDER BY CASE uti WHEN 'public.png' THEN 1 WHEN 'public.tiff' THEN 2 ELSE 0 END LIMIT 1),'') ELSE '' END
                 FROM hits h JOIN clips c ON c.id=h.id LEFT JOIN link_meta m ON c.kind='Link' AND m.url=c.text
-                ORDER BY c.captured DESC,c.id DESC").map_err(|e|e.to_string())?;
+                ORDER BY c.captured DESC,c.id DESC")).map_err(|e|e.to_string())?;
         let mut unfetched: Vec<String> = Vec::new();
         let rows = stmt
-            .query_map(params![board, query.trim()], |r| {
+            .query_map(params![board, query, start], |r| {
                 let id: i64 = r.get(0)?;
                 let captured: i64 = r.get(1)?;
                 let kind: String = r.get(2)?;
@@ -1497,6 +1539,8 @@ impl Clipboard {
                     format!("{} min ago", age / 60)
                 } else if age < 86400 {
                     format!("{} hr ago", age / 3600)
+                } else if age < 2 * 86400 {
+                    "1 day ago".into()
                 } else {
                     format!("{} days ago", age / 86400)
                 };
@@ -1616,7 +1660,23 @@ impl Clipboard {
         for url in unfetched {
             links::fetch(&url, native);
         }
-        Ok(Value::list(entries))
+        // Only where the 24 hours cut the list off, not where it is full anyway.
+        let hidden = start > i64::MIN
+            && entries.len() < SHOWN
+            && db
+                .query_row(
+                    &format!(
+                        "SELECT EXISTS(SELECT 1 FROM clips c WHERE c.captured<=?1 AND {MATCHES})"
+                    ),
+                    params![start, query],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+        Ok(Value::record(vec![
+            Value::list(entries),
+            Value::str(""),
+            Value::Bool(hidden),
+        ]))
     }
 
     pub fn boards(&mut self) -> Result<Value, String> {
@@ -1775,7 +1835,11 @@ impl Clipboard {
         if board == "clipboard" {
             return Err("Choose a pinboard.".into());
         }
+        let id: i64 = id
+            .parse()
+            .map_err(|_| "This clipboard entry was removed.".to_string())?;
         let db = self.db()?;
+        require_visible(db, id)?;
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
         let removed = transaction
             .execute(
@@ -1799,11 +1863,15 @@ impl Clipboard {
     /// Clippy's "Inspect Clipboard Data": what Dashflow knows about a clip and every stored
     /// representation, grouped by type.
     pub fn inspect(&mut self, id: &str) -> Result<Value, String> {
+        let clip: i64 = id
+            .parse()
+            .map_err(|_| "This clipboard entry was removed.".to_string())?;
         let db = self.db()?;
+        require_visible(db, clip)?;
         let row = db
             .query_row(
                 "SELECT captured,kind,text,source,language,color,pages,width,height FROM clips WHERE id=?1",
-                [id],
+                [clip],
                 |r| {
                     Ok((
                         r.get::<_, i64>(0)?,
@@ -1820,9 +1888,6 @@ impl Clipboard {
             )
             .map_err(|_| "This clipboard entry was removed.".to_string())?;
         let (captured, kind, text, source, language, color, pages, width, height) = row;
-        let clip: i64 = id
-            .parse()
-            .map_err(|_| "This clipboard entry was removed.".to_string())?;
         let items = stored_items(db, clip)?;
         let mut totals: Vec<(String, i64)> = Vec::new();
         for rep in items.iter().flatten() {
@@ -1977,7 +2042,9 @@ impl Clipboard {
         let id: i64 = id
             .parse()
             .map_err(|_| "This clipboard entry was removed.".to_string())?;
-        let items = stored_items(self.db()?, id)?;
+        let db = self.db()?;
+        require_visible(db, id)?;
+        let items = stored_items(db, id)?;
         if items.is_empty() {
             return Err("This clipboard entry was removed.".into());
         }

@@ -1,0 +1,12 @@
+// The one mark on anything Dashflow Free hides or locks: what it is, that it needs Pro, and the way to the
+// License tab. Show it only while something really is hidden or locked.
+component ProMarker
+  props
+    note: string
+    open: action
+    scale: number
+    control: string
+  view
+    button press=open testId=control aria-label=`${note}. Needs Dashflow Pro, opens the License tab` title="Open the License tab" appearance="none" border="none" flex-shrink=0 display="flex" align-items="center" gap=round(7 * scale) height=round(30 * scale) padding=`0px ${round(12 * scale)}px 0px ${round(6 * scale)}px` border-radius=round(15 * scale) background-color="light-dark(#0000000f,#ffffff14)" box-sizing="border-box"
+      text "Pro" font-size=round(11 * scale) font-weight=600 color="light-dark(#ffffff,#1c1c1e)" background-color="light-dark(#3a3a3c,#ffffffd9)" padding=`${round(2 * scale)}px ${round(7 * scale)}px` border-radius=round(9 * scale)
+      text note font-size=round(12 * scale) font-weight=500 color="-exact-label" white-space="nowrap"

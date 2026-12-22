@@ -48,39 +48,6 @@ test "License: Dashflow Free compares both plans and opens the checkout of the o
   request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect", "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect"]}
   request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}
 
-test "Test clock: a clip outlives 29 days and leaves the history after 31"
-  request POST "http://127.0.0.1:47321/control/reset"
-  tap "tray"
-  tap "tray-settings"
-  clock data
-  clock +350 real
-  type "settings-search" "DASHFLOW-E2E-CLOCK-OLD"
-  type "settings-search" key "Meta+a"
-  type "settings-search" key "Meta+c"
-  clock +600
-  clock data
-  expect state clips.entries.0.text == "DASHFLOW-E2E-CLOCK-OLD"
-  type "settings-search" "DASHFLOW-E2E-CLOCK-NEW"
-  type "settings-search" key "Meta+a"
-  type "settings-search" key "Meta+c"
-  clock +600
-  clock data
-  expect state clips.entries.0.text == "DASHFLOW-E2E-CLOCK-NEW"
-  type "settings-search" ""
-  type "tinycast-settings" key "Escape"
-  request POST "http://127.0.0.1:47321/control/clock" {"days": 29}
-  reload
-  tap "tray"
-  tap "tray-clipboard"
-  clock data
-  expect tree has "clip-1"
-  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
-  reload
-  tap "tray"
-  tap "tray-clipboard"
-  clock data
-  expect tree missing "clip-1"
-
 test "License: a License Key activates Dashflow Pro at once and after a restart"
   request POST "http://127.0.0.1:47321/control/reset"
   request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "success", "hold": true}
