@@ -88,6 +88,11 @@ const recorded = new Map(
 
 /** The recorded answer each endpoint gives, by its name in the fixture. */
 const ANSWERS = {
+  // Forbidden on activate, not found on validate.
+  expired: {
+    activate: "activate expired key",
+    validate: "validate expired key",
+  },
   // Forbidden.
   "limit-reached": { activate: "activate limit reached" },
   "not-found": {
@@ -118,8 +123,8 @@ const FAILURES = {
   "foreign-not-found": { json: { detail: "Not Found" }, status: 404 },
   malformed: { status: 200, text: '{"id": ' },
   "no-connection": { drop: true },
-  // Polar's own body is unrecorded (docs/POLAR.md).
-  "rate-limited": { status: 429, text: "Too Many Requests" },
+  // Without a body, as Polar's organization API answers it. The license endpoints never did (docs/POLAR.md).
+  "rate-limited": { headers: { "retry-after": "60" }, status: 429 },
   "server-error": { status: 500, text: "Internal Server Error" },
 };
 
@@ -420,12 +425,14 @@ const server = createServer(async (request, response) => {
   }
   const body = parse(Buffer.concat(chunks).toString());
   const { headers, method, url } = request;
-  const { status, json, text, drop, hold } = await answer(
-    method,
-    url,
-    body,
-    headers
-  );
+  const {
+    status,
+    headers: more,
+    json,
+    text,
+    drop,
+    hold,
+  } = await answer(method, url, body, headers);
   if (options.log) {
     const line = { at: new Date().toISOString(), body, method, status, url };
     appendFileSync(options.log, `${JSON.stringify(line)}\n`);
@@ -439,10 +446,10 @@ const server = createServer(async (request, response) => {
     request.socket.destroy();
     return;
   }
-  response.writeHead(
-    status,
-    json || text ? { "content-type": "application/json" } : {}
-  );
+  response.writeHead(status, {
+    ...(json || text ? { "content-type": "application/json" } : {}),
+    ...more,
+  });
   response.end(json ? JSON.stringify(json) : text);
 });
 for (const signal of ["SIGINT", "SIGTERM"]) {

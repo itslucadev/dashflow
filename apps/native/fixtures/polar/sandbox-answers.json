@@ -547,6 +547,44 @@
       }
     },
     {
+      "name": "validate expired key",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "<ACTIVATION>"
+        }
+      },
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "ResourceNotFound",
+        "detail": "License key has expired."
+      }
+    },
+    {
+      "name": "activate expired key",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "<KEY>",
+          "label": "Test Mac 4"
+        }
+      },
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "NotPermitted",
+        "detail": "License key has expired."
+      }
+    },
+    {
       "name": "validate after re-granting",
       "request": {
         "endpoint": "validate",
@@ -859,10 +897,7 @@
         "detail": [
           {
             "type": "uuid_parsing",
-            "loc": [
-              "body",
-              "activation_id"
-            ],
+            "loc": ["body", "activation_id"],
             "msg": "Input should be a valid UUID, invalid character: found `n` at 0",
             "input": "nope",
             "ctx": {

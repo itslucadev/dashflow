@@ -334,7 +334,7 @@ test "License: a rejected License Key activates again without a second Activatio
   type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000BACK0018"
   tap "license-activate"
   clock data
-  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked", "times": 1}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "expired", "times": 1}
   tap "license-check"
   clock data
   expect text "license-tier" == "Dashflow Free"
