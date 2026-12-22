@@ -60,18 +60,12 @@ pub(super) struct Rep {
 pub(super) type Item = Vec<Rep>;
 
 pub(super) fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64
+    now_ms() / 1000
 }
 
 /// Milliseconds since the epoch. `modified` stamps use it so two edits in one second still order.
 pub(super) fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as i64
+    super::clock::now_ms()
 }
 
 /// True once iCloud sync has been switched on in this database. From then on every local change

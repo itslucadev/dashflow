@@ -1,0 +1,57 @@
+// Runs against a build with the license check on (scripts/e2e.sh): an Official Build that talks to the
+// local Polar stand-in (tools/polar-stand-in.mjs) and reads the test clock the stand-in sets.
+
+test "License: an Official Build without a License Key is Dashflow Free"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect text "license-summary" == "Every feature except the Pro Features, with no time limit."
+  expect state license.unlocked == false
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}
+
+test "Test clock: a clip outlives 29 days and leaves the history after 31"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-CLOCK-OLD"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-CLOCK-OLD"
+  type "settings-search" "DASHFLOW-E2E-CLOCK-NEW"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-CLOCK-NEW"
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 29}
+  reload
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree has "clip-1"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+  reload
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree missing "clip-1"

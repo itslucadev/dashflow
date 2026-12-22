@@ -5,7 +5,7 @@
     "build": "bun exact.mjs mac",
     "dev": "bun exact.mjs mac --run",
     "check-types": "bun exact.mjs contract build app.contract --json",
-    "check": "bun exact.mjs contract build app.contract --json && cargo fmt --all -- --check && cargo clippy --workspace --lib --profile host-dev -- -D warnings",
+    "check": "bun exact.mjs contract build app.contract --json && cargo fmt --all -- --check && cargo clippy --workspace --lib --profile host-dev -- -D warnings && DASHFLOW_TEST_OVERRIDES=1 cargo clippy --workspace --lib --profile host-dev -- -D warnings",
     "test:e2e": "sh scripts/e2e.sh"
   },
   "dependencies": {

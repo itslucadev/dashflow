@@ -1,0 +1,281 @@
+#!/usr/bin/env bun
+// A local stand-in for Polar's public license key endpoints, for the native E2E suite. It replays the
+// answers recorded from Polar's sandbox (fixtures/polar/sandbox-answers.json, docs/POLAR.md) and sets the
+// test clock: the app adds the milliseconds in the clock file to the wall clock.
+//
+//   bun tools/polar-stand-in.mjs --port 47321 --clock <file> [--log <file>]
+//
+// A scenario drives it with POST requests that carry JSON:
+//   /control/reset                                   answers, call log and clock back to the start
+//   /control/answer {"with", "to", "times", "hold", "benefit"}
+//       what an endpoint answers from now on; until then every call succeeds as Dashflow Pro
+//       "with": a key of ANSWERS or FAILURES below, or the name of a recorded answer
+//       "to": "activate", "validate" or "deactivate"; without it, each one that has such an answer
+//       "times": only the next N calls, then success again
+//       "hold": true keeps the answer back until /control/release
+//       "benefit": another benefit ID in a success, such as one Dashflow does not know
+//   /control/release                                 sends every answer held back
+//   /control/clock {"days", "hours", "minutes"}      how far the test clock runs ahead of the wall clock
+//   /control/expect-calls {"count", "to"}            409 with the call log unless exactly that many calls came
+// GET /control/calls returns the call log.
+//
+// Successes keep count as Polar does: each activation of a key gets its own Activation ID, a fourth is
+// refused, and an Activation that was removed (or never made since the reset) is not found.
+import { randomUUID } from "node:crypto";
+import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { parseArgs } from "node:util";
+
+const { values: options } = parseArgs({
+  options: {
+    clock: { type: "string" },
+    log: { type: "string" },
+    port: { default: "47321", type: "string" },
+  },
+});
+if (!options.clock) {
+  throw new Error("--clock <file> is required");
+}
+
+const ENDPOINTS = ["activate", "validate", "deactivate"];
+const ACTIVATION_LIMIT = 3;
+const PREFIX = "/v1/customer-portal/license-keys/";
+const recorded = new Map(
+  JSON.parse(
+    readFileSync(
+      new URL("../fixtures/polar/sandbox-answers.json", import.meta.url),
+      "utf-8"
+    )
+  ).answers.map((entry) => [entry.name, entry])
+);
+
+/** The recorded answer each endpoint gives, by its name in the fixture. */
+const ANSWERS = {
+  // Forbidden.
+  "limit-reached": { activate: "activate limit reached" },
+  "not-found": {
+    activate: "activate unknown key",
+    deactivate: "deactivate removed Activation",
+    validate: "validate unknown key",
+  },
+  // Forbidden on activate, not found on validate.
+  revoked: {
+    activate: "activate revoked key",
+    validate: "validate revoked key",
+  },
+  success: {
+    activate: "activate success Pro",
+    deactivate: "deactivate success",
+    validate: "validate success Pro",
+  },
+  "success-lifetime": {
+    activate: "activate success Lifetime",
+    deactivate: "deactivate success",
+    validate: "validate success Lifetime",
+  },
+};
+
+/** What Polar's fixture cannot hold. `drop` closes the connection without an answer. */
+const FAILURES = {
+  // A 404 without Polar's `error` field (a wrong path or a proxy), which is no verdict on a License Key.
+  "foreign-not-found": { json: { detail: "Not Found" }, status: 404 },
+  malformed: { status: 200, text: '{"id": ' },
+  "no-connection": { drop: true },
+  // Polar's own body is unrecorded (docs/POLAR.md).
+  "rate-limited": { status: 429, text: "Too Many Requests" },
+  "server-error": { status: 500, text: "Internal Server Error" },
+};
+
+/** The recorded name behind `with` for `endpoint`, or undefined. */
+const recordedName = (endpoint, name) => {
+  if (Object.hasOwn(ANSWERS, name)) {
+    return ANSWERS[name][endpoint];
+  }
+  return recorded.get(name)?.request.endpoint === endpoint ? name : undefined;
+};
+
+/** The Activation IDs in use, by License Key. */
+let activations = new Map();
+
+const activationsOf = (key) => {
+  if (!activations.has(key)) {
+    activations.set(key, new Set());
+  }
+  return activations.get(key);
+};
+
+/** A recorded answer as if it were given to this request: its own key, organization, label and Activation. */
+const replay = (name, body, benefit) => {
+  const { status, body: answer } = recorded.get(name);
+  if (!answer) {
+    return { status };
+  }
+  const json = structuredClone(answer);
+  const license = json.license_key ?? json;
+  if (license.key) {
+    license.key = body.key;
+    license.display_key = `****-${`${body.key}`.slice(-6)}`;
+    license.organization_id = body.organization_id;
+    license.benefit_id = benefit ?? license.benefit_id;
+  }
+  if (json.license_key) {
+    json.id = randomUUID();
+    json.label = body.label;
+    activationsOf(body.key).add(json.id);
+  }
+  if (json.activation) {
+    json.activation.id = body.activation_id;
+  }
+  return { json, status };
+};
+
+let script = new Map();
+let calls = [];
+/** Sends the answers held back. */
+let held = [];
+
+/** What the count of Activations makes of a call that would succeed: a recorded refusal, or undefined. */
+const refusal = (endpoint, { key, activation_id }) => {
+  const used = activationsOf(key);
+  if (endpoint === "activate") {
+    return used.size >= ACTIVATION_LIMIT ? "activate limit reached" : undefined;
+  }
+  if (activation_id === undefined || used.has(activation_id)) {
+    return;
+  }
+  return `${endpoint} removed Activation`;
+};
+
+const release = () => {
+  const waiting = held;
+  held = [];
+  for (const send of waiting) {
+    send();
+  }
+};
+
+const reset = () => {
+  release();
+  script = new Map();
+  calls = [];
+  activations = new Map();
+  rmSync(options.clock, { force: true });
+};
+
+const refuse = (error) => ({ json: { error }, status: 400 });
+
+const CONTROLS = {
+  answer({ with: name, to, times = Number.POSITIVE_INFINITY, ...how }) {
+    const endpoints = ENDPOINTS.filter(
+      (e) =>
+        (to === undefined || to === e) &&
+        (Object.hasOwn(FAILURES, name) || recordedName(e, name))
+    );
+    if (endpoints.length === 0) {
+      const names = [...Object.keys(ANSWERS), ...Object.keys(FAILURES)];
+      return refuse(`no such answer; with: ${names.join(", ")}`);
+    }
+    for (const endpoint of endpoints) {
+      script.set(endpoint, { name, times, ...how });
+    }
+    return { status: 204 };
+  },
+  clock({ days = 0, hours = 0, minutes = 0 }) {
+    const ahead = ((days * 24 + hours) * 60 + minutes) * 60_000;
+    if (!Number.isSafeInteger(ahead)) {
+      return refuse("days, hours and minutes are numbers");
+    }
+    writeFileSync(options.clock, `${ahead}`);
+    return { status: 204 };
+  },
+  "expect-calls"({ count, to }) {
+    const seen = calls.filter((c) => to === undefined || c.endpoint === to);
+    return seen.length === count
+      ? { status: 204 }
+      : { json: { calls, expected: count, got: seen.length }, status: 409 };
+  },
+  release() {
+    release();
+    return { status: 204 };
+  },
+  reset() {
+    reset();
+    return { status: 204 };
+  },
+};
+
+const answer = (method, path, body) => {
+  if (path === "/control/calls" && method === "GET") {
+    return { json: calls, status: 200 };
+  }
+  const control = path.startsWith("/control/") && path.slice(9);
+  if (control && method === "POST" && Object.hasOwn(CONTROLS, control)) {
+    return CONTROLS[control](body);
+  }
+  const endpoint = path.startsWith(PREFIX) && path.slice(PREFIX.length);
+  if (method !== "POST" || !ENDPOINTS.includes(endpoint)) {
+    // A request the app should never make counts as a call, so `expect-calls` sees it.
+    if (!control) {
+      calls.push({ body, endpoint: `${method} ${path}` });
+    }
+    return { json: { detail: "Not Found" }, status: 404 };
+  }
+  const { name, times, benefit, hold } = script.get(endpoint) ?? {
+    name: "success",
+  };
+  if (times === 1) {
+    script.delete(endpoint);
+  } else if (times) {
+    script.get(endpoint).times = times - 1;
+  }
+  let given = recordedName(endpoint, name);
+  if (name.startsWith("success")) {
+    given = refusal(endpoint, body) ?? given;
+  }
+  calls.push({ answer: given ?? name, body, endpoint });
+  const reply = FAILURES[name] ?? replay(given, body, benefit);
+  if (endpoint === "deactivate" && reply.status === 204) {
+    activationsOf(body.key).delete(body.activation_id);
+  }
+  return { ...reply, hold };
+};
+
+const parse = (text) => {
+  try {
+    return JSON.parse(text || "{}");
+  } catch {
+    return {};
+  }
+};
+
+const server = createServer(async (request, response) => {
+  const chunks = [];
+  for await (const chunk of request) {
+    chunks.push(chunk);
+  }
+  const body = parse(Buffer.concat(chunks).toString());
+  const { method, url } = request;
+  const { status, json, text, drop, hold } = answer(method, url, body);
+  if (options.log) {
+    const line = { at: new Date().toISOString(), body, method, status, url };
+    appendFileSync(options.log, `${JSON.stringify(line)}\n`);
+  }
+  if (hold) {
+    const { promise, resolve } = Promise.withResolvers();
+    held.push(resolve);
+    await promise;
+  }
+  if (drop) {
+    request.socket.destroy();
+    return;
+  }
+  response.writeHead(
+    status,
+    json || text ? { "content-type": "application/json" } : {}
+  );
+  response.end(json ? JSON.stringify(json) : text);
+});
+reset();
+server.listen(Number(options.port), "127.0.0.1", () =>
+  console.log(`Polar stand-in at http://127.0.0.1:${options.port}`)
+);

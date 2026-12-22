@@ -14,7 +14,7 @@ EXACT_FEEDBACK=0 bun .exact/artifacts/fixes/review.mjs
 
 Expected: Contract compiles, Rust formatting and Clippy pass; four authored native E2E scenarios pass. The additional native review produces `fixes/review.json` with `result: passed`, and screenshots in `.exact/artifacts/`. The review script is a saved operational artifact, alongside its JSON report. It uses Exact's native session API and the real global-shortcuts binding. No browser, simulated app catalog, synthetic history or fake window inventory is used by the shipping Rust services.
 
-The clipboard scenarios replace the system clipboard with test strings. During this run all original pasteboard items and representations were saved to a private temporary file and restored using `.exact/artifacts/preserve-clipboard.swift`. For a repeat, save with `save /tmp/dashflow-clipboard-backup.json`, then restore with `restore /tmp/dashflow-clipboard-backup.json` using that Swift script.
+The clipboard scenarios replace the system clipboard with test strings; `test:e2e` saves and restores it by itself. During this first run all original pasteboard items and representations were saved to a private temporary file and restored using `.exact/artifacts/preserve-clipboard.swift`. For a repeat, save with `save /tmp/dashflow-clipboard-backup.json`, then restore with `restore /tmp/dashflow-clipboard-backup.json` using that Swift script.
 
 ## Observable workflows
 
@@ -133,3 +133,38 @@ Never commit a real Raycast export.
 ## Clipboard privacy
 
 From `apps/native`: `bun exact.mjs mac && bun ../../captures/parity/2026-11-30-privacy/review.mjs`. It drives the Privacy switches and Excluded Applications (including the macOS open panel) with real copies, and checks screen-sharing exclusion against `screencapture` and the window server's sharing state. Results, video and what stays unverified: `captures/parity/2026-11-30-privacy/RESULTS.md`.
+
+## Licensing
+
+From `apps/native`:
+
+```sh
+EXACT_FEEDBACK=0 bun run check
+EXACT_FEEDBACK=0 bun run test:e2e          # both builds
+sh scripts/e2e.sh self-built               # one of them
+sh scripts/e2e.sh official
+```
+
+`scripts/e2e.sh` runs the app twice: as a Self-Built Version (every scenario but the license ones, log `.exact/artifacts/e2e.log`) and as an Official Build (`license.test.contract`, log `.exact/artifacts/e2e-official.log`), each in its own target directory. It saves the pasteboard first and restores it afterwards. Name a new test file in the script, or it does not run. Plain `bun exact.mjs test macos` runs every file on one build and fails the other build's scenarios.
+
+| Setting | Read | Release build |
+| --- | --- | --- |
+| `DASHFLOW_LICENSE_CHECK=1`: the license check, off by default | at compile time | works |
+| `DASHFLOW_TEST_OVERRIDES=1`: compiles the two overrides below, off by default | at compile time | refuses to build |
+| `DASHFLOW_POLAR_URL`: another Polar server, such as the sandbox in `docs/POLAR.md` | at compile time, because Exact fixes network grants in the build | does not exist |
+| `DASHFLOW_TEST_CLOCK`: a file with the milliseconds the clock runs ahead | on every read of `clock::now_ms` | does not exist |
+
+A release build is one with `EXACT_UPDATE_TRUST=production`, which Exact's `--distribution` sets. `debug_assertions` cannot tell the two apart: Exact replaces the app's `host-dev` profile with its own, which inherits `release`.
+
+Exact does not count these compile-time settings as build inputs. Changing one in the same target directory can drive the previous build, so give each combination its own `CARGO_TARGET_DIR`, as the script does.
+
+`tools/polar-stand-in.mjs` replays the recorded sandbox answers at `http://127.0.0.1:47321`. A scenario controls it with `request` steps; the header of that file lists them:
+
+```
+request POST "http://127.0.0.1:47321/control/reset"
+request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "server-error", "times": 1}
+request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
+request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 1}
+```
+
+The stand-in outlives a scenario, so start each one with `reset`. The test clock moves the dates Dashflow reads, not Exact's timers; those follow `clock +N`. The requests of the last run are in `.exact/artifacts/polar-stand-in.jsonl`.

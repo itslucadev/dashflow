@@ -1,0 +1,23 @@
+// Runs against a build without the license check (scripts/e2e.sh): a Self-Built Version.
+
+test "License: a Self-Built Version has everything unlocked and never asks Polar"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Self-Built Version"
+  expect text "license-summary" == "All Pro Features are unlocked."
+  expect state license.unlocked == true
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Self-Built Version"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}

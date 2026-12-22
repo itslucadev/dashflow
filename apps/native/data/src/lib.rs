@@ -8,6 +8,8 @@ mod characters;
 #[cfg(target_os = "macos")]
 mod clipboard;
 #[cfg(target_os = "macos")]
+mod clock;
+#[cfg(target_os = "macos")]
 mod cloud_sync;
 #[cfg(target_os = "macos")]
 mod code;
@@ -27,6 +29,7 @@ mod images;
 mod keycast;
 #[cfg(target_os = "macos")]
 mod keygate;
+mod license;
 #[cfg(target_os = "macos")]
 mod links;
 mod local;
@@ -181,8 +184,16 @@ fn catalog_grid(
 
 impl DataSource for Dashflow {
     fn grants(&self) -> &str {
-        // `doc:/` covers the files picked for a backup or a Raycast export.
-        "device.global-shortcuts\ndevice.cloudkit\ndevice.icloud-kv\nfs.read doc:/\nfs.write doc:/"
+        static GRANTS: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+            // `doc:/` covers the files picked for a backup or a Raycast export.
+            let mut grants = "device.global-shortcuts\ndevice.cloudkit\ndevice.icloud-kv\nfs.read doc:/\nfs.write doc:/".to_string();
+            for grant in license::grants() {
+                grants.push('\n');
+                grants.push_str(&grant);
+            }
+            grants
+        });
+        &GRANTS
     }
 
     fn native(&self) -> Option<exact_runner::Native> {
@@ -549,6 +560,7 @@ impl DataSource for Dashflow {
                     .copy(text(args, 0)?)
                     .and_then(|_| self.native.paste_previous()),
             ),
+            "licenseStatus" => license::status(),
             "restoreTarget" => {
                 #[cfg(target_os = "macos")]
                 let result = self.native.restore();
