@@ -144,7 +144,7 @@ test "History limit: the Pro marker leads to the License tab, and unlocking show
   clock data
   expect tree has "clip-1"
 
-test "History limit: a backup made in Dashflow Free contains the hidden clips"
+test "History limit: a backup made in Dashflow Free contains the hidden clips, and a hidden clip is no duplicate"
   request POST "http://127.0.0.1:47321/control/reset"
   tap "tray"
   tap "tray-settings"
@@ -157,6 +157,16 @@ test "History limit: a backup made in Dashflow Free contains the hidden clips"
   clock data
   expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-SAVED"
   request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  // The same content again is a new clip, because the first one is hidden; the next time it is a duplicate.
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-SAVED"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.length == 1
   type "settings-search" "DASHFLOW-E2E-LIMIT-RECENT"
   type "settings-search" key "Meta+a"
   type "settings-search" key "Meta+c"
@@ -174,7 +184,7 @@ test "History limit: a backup made in Dashflow Free contains the hidden clips"
   tap "choose-backup"
   pick "backup-open" ".exact/artifacts/license/history.dashflow"
   clock data
-  expect state backupClips == 2
+  expect state backupClips == 3
 
 test "History limit: the retention setting keeps applying to hidden clips"
   request POST "http://127.0.0.1:47321/control/reset"

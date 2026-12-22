@@ -237,27 +237,57 @@ fn migrate(db: &Connection) -> Result<(), String> {
            captured INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, fingerprint BLOB);"
     ))
     .map_err(|e| e.to_string())?;
-    // Clippy's built-in pinboards exist once. A built-in the user deleted must stay deleted, so
-    // the four extras are only seeded into an empty table; the Clipboard board always exists.
+    // A Default Pinboard the user deleted must stay deleted, so the four extras are only seeded into
+    // an empty table; the Clipboard board always exists.
     let count: i64 = db
         .query_row("SELECT COUNT(*) FROM boards", [], |r| r.get(0))
         .map_err(|e| e.to_string())?;
-    if count == 0 {
-        db.execute_batch(
-            "INSERT INTO boards(id,name,color) VALUES('clipboard','Clipboard','blue'),
-             ('links','Useful Links','cyan'),('notes','Important Notes','yellow'),
-             ('emails','Email Templates','mint'),('code','Code Snippets','purple');",
-        )
-        .map_err(|e| e.to_string())?;
+    let seeds = if count == 0 {
+        &DEFAULT_BOARDS[..]
     } else {
+        &DEFAULT_BOARDS[..1]
+    };
+    for (id, name, color) in seeds {
         db.execute(
-            "INSERT OR IGNORE INTO boards(id,name,color) VALUES('clipboard','Clipboard','blue')",
-            [],
+            "INSERT OR IGNORE INTO boards(id,name,color) VALUES(?1,?2,?3)",
+            [id, name, color],
         )
         .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
+
+/// The Default Pinboards: id, first name, first color. The id is what makes a pinboard a default one, also
+/// after a rename or recolor; every other id is a Custom Pinboard. `clipboard` is the history itself:
+/// always there, and nothing is pinned to it.
+const DEFAULT_BOARDS: [(&str, &str, &str); 5] = [
+    ("clipboard", "Clipboard", "blue"),
+    ("links", "Useful Links", "cyan"),
+    ("notes", "Important Notes", "yellow"),
+    ("emails", "Email Templates", "mint"),
+    ("code", "Code Snippets", "purple"),
+];
+
+/// A Default Pinboard's place among them, `None` for a Custom Pinboard.
+fn default_board(id: &str) -> Option<usize> {
+    DEFAULT_BOARDS.iter().position(|(known, ..)| *known == id)
+}
+
+/// Custom Pinboards are read-only in Dashflow Free: their clips can be seen, searched, copied, pasted and
+/// deleted. Everything a person changes about a pinboard or its pins asks here first. Imports do not, so
+/// that they lose nothing.
+fn board_locked(id: &str) -> bool {
+    default_board(id).is_none() && !super::license::unlocked()
+}
+
+fn require_editable(board: &str) -> Result<(), String> {
+    if board_locked(board) {
+        return Err(LOCKED_BOARD.into());
+    }
+    Ok(())
+}
+
+const LOCKED_BOARD: &str = "Custom Pinboards need Dashflow Pro.";
 
 /// Clippy's pinboard palette, plus the extra hues its built-in boards use.
 const BOARD_COLORS: [(&str, &str); 11] = [
@@ -286,13 +316,9 @@ fn board_hex(color: &str) -> &'static str {
 
 /// What a board without a stored color shows: its built-in hue, else the cycle by position.
 fn default_color(id: &str, position: usize) -> &'static str {
-    match id {
-        "clipboard" => "blue",
-        "links" => "cyan",
-        "notes" => "yellow",
-        "emails" => "mint",
-        "code" => "purple",
-        _ => NEW_BOARD_COLORS[position % NEW_BOARD_COLORS.len()],
+    match default_board(id) {
+        Some(index) => DEFAULT_BOARDS[index].2,
+        None => NEW_BOARD_COLORS[position % NEW_BOARD_COLORS.len()],
     }
 }
 
@@ -1166,20 +1192,82 @@ pub(super) fn board_named(db: &Connection, name: &str, color: &str) -> Result<St
     if let Some(id) = found {
         return Ok(id);
     }
-    let id = format!(
+    let id = new_board_id();
+    insert_board(db, &id, name, color)?;
+    Ok(id)
+}
+
+fn new_board_id() -> String {
+    format!(
         "board-{}",
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos()
-    );
+    )
+}
+
+/// Creates a pinboard and queues it for iCloud, inside the caller's transaction.
+fn insert_board(db: &Connection, id: &str, name: &str, color: &str) -> Result<(), String> {
     db.execute(
         "INSERT INTO boards(id,name,color,modified) VALUES(?1,?2,?3,?4)",
-        params![id, name, color, now_ms()],
+        params![id, free_board_name(db, name, id)?, color, now_ms()],
     )
     .map_err(|e| e.to_string())?;
-    queue_change(db, &id, "Board", "save")?;
-    Ok(id)
+    queue_change(db, id, "Board", "save")
+}
+
+/// `wanted`, with a number behind it if another pinboard than `id` has that name, ignoring case.
+pub(super) fn free_board_name(db: &Connection, wanted: &str, id: &str) -> Result<String, String> {
+    let mut name = wanted.to_string();
+    let mut n = 2;
+    while name_taken(db, &name, id)? {
+        name = format!("{wanted} {n}");
+        n += 1;
+    }
+    Ok(name)
+}
+
+fn name_taken(db: &Connection, name: &str, except: &str) -> Result<bool, String> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM boards WHERE lower(name)=lower(?1) AND id<>?2)",
+        params![name, except],
+        |r| r.get(0),
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// The local id of a pinboard from a backup: the one with its id, else for a Custom Pinboard the one with
+/// its name, else a new one. That keeps its id, so a deleted Default Pinboard comes back as one. Also
+/// whether it is new.
+pub(super) fn import_board(
+    db: &Connection,
+    id: &str,
+    name: &str,
+    color: &str,
+) -> Result<(String, bool), String> {
+    let exists: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM boards WHERE id=?1)",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    if exists {
+        return Ok((id.into(), false));
+    }
+    // The id becomes an iCloud record name, so from a file only the known forms are taken.
+    let own = id
+        .strip_prefix("board-")
+        .is_some_and(|n| (1..=32).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()));
+    if default_board(id).is_none() {
+        let known = name_taken(db, name, "")?;
+        if known || !own {
+            return Ok((board_named(db, name, color)?, !known));
+        }
+    }
+    insert_board(db, id, name, color)?;
+    Ok((id.into(), true))
 }
 
 /// Pins `clip` to `board`.
@@ -1190,6 +1278,12 @@ pub(super) fn pin(db: &Connection, clip: i64, board: &str) -> Result<(), String>
     )
     .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// Pins a clip that was here before an import, so iCloud sends it again.
+pub(super) fn pin_stored(db: &Connection, clip: i64, board: &str) -> Result<(), String> {
+    pin(db, clip, board)?;
+    touch_clips(db, "id=?1", &[&clip])
 }
 
 /// Opens (and creates or migrates) the clipboard database in `dir`.
@@ -1318,10 +1412,17 @@ impl Clipboard {
             .map(|p| images::app_icon(std::path::Path::new(&p.to_string())))
             .unwrap_or_default();
         let db = self.db()?;
-        let last: Option<i64> = db
-            .query_row("SELECT MAX(id) FROM clips", [], |r| r.get(0))
+        // A copy of the newest clip adds nothing, unless the history hides that clip.
+        let last: Option<(i64, i64)> = db
+            .query_row(
+                "SELECT id,captured FROM clips ORDER BY id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
             .map_err(|e| e.to_string())?;
-        if let Some(last) = last
+        if let Some((last, last_captured)) = last
+            && last_captured > history_start()
             && same_payload(&stored_items(db, last)?, &items)
         {
             return Ok(());
@@ -1693,9 +1794,13 @@ impl Clipboard {
                 ))
             })
             .map_err(|e| e.to_string())?;
+        let mut rows = rows
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        // A restored Default Pinboard returns to its place; Custom Pinboards follow by age.
+        rows.sort_by_key(|(id, ..)| default_board(id).unwrap_or(DEFAULT_BOARDS.len()));
         let mut list = Vec::new();
-        for (position, row) in rows.enumerate() {
-            let (id, name, color) = row.map_err(|e| e.to_string())?;
+        for (position, (id, name, color)) in rows.into_iter().enumerate() {
             let color = if BOARD_COLORS.iter().any(|(known, _)| *known == color) {
                 color
             } else {
@@ -1706,54 +1811,53 @@ impl Clipboard {
                 Value::str(&name),
                 Value::str(&color),
                 Value::str(board_hex(&color)),
+                Value::Bool(default_board(&id).is_some()),
+                Value::Bool(board_locked(&id)),
             ]));
         }
         Ok(Value::list(list))
     }
 
-    /// Clippy's `canAddPinboard`/rename rule: the trimmed name is non-empty and no other pinboard
-    /// has it, ignoring case. The unique index only catches exact matches.
-    fn name_taken(db: &Connection, name: &str, except: &str) -> Result<bool, String> {
-        db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM boards WHERE lower(name)=lower(?1) AND id<>?2)",
-            params![name, except],
-            |r| r.get(0),
-        )
-        .map_err(|e| e.to_string())
-    }
-
+    /// Clippy's `canAddPinboard`: the trimmed name is non-empty and no other pinboard has it, ignoring
+    /// case. The unique index only catches exact matches.
     pub fn add_board(&mut self, name: &str) -> Result<(), String> {
+        let id = new_board_id();
+        require_editable(&id)?;
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 60 {
             return Err("Choose a name between 1 and 60 characters.".into());
         }
         let db = self.db()?;
-        if Self::name_taken(db, name, "")? {
+        if name_taken(db, name, "")? {
             return Err(DUPLICATE_BOARD.into());
         }
         let count: i64 = db
             .query_row("SELECT COUNT(*) FROM boards", [], |r| r.get(0))
             .map_err(|e| e.to_string())?;
-        let id = format!(
-            "board-{}",
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos()
-        );
+        let color = NEW_BOARD_COLORS[count as usize % NEW_BOARD_COLORS.len()];
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
-        transaction
-            .execute(
-                "INSERT INTO boards(id,name,color,modified) VALUES(?1,?2,?3,?4)",
-                params![
-                    id,
-                    name,
-                    NEW_BOARD_COLORS[count as usize % NEW_BOARD_COLORS.len()],
-                    now_ms()
-                ],
-            )
-            .map_err(|_| DUPLICATE_BOARD.to_string())?;
-        queue_change(&transaction, &id, "Board", "save")?;
+        insert_board(&transaction, &id, name, color)?;
+        transaction.commit().map_err(|e| e.to_string())?;
+        super::cloud_sync::local_changed();
+        Ok(())
+    }
+
+    /// Brings back every Default Pinboard the user deleted, empty and with its first name and color.
+    pub fn restore_boards(&mut self) -> Result<(), String> {
+        let db = self.db()?;
+        let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
+        for (id, name, color) in DEFAULT_BOARDS {
+            let exists: bool = transaction
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM boards WHERE id=?1)",
+                    [id],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+            if !exists {
+                insert_board(&transaction, id, name, color)?;
+            }
+        }
         transaction.commit().map_err(|e| e.to_string())?;
         super::cloud_sync::local_changed();
         Ok(())
@@ -1762,6 +1866,7 @@ impl Clipboard {
     /// Clippy's `renamePinboard`: an empty name is ignored, any pinboard (Clipboard too) can be
     /// renamed. Clippy's in-memory store never meets a duplicate; here it is an error to show.
     pub fn rename_board(&mut self, id: &str, name: &str) -> Result<(), String> {
+        require_editable(id)?;
         let name = name.trim();
         if name.is_empty() {
             return Ok(());
@@ -1770,7 +1875,7 @@ impl Clipboard {
             return Err("Choose a name between 1 and 60 characters.".into());
         }
         let db = self.db()?;
-        if Self::name_taken(db, name, id)? {
+        if name_taken(db, name, id)? {
             return Err(DUPLICATE_BOARD.into());
         }
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
@@ -1792,6 +1897,7 @@ impl Clipboard {
         if id == "clipboard" {
             return Err("The Clipboard pinboard can't be deleted.".into());
         }
+        require_editable(id)?;
         let db = self.db()?;
         let transaction = db.unchecked_transaction().map_err(|e| e.to_string())?;
         // The clips that lose this pin are saved again, so their `boards` list follows.
@@ -1813,6 +1919,7 @@ impl Clipboard {
     }
 
     pub fn board_color(&mut self, id: &str, color: &str) -> Result<(), String> {
+        require_editable(id)?;
         if !BOARD_COLORS.iter().any(|(name, _)| *name == color) {
             return Err("Choose one of the listed colors.".into());
         }
@@ -1835,6 +1942,7 @@ impl Clipboard {
         if board == "clipboard" {
             return Err("Choose a pinboard.".into());
         }
+        require_editable(board)?;
         let id: i64 = id
             .parse()
             .map_err(|_| "This clipboard entry was removed.".to_string())?;
@@ -2071,19 +2179,19 @@ impl Clipboard {
     }
 }
 
-/// Whether a clip with this capture time, kind and text is stored, so an import skips it and
-/// importing twice adds nothing.
-pub(super) fn holds(
+/// The clip with this capture time, kind and text, which an import skips, so importing twice adds nothing.
+pub(super) fn stored(
     db: &Connection,
     captured: i64,
     kind: &str,
     text: &str,
-) -> Result<bool, String> {
+) -> Result<Option<i64>, String> {
     db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM clips WHERE captured=?1 AND kind=?2 AND text=?3)",
+        "SELECT id FROM clips WHERE captured=?1 AND kind=?2 AND text=?3 LIMIT 1",
         params![captured, kind, text],
         |r| r.get(0),
     )
+    .optional()
     .map_err(|e| e.to_string())
 }
 
@@ -2160,7 +2268,7 @@ pub(super) fn import_raycast(
         let items = vec![vec![rep]];
         let entry = describe(&items);
         let captured = clip.created / 1000;
-        if holds(&transaction, captured, entry.kind, &entry.text)? {
+        if stored(&transaction, captured, entry.kind, &entry.text)?.is_some() {
             continue;
         }
         let row = Row {

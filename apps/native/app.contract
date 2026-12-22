@@ -339,11 +339,14 @@ shape Told
 shape Time
   epochAtZero: number
   utcOffset: number
+// `builtin`: a Default Pinboard. `locked`: a Custom Pinboard in Dashflow Free, which is read-only.
 shape Board
   id: string
   name: string
   color: string
   hex: string
+  builtin: bool
+  locked: bool
 shape InspectRow
   label: string
   value: string
@@ -936,6 +939,8 @@ component Dashflow
   state clipSelected = 0
   state boardName = ""
   state addingBoard = false
+  // Add Pinboard was pressed in Dashflow Free, which has no Custom Pinboards.
+  state addingLocked = false
   state clipHover = -1
   state renamingBoard = ""
   state renameName = ""
@@ -994,7 +999,7 @@ component Dashflow
   // when it moves, not on every poll. It is also read again when the Pro Features unlock or lock.
   resource pasteboard = pasteboardChange() when clipboardEnabled as shape number else empty()
   resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention, ignoreConfidential, ignoreTransient, linkPreviews, pasteboard, license.unlocked) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="", hidden=false)
-  resource boards = clipboardBoards() when clipboardEnabled as shape Board[] else empty()
+  resource boards = clipboardBoards(license.unlocked) when clipboardEnabled as shape Board[] else empty()
   // Paste needs Accessibility access; asked again while the shelf is open so the banner follows the grant.
   resource denied = accessibilityDenied() when clipboardEnabled and mode == "clipboard" and opened as shape bool else empty()
   // Every stored pasteboard representation of the clip being inspected (Clippy's Inspect Clipboard Data).
@@ -1024,14 +1029,15 @@ component Dashflow
   mutation restored as shape Reply
   mutation faded as shape Reply
   mutation utility as shape Reply
-  mutation clipAction as shape Reply refreshes clips
+  mutation clipAction as shape Reply refreshes clips then afterClipAction
   mutation windowActed as shape Reply refreshes catalog
   mutation loginChanged as shape LoginItemStatus
   mutation pasted as shape Reply then afterPaste
   mutation addedBoard as shape Reply refreshes boards then afterBoard
   mutation boardEdited as shape Reply refreshes boards then afterBoardEdit
   mutation boardRemoved as shape Reply refreshes boards then afterBoardRemoved
-  mutation boardColored as shape Reply refreshes boards
+  mutation boardColored as shape Reply refreshes boards then afterBoardColor
+  mutation boardsRestored as shape Reply refreshes boards then afterBoardsRestored
   mutation purged as shape PurgeResult then afterPurge
   mutation appChooser as shape Reply
   mutation polarOpened as shape Reply
@@ -1252,6 +1258,13 @@ component Dashflow
   derive clipChrome = clipBanners == 0 ? 0 : round((clipBanners * 34 + (clipBanners - 1) * 6) * ui) + clipGap
   derive clipEmptyKind = cards.length > 0 ? "" : (board == "clipboard" and clipQuery.trim() == "") ? "history" : clipQuery.trim() != "" ? "search" : "pinboard"
   derive boardTitle = match first(boards.filter(b => b.id == board)) { case some(b) => b.name, case none => "Pinboard" }
+  derive boardLocked = boards.filter(b => b.id == board and b.locked).length > 0
+  derive aimedLocked = boards.filter(b => b.id == aimedBoard and b.locked).length > 0
+  // What the Pro marker beside the pinboards says, "" for none.
+  derive boardsPro = (addingLocked and not license.unlocked) ? "More pinboards" : boardLocked ? "Read-only pinboard" : ""
+  // There are five Default Pinboards.
+  derive boardsMissing = boards.length > 0 and boards.filter(b => b.builtin).length < 5
+  derive boardsOffer = boardsMissing and addingLocked and not license.unlocked
   derive pinnedHere = match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(board), case none => false }
   action sampleClipboard
     refresh pasteboard
@@ -1548,10 +1561,12 @@ component Dashflow
     boardError = ""
     inspecting = ""
     addingBoard = false
+    addingLocked = false
     pasteFailed = false
     aimedClip = ""
     aimedBoard = ""
     refresh clips
+    refresh boards
     refresh denied
     send target = rememberTarget()
     if icloudSync
@@ -2062,6 +2077,13 @@ component Dashflow
         send clipAction = togglePin(c.id, id)
       case none
         clipSelected = 0
+  // Why a pinboard or its pins stayed as they were. The view asks again: it was behind the service.
+  action boardRefused(error: string)
+    boardError = error
+    if error != ""
+      refresh boards
+  action afterClipAction
+    boardRefused(match clipAction { case some(r) => r.error, case none => "" })
   // Deletes the card the context menu opened on, through the same store path as retention and sync,
   // so its pins go and the deletion reaches iCloud. The selection stays at the same place.
   action deleteSelected
@@ -2088,6 +2110,7 @@ component Dashflow
     board = id
     clipSelected = 0
     boardError = ""
+    addingLocked = false
   action aimBoard(id: string)
     aimedBoard = id
   action beginRename
@@ -2132,9 +2155,18 @@ component Dashflow
         clipSelected = 0
       aimedBoard = ""
       refresh clips
+    else
+      boardRefused(match boardRemoved { case some(r) => r.error, case none => "" })
   action colorBoard(color: string)
     if aimedBoard != ""
       send boardColored = boardColor(aimedBoard, color)
+  action afterBoardColor
+    boardRefused(match boardColored { case some(r) => r.error, case none => "" })
+  action restoreBoards
+    if not pending(boardsRestored)
+      send boardsRestored = restoreBoards()
+  action afterBoardsRestored
+    boardRefused(match boardsRestored { case some(r) => r.error, case none => "" })
   action editBoard(v: string)
     boardName = v
     boardError = ""
@@ -2162,7 +2194,9 @@ component Dashflow
     boardError = ""
     focus("clip-search")
   action newBoard
-    if addingBoard
+    if not license.unlocked
+      addingLocked = not addingLocked
+    else if addingBoard
       cancelNewBoard()
     else
       addingBoard = true
@@ -3057,6 +3091,18 @@ component Dashflow
             else
               button press=newBoard aria-label="Add Pinboard" testId="add-pinboard" border="none" background-color="transparent" width=round(28 * ui) height=round(28 * ui)
                 image "symbol:add" width=round(14 * ui) height=round(14 * ui)
+            if boardsPro != "" and not clipSide
+              ProMarker(control="boards-pro", note=boardsPro, open=openLicense, scale=ui)
+            if boardsOffer and not clipSide
+              button press=restoreBoards testId="restore-boards-offer" appearance="none" border="none" background-color="transparent" flex-shrink=0 height=round(30 * ui) padding=`0px ${round(4 * ui)}px`
+                text "Restore Default Pinboards" font-size=round(12 * ui) color="-exact-secondary-label" white-space="nowrap"
+          // The side layouts are as narrow as a card, so there both go below the pinboards.
+          if boardsPro != "" and clipSide
+            column flex-shrink=0 align-items="center" gap=round(4 * ui)
+              ProMarker(control="boards-pro", note=boardsPro, open=openLicense, scale=ui)
+              if boardsOffer
+                button press=restoreBoards testId="restore-boards-offer" appearance="none" border="none" background-color="transparent" height=round(24 * ui) padding=0
+                  text "Restore Default Pinboards" font-size=round(12 * ui) color="-exact-secondary-label" white-space="nowrap"
           if boardError != ""
             text boardError font-size=round(12 * ui) color="-exact-system-red" testId="board-error"
           if clips.notice != ""
@@ -3155,7 +3201,7 @@ component Dashflow
               button popovertarget="pin-menu" testId="pin-clip"
                 text "Pin to Pinboard"
             else
-              button press=pinSelected(board) testId="pin-clip" popovertarget="clippy-card-menu" popovertargetaction="hide"
+              button press=pinSelected(board) testId="pin-clip" disabled=boardLocked popovertarget="clippy-card-menu" popovertargetaction="hide"
                 text (pinnedHere ? `Remove from ${boardTitle}` : `Pin to ${boardTitle}`)
             hr
             button press=inspectSelected testId="inspect-clip" popovertarget="clippy-card-menu" popovertargetaction="hide"
@@ -3165,16 +3211,28 @@ component Dashflow
               text "Delete"
           column id="pin-menu" popover="auto" role="menu" aria-label="Pin to pinboard" position-area="right span-bottom"
             for b in boards.filter(b => b.id != "clipboard") key=b.id
-              button press=pinSelected(b.id) role="menuitemcheckbox" aria-checked=(match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(b.id), case none => false }) testId=`pin-${b.id}` popovertarget="clippy-card-menu" popovertargetaction="hide"
+              button press=pinSelected(b.id) role="menuitemcheckbox" aria-checked=(match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(b.id), case none => false }) testId=`pin-${b.id}` disabled=b.locked popovertarget="clippy-card-menu" popovertargetaction="hide"
                 text b.name
+            if boards.filter(b => b.locked).length > 0
+              hr
+              button press=openLicense testId="pin-menu-pro" popovertarget="clippy-card-menu" popovertargetaction="hide"
+                text "Unlock Custom Pinboards with Pro…"
           column id="board-menu" testId="board-menu" popover="auto" role="menu"
-            button press=beginRename testId="rename-board-item" popovertarget="board-menu" popovertargetaction="hide"
+            button press=beginRename testId="rename-board-item" disabled=aimedLocked popovertarget="board-menu" popovertargetaction="hide"
               text "Rename"
-            button popovertarget="board-color-menu" testId="color-board" disabled=(aimedBoard == "clipboard")
+            button popovertarget="board-color-menu" testId="color-board" disabled=(aimedBoard == "clipboard" or aimedLocked)
               text "Color"
             hr
-            button press=deleteAimedBoard testId="delete-board" destructive=true disabled=(aimedBoard == "clipboard") popovertarget="board-menu" popovertargetaction="hide"
+            button press=deleteAimedBoard testId="delete-board" destructive=true disabled=(aimedBoard == "clipboard" or aimedLocked) popovertarget="board-menu" popovertargetaction="hide"
               text "Delete"
+            if aimedLocked
+              hr
+              button press=openLicense testId="board-menu-pro" popovertarget="board-menu" popovertargetaction="hide"
+                text "Unlock Custom Pinboards with Pro…"
+            if boardsMissing
+              hr
+              button press=restoreBoards testId="restore-boards" popovertarget="board-menu" popovertargetaction="hide"
+                text "Restore Default Pinboards"
           column id="board-color-menu" popover="auto" role="menu" aria-label="Pinboard color"
             for name in ["red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"] key=name
               button press=colorBoard(name) role="menuitemradio" aria-checked=(match first(boards.filter(b => b.id == aimedBoard)) { case some(b) => b.color == name, case none => false }) testId=`color-${name}` popovertarget="board-color-menu" popovertargetaction="hide"
