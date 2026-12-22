@@ -10,7 +10,7 @@ Dashflow has no server or accounts, and Polar's public customer portal endpoints
 ## Consequences
 
 - A License Key allows three Activations. Customers remove a Mac in the app or in the Polar customer portal.
-- The app validates in the background at every start and every 24 hours, because it runs all day. It never delays the start.
+- The app validates in the background at every start and every 24 hours, because it runs all day. It never delays the start. After a check without a verdict it tries again after an hour, and it keeps checking a rejected key, so a recovered payment brings Pro back by itself.
 - A network error never locks anything by itself. Dashflow Pro has 30 days of Offline Grace; Lifetime works offline without limit. A clear "invalid" from Polar switches to Dashflow Free.
 - Pro and Lifetime need separate Polar benefits, so the app can tell them apart by `benefit_id` and apply the right offline rule.
 - No Polar access token may ever ship in the app or its source.

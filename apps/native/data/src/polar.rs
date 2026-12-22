@@ -20,6 +20,14 @@ pub fn activate(key: &str, label: &str) -> Request {
     call("activate", json!({ "key": key, "label": label }))
 }
 
+/// Asks whether Polar still accepts `key` on the Mac with this Activation.
+pub fn validate(key: &str, activation: &str) -> Request {
+    call(
+        "validate",
+        json!({ "key": key, "activation_id": activation }),
+    )
+}
+
 /// Releases an Activation.
 pub fn deactivate(key: &str, activation: &str) -> Request {
     call(

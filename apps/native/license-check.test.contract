@@ -1,0 +1,384 @@
+// Runs against an Official Build beside the Polar stand-in (scripts/e2e.sh): how the license changes over
+// time. The stand-in's clock moves the dates Dashflow reads, `clock +N` its timers.
+
+test "License: a check runs at start, every 24 hours and on Check Now"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect tree missing "license-check"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000CHEK0011"
+  tap "license-activate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect text "license-last-check" == "Just now"
+  expect tree missing "license-offline"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 0}
+  type "tinycast-settings" key "Escape"
+  reload
+  clock data
+  clock +350 real
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 1}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 23}
+  clock +61000
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 1}
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-last-check" == "23 hours ago"
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  clock +61000
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 2}
+  expect text "license-last-check" == "Just now"
+  expect tree missing "license-check-result"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success", "hold": true}
+  tap "license-check"
+  expect text "license-check" == "Checking…"
+  expect disabled "license-check"
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  expect text "license-check" == "Check Now"
+  expect text "license-check-result" == "Polar confirmed your License Key."
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 3}
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 1}
+
+test "License: a check that hangs delays neither the start nor an overlay"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000HANG0012"
+  tap "license-activate"
+  clock data
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success", "hold": true}
+  reload
+  clock +350 real
+  tap "tray"
+  tap "tray-clipboard"
+  clock +350 real
+  expect tree has "clippy-shelf"
+  expect state license.unlocked == true
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 1}
+
+test "License: Dashflow Pro works offline for 30 days, then locks until the next successful check"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000GRCE0013"
+  tap "license-activate"
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 25}
+  clock +61000
+  clock data
+  expect text "license-last-check" == "25 days ago"
+  expect text "license-offline-days" == "5 days left. Dashflow keeps trying to reach Polar."
+  expect tree has "license-offline"
+  expect state license.unlocked == true
+  expect tree missing "license-check-result"
+  tap "license-check"
+  clock data
+  expect text "license-check-result" == "Dashflow couldn't reach Polar. Your license hasn't changed."
+  expect enabled "license-check"
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 29, "hours": 23}
+  clock +61000
+  clock data
+  expect state license.unlocked == true
+  expect text "license-offline-days" == "1 day left. Dashflow keeps trying to reach Polar."
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection", "hold": true}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 30, "hours": 1}
+  clock +61000
+  expect state license.unlocked == false
+  expect text "license-tier" == "Dashflow Pro"
+  expect text "license-summary" == "Pro Features are locked: the 30 days without a license check are over."
+  expect tree missing "license-offline"
+  expect tree missing "license-rejected"
+  expect tree missing "license-offers"
+  expect tree missing "license-key"
+  expect text "license-masked-key" == "****-CE0013"
+  request POST "http://127.0.0.1:47321/control/release"
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect state license.unlocked == false
+  expect text "license-tier" == "Dashflow Pro"
+  expect tree missing "license-notice"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  tap "license-check"
+  clock data
+  expect state license.unlocked == true
+  expect text "license-summary" == "All Pro Features are unlocked."
+  expect text "license-last-check" == "Just now"
+  expect tree missing "license-offline"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 1}
+
+test "License: Dashflow Pro Lifetime works offline without limit"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "success-lifetime"}
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000LIFE0014"
+  tap "license-activate"
+  clock data
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 3650}
+  clock +61000
+  clock data
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect state license.unlocked == true
+  expect text "license-tier" == "Dashflow Pro Lifetime"
+  expect text "license-last-check" == "3650 days ago"
+  expect tree missing "license-offline"
+
+test "License: an answer that is not Polar's own not found changes nothing"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SAME0015"
+  tap "license-activate"
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "server-error"}
+  tap "license-check"
+  clock data
+  expect text "license-check-result" == "Polar couldn't answer. Your license hasn't changed, so try again in a few minutes."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "rate-limited"}
+  tap "license-check"
+  clock data
+  expect text "license-check-result" == "Polar couldn't answer. Your license hasn't changed, so try again in a few minutes."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "foreign-not-found"}
+  tap "license-check"
+  clock data
+  expect text "license-check-result" == "Polar couldn't answer. Your license hasn't changed, so try again in a few minutes."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "malformed"}
+  tap "license-check"
+  clock data
+  expect text "license-check-result" == "Polar couldn't answer. Your license hasn't changed, so try again in a few minutes."
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect tree missing "license-rejected"
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect state license.unlocked == true
+
+test "License: a rejected License Key returns to Free with one notice and can be checked again"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000GONE0016"
+  tap "license-activate"
+  clock data
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  clock +61000
+  clock data
+  expect state license.unlocked == false
+  expect tree missing "tinycast-settings"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  clock +350 real
+  clock data
+  expect text "license-notice-text" == "Dashflow is now Free: Polar no longer accepts your License Key. Nothing was deleted."
+  type "clippy-shelf" key "Escape"
+  clock +400
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  clock +350 real
+  clock data
+  expect tree missing "license-notice"
+  type "clippy-shelf" key "Escape"
+  clock +400
+  reload
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  clock +350 real
+  clock data
+  expect tree missing "license-notice"
+  type "clippy-shelf" key "Escape"
+  clock +400
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect tree has "license-rejected"
+  expect text "license-masked-key" == "****-NE0016"
+  expect tree has "license-offers"
+  expect tree has "license-key"
+  tap "license-check"
+  clock data
+  expect text "license-check-result" == "Polar doesn't accept this License Key."
+  tap "settings-General"
+  clock data
+  expect tree missing "license-notice"
+  tap "settings-License"
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  tap "license-check"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect state license.unlocked == true
+  expect tree missing "license-rejected"
+  expect tree missing "license-offers"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 1}
+
+test "License: Settings shows the notice too, and it leads to the License tab"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000NOTE0017"
+  tap "license-activate"
+  clock data
+  tap "settings-General"
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "not-found"}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  clock +61000
+  clock data
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  expect text "license-notice-text" == "Polar no longer accepts your License Key. Nothing was deleted."
+  tap "license-notice-open"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  clock +10
+  expect tree missing "license-notice"
+  tap "settings-General"
+  clock data
+  expect tree missing "license-notice"
+  type "tinycast-settings" key "Escape"
+  reload
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-General"
+  clock data
+  expect tree missing "license-notice"
+
+test "License: a rejected License Key activates again without a second Activation, unless this Mac was removed"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000BACK0018"
+  tap "license-activate"
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked", "times": 1}
+  tap "license-check"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000BACK0018"
+  tap "license-activate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 1}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "not-found"}
+  tap "license-check"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  tap "license-reactivate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect text "license-masked-key" == "****-CK0018"
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 2}
+
+test "License: an answer about a License Key that has since changed is ignored"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000OLDK0019"
+  tap "license-activate"
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  tap "license-check"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked", "hold": true}
+  tap "license-check"
+  clock +200 real
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000NEWK0020"
+  tap "license-activate"
+  clock +500 real
+  expect text "license-masked-key" == "****-WK0020"
+  expect text "license-tier" == "Dashflow Pro"
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect text "license-masked-key" == "****-WK0020"
+  expect state license.unlocked == true
+  expect tree missing "license-rejected"

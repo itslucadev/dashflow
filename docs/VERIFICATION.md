@@ -145,7 +145,7 @@ sh scripts/e2e.sh self-built               # one of them
 sh scripts/e2e.sh official
 ```
 
-`scripts/e2e.sh` runs the app twice: as a Self-Built Version (every scenario but the license ones, log `.exact/artifacts/e2e.log`) and as an Official Build (`license.test.contract`, log `.exact/artifacts/e2e-official.log`), each in its own target directory. It saves the pasteboard first and restores it afterwards. Name a new test file in the script, or it does not run. Plain `bun exact.mjs test macos` runs every file on one build and fails the other build's scenarios.
+`scripts/e2e.sh` runs the app twice: as a Self-Built Version (every scenario but the license ones, log `.exact/artifacts/e2e.log`) and as an Official Build (`license.test.contract`, `license-check.test.contract`, log `.exact/artifacts/e2e-official.log`), each in its own target directory. It saves the pasteboard first and restores it afterwards. Name a new test file in the script, or it does not run. Plain `bun exact.mjs test macos` runs every file on one build and fails the other build's scenarios.
 
 | Setting | Read | Release build |
 | --- | --- | --- |
@@ -174,6 +174,10 @@ request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": []}
 ```
 
 The stand-in counts Activations as Polar does, refuses a request that lacks a required field, names another organization or carries an access token or `Polar-Version`, and can check that this Mac's name is the Activation label (`expect-mac-name`). After the official scenarios the script looks for their License Keys in the exported backup, the settings file and the app's data (`License Key leaks:` in the log).
+
+How the license changes over time is in `license-check.test.contract`. Move the date with `/control/clock`, then let the app's minute timer notice with `clock +61000`; that is also what a wake after a long sleep looks like. A check is due at launch, 24 hours after the last one, and an hour after one without a verdict. Until a scenario scripts `validate`, it confirms the plan the key was activated with.
+
+Services learn of a change through one topic, `license::TOPIC`: a source calls `store.observe_topic(license::TOPIC)`, is asked again whenever `license::unlocked()` changes, and reads it. In the view, use `license.unlocked`.
 
 A test drive keeps secrets in files of its scratch store, never in the Keychain. The real Keychain path is checked by hand, with a throwaway key and bundle ID: `captures/parity/2026-12-22-license-activation/keychain-check.sh`.
 
