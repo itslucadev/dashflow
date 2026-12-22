@@ -1,0 +1,41 @@
+# Polar sandbox
+
+Set up on 2026-12-22 for DASH-2. None of these values are secrets. Access tokens never go into the repository or a ticket. The live setup does not exist yet; Lucas creates or approves it.
+
+| | Value |
+| --- | --- |
+| API | `https://sandbox-api.polar.sh` (live: `https://api.polar.sh`) |
+| API version | `Polar-Version: 2026-10` request header |
+| Organization ID | `67705f2f-7996-4d03-bf8f-8dc7b512e50e` |
+| Customer portal | `https://sandbox.polar.sh/dashflow-inc/portal` |
+
+| | Dashflow Pro | Dashflow Pro Lifetime |
+| --- | --- | --- |
+| Price | $14.99 per year, 14-day Trial | $34.99 once |
+| Product ID | `5f12ebc1-d693-461e-820d-6592f791d78a` | `498ad97f-3d0d-48c2-98f1-0ec4e60d5525` |
+| Benefit ID | `53f77c98-18b9-4f48-82cd-53a428a8bb83` | `879a8306-fac1-42c5-865f-898dfc3aa615` |
+| Checkout link | `https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect` | `https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect` |
+
+Each License Key allows three Activations, and customers may remove them in the portal. "Prevent trial abuse" is on. The organization's default currency was changed from EUR to USD to match the prices.
+
+## Answers of the license endpoints
+
+Paths: `POST /v1/customer-portal/license-keys/{activate,validate,deactivate}`. Recorded from the sandbox, with keys redacted, in `apps/native/fixtures/polar/sandbox-answers.json`.
+
+| Case | Status | `error` | `detail` |
+| --- | --- | --- | --- |
+| activate or validate, success | 200 | | `benefit_id` is at the top level for validate, under `license_key` for activate |
+| deactivate, success | 204 | | empty body |
+| unknown key, wrong or removed Activation | 404 | `ResourceNotFound` | `Not found` |
+| validate, revoked or disabled key | 404 | `ResourceNotFound` | `License key is no longer active.` |
+| activate, limit reached | 403 | `NotPermitted` | `License key activation limit already reached` |
+| activate, revoked or disabled key | 403 | `NotPermitted` | `License key is no longer active. This license key can not be activated.` |
+| Activation ID is not a UUID | 422 | `RequestValidationError` | list of field errors |
+
+An expired key was not recorded. Revoked and disabled were set through the API, not by a cancellation or refund.
+
+[Documented rate limit](https://polar.sh/docs/api-reference/introduction): 3 requests per second for these endpoints, in both environments; beyond that Polar answers 429. Not triggered on purpose, so its body is unrecorded.
+
+## Test purchases
+
+Card `4242 4242 4242 4242`, any future date, any CVC. Polar rejects addresses without a mail server such as `example.com`; use `delivered+<label>@resend.dev`, a test sink.

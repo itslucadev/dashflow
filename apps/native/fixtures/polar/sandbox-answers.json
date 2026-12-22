@@ -1,0 +1,876 @@
+{
+  "recorded": "2026-12-22",
+  "server": "https://sandbox-api.polar.sh",
+  "answers": [
+    {
+      "name": "activate unknown key",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "DASHFLOW-00000000-0000-4000-8000-000000000000",
+          "label": "Test Mac"
+        }
+      },
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "ResourceNotFound",
+        "detail": "Not found"
+      }
+    },
+    {
+      "name": "activate success Pro",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "<KEY>",
+          "label": "Test Mac 1"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56",
+        "license_key_id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+        "label": "Test Mac 1",
+        "meta": {},
+        "created_at": "2026-12-22T11:41:39.910677Z",
+        "modified_at": null,
+        "license_key": {
+          "id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+          "created_at": "2026-12-22T11:41:11.637335Z",
+          "modified_at": null,
+          "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+          "user_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "customer_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "user": {
+            "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+            "email": "<EMAIL>",
+            "public_name": "T",
+            "avatar_url": null
+          },
+          "customer": {
+            "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+            "created_at": "2026-12-22T11:41:07.255039Z",
+            "modified_at": "2026-12-22T11:41:10.943419Z",
+            "metadata": {},
+            "external_id": null,
+            "email": "<EMAIL>",
+            "email_verified": false,
+            "type": "individual",
+            "name": "Test Customer",
+            "billing_name": "Test Customer",
+            "billing_address": {
+              "line1": null,
+              "line2": null,
+              "postal_code": null,
+              "city": null,
+              "state": null,
+              "country": "DE"
+            },
+            "tax_id": null,
+            "locale": "en",
+            "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+            "default_payment_method_id": "ac430ae9-1040-4c1c-9356-bcc7458ee049",
+            "deleted_at": null,
+            "first_user_event_at": null,
+            "avatar_url": null
+          },
+          "member_id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+          "member": {
+            "id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+            "email": "<EMAIL>",
+            "external_id": null
+          },
+          "benefit_id": "53f77c98-18b9-4f48-82cd-53a428a8bb83",
+          "key": "<KEY>",
+          "display_key": "<DISPLAY_KEY>",
+          "status": "granted",
+          "limit_activations": 3,
+          "usage": 0,
+          "limit_usage": null,
+          "validations": 0,
+          "last_validated_at": null,
+          "expires_at": null
+        }
+      }
+    },
+    {
+      "name": "validate success Pro",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+        "created_at": "2026-12-22T11:41:11.637335Z",
+        "modified_at": "2026-12-22T11:41:40.156784Z",
+        "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+        "user_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+        "customer_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+        "user": {
+          "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "email": "<EMAIL>",
+          "public_name": "T",
+          "avatar_url": null
+        },
+        "customer": {
+          "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "created_at": "2026-12-22T11:41:07.255039Z",
+          "modified_at": "2026-12-22T11:41:10.943419Z",
+          "metadata": {},
+          "external_id": null,
+          "email": "<EMAIL>",
+          "email_verified": false,
+          "type": "individual",
+          "name": "Test Customer",
+          "billing_name": "Test Customer",
+          "billing_address": {
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "city": null,
+            "state": null,
+            "country": "DE"
+          },
+          "tax_id": null,
+          "locale": "en",
+          "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+          "default_payment_method_id": "ac430ae9-1040-4c1c-9356-bcc7458ee049",
+          "deleted_at": null,
+          "first_user_event_at": null,
+          "avatar_url": null
+        },
+        "member_id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+        "member": {
+          "id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+          "email": "<EMAIL>",
+          "external_id": null
+        },
+        "benefit_id": "53f77c98-18b9-4f48-82cd-53a428a8bb83",
+        "key": "<KEY>",
+        "display_key": "<DISPLAY_KEY>",
+        "status": "granted",
+        "limit_activations": 3,
+        "usage": 0,
+        "limit_usage": null,
+        "validations": 1,
+        "last_validated_at": "2026-12-22T11:41:40.155022Z",
+        "expires_at": null,
+        "activation": {
+          "id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56",
+          "license_key_id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+          "label": "Test Mac 1",
+          "meta": {},
+          "created_at": "2026-12-22T11:41:39.910677Z",
+          "modified_at": null
+        }
+      }
+    },
+    {
+      "name": "validate unknown key",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "DASHFLOW-00000000-0000-4000-8000-000000000000",
+          "activation_id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56"
+        }
+      },
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "ResourceNotFound",
+        "detail": "Not found"
+      }
+    },
+    {
+      "name": "validate wrong activation",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "00000000-0000-4000-8000-000000000000"
+        }
+      },
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "ResourceNotFound",
+        "detail": "Not found"
+      }
+    },
+    {
+      "name": "validate without activation",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+        "created_at": "2026-12-22T11:41:11.637335Z",
+        "modified_at": "2026-12-22T11:41:40.156784Z",
+        "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+        "user_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+        "customer_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+        "user": {
+          "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "email": "<EMAIL>",
+          "public_name": "T",
+          "avatar_url": null
+        },
+        "customer": {
+          "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "created_at": "2026-12-22T11:41:07.255039Z",
+          "modified_at": "2026-12-22T11:41:10.943419Z",
+          "metadata": {},
+          "external_id": null,
+          "email": "<EMAIL>",
+          "email_verified": false,
+          "type": "individual",
+          "name": "Test Customer",
+          "billing_name": "Test Customer",
+          "billing_address": {
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "city": null,
+            "state": null,
+            "country": "DE"
+          },
+          "tax_id": null,
+          "locale": "en",
+          "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+          "default_payment_method_id": "ac430ae9-1040-4c1c-9356-bcc7458ee049",
+          "deleted_at": null,
+          "first_user_event_at": null,
+          "avatar_url": null
+        },
+        "member_id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+        "member": {
+          "id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+          "email": "<EMAIL>",
+          "external_id": null
+        },
+        "benefit_id": "53f77c98-18b9-4f48-82cd-53a428a8bb83",
+        "key": "<KEY>",
+        "display_key": "<DISPLAY_KEY>",
+        "status": "granted",
+        "limit_activations": 3,
+        "usage": 0,
+        "limit_usage": null,
+        "validations": 1,
+        "last_validated_at": "2026-12-22T11:41:40.155022Z",
+        "expires_at": null,
+        "activation": null
+      }
+    },
+    {
+      "name": "activate success Pro 2",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "<KEY>",
+          "label": "Test Mac 2"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "id": "04066374-e1fa-443c-8a8a-525311a84d19",
+        "license_key_id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+        "label": "Test Mac 2",
+        "meta": {},
+        "created_at": "2026-12-22T11:41:41.253885Z",
+        "modified_at": null,
+        "license_key": {
+          "id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+          "created_at": "2026-12-22T11:41:11.637335Z",
+          "modified_at": "2026-12-22T11:41:40.156784Z",
+          "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+          "user_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "customer_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "user": {
+            "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+            "email": "<EMAIL>",
+            "public_name": "T",
+            "avatar_url": null
+          },
+          "customer": {
+            "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+            "created_at": "2026-12-22T11:41:07.255039Z",
+            "modified_at": "2026-12-22T11:41:10.943419Z",
+            "metadata": {},
+            "external_id": null,
+            "email": "<EMAIL>",
+            "email_verified": false,
+            "type": "individual",
+            "name": "Test Customer",
+            "billing_name": "Test Customer",
+            "billing_address": {
+              "line1": null,
+              "line2": null,
+              "postal_code": null,
+              "city": null,
+              "state": null,
+              "country": "DE"
+            },
+            "tax_id": null,
+            "locale": "en",
+            "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+            "default_payment_method_id": "ac430ae9-1040-4c1c-9356-bcc7458ee049",
+            "deleted_at": null,
+            "first_user_event_at": null,
+            "avatar_url": null
+          },
+          "member_id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+          "member": {
+            "id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+            "email": "<EMAIL>",
+            "external_id": null
+          },
+          "benefit_id": "53f77c98-18b9-4f48-82cd-53a428a8bb83",
+          "key": "<KEY>",
+          "display_key": "<DISPLAY_KEY>",
+          "status": "granted",
+          "limit_activations": 3,
+          "usage": 0,
+          "limit_usage": null,
+          "validations": 1,
+          "last_validated_at": "2026-12-22T11:41:40.155022Z",
+          "expires_at": null
+        }
+      }
+    },
+    {
+      "name": "activate success Pro 3",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "<KEY>",
+          "label": "Test Mac 3"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "id": "954c79ba-c3df-4d45-9bce-ae008dacea23",
+        "license_key_id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+        "label": "Test Mac 3",
+        "meta": {},
+        "created_at": "2026-12-22T11:41:41.483853Z",
+        "modified_at": null,
+        "license_key": {
+          "id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+          "created_at": "2026-12-22T11:41:11.637335Z",
+          "modified_at": "2026-12-22T11:41:40.156784Z",
+          "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+          "user_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "customer_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "user": {
+            "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+            "email": "<EMAIL>",
+            "public_name": "T",
+            "avatar_url": null
+          },
+          "customer": {
+            "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+            "created_at": "2026-12-22T11:41:07.255039Z",
+            "modified_at": "2026-12-22T11:41:10.943419Z",
+            "metadata": {},
+            "external_id": null,
+            "email": "<EMAIL>",
+            "email_verified": false,
+            "type": "individual",
+            "name": "Test Customer",
+            "billing_name": "Test Customer",
+            "billing_address": {
+              "line1": null,
+              "line2": null,
+              "postal_code": null,
+              "city": null,
+              "state": null,
+              "country": "DE"
+            },
+            "tax_id": null,
+            "locale": "en",
+            "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+            "default_payment_method_id": "ac430ae9-1040-4c1c-9356-bcc7458ee049",
+            "deleted_at": null,
+            "first_user_event_at": null,
+            "avatar_url": null
+          },
+          "member_id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+          "member": {
+            "id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+            "email": "<EMAIL>",
+            "external_id": null
+          },
+          "benefit_id": "53f77c98-18b9-4f48-82cd-53a428a8bb83",
+          "key": "<KEY>",
+          "display_key": "<DISPLAY_KEY>",
+          "status": "granted",
+          "limit_activations": 3,
+          "usage": 0,
+          "limit_usage": null,
+          "validations": 1,
+          "last_validated_at": "2026-12-22T11:41:40.155022Z",
+          "expires_at": null
+        }
+      }
+    },
+    {
+      "name": "activate limit reached",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "<KEY>",
+          "label": "Test Mac 4"
+        }
+      },
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "NotPermitted",
+        "detail": "License key activation limit already reached"
+      }
+    },
+    {
+      "name": "validate revoked key",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56"
+        }
+      },
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "ResourceNotFound",
+        "detail": "License key is no longer active."
+      }
+    },
+    {
+      "name": "activate revoked key",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "<KEY>",
+          "label": "Test Mac 5"
+        }
+      },
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "NotPermitted",
+        "detail": "License key is no longer active. This license key can not be activated."
+      }
+    },
+    {
+      "name": "validate disabled key",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56"
+        }
+      },
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "ResourceNotFound",
+        "detail": "License key is no longer active."
+      }
+    },
+    {
+      "name": "activate disabled key",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "<KEY>",
+          "label": "Test Mac 5"
+        }
+      },
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "NotPermitted",
+        "detail": "License key is no longer active. This license key can not be activated."
+      }
+    },
+    {
+      "name": "validate after re-granting",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+        "created_at": "2026-12-22T11:41:11.637335Z",
+        "modified_at": "2026-12-22T11:41:43.743857Z",
+        "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+        "user_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+        "customer_id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+        "user": {
+          "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "email": "<EMAIL>",
+          "public_name": "T",
+          "avatar_url": null
+        },
+        "customer": {
+          "id": "f3a31b02-9676-4887-9a24-041853fd65b4",
+          "created_at": "2026-12-22T11:41:07.255039Z",
+          "modified_at": "2026-12-22T11:41:10.943419Z",
+          "metadata": {},
+          "external_id": null,
+          "email": "<EMAIL>",
+          "email_verified": false,
+          "type": "individual",
+          "name": "Test Customer",
+          "billing_name": "Test Customer",
+          "billing_address": {
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "city": null,
+            "state": null,
+            "country": "DE"
+          },
+          "tax_id": null,
+          "locale": "en",
+          "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+          "default_payment_method_id": "ac430ae9-1040-4c1c-9356-bcc7458ee049",
+          "deleted_at": null,
+          "first_user_event_at": null,
+          "avatar_url": null
+        },
+        "member_id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+        "member": {
+          "id": "7539744c-89d5-426f-9df9-9fd4fafd5bca",
+          "email": "<EMAIL>",
+          "external_id": null
+        },
+        "benefit_id": "53f77c98-18b9-4f48-82cd-53a428a8bb83",
+        "key": "<KEY>",
+        "display_key": "<DISPLAY_KEY>",
+        "status": "granted",
+        "limit_activations": 3,
+        "usage": 0,
+        "limit_usage": null,
+        "validations": 1,
+        "last_validated_at": "2026-12-22T11:41:40.155022Z",
+        "expires_at": null,
+        "activation": {
+          "id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56",
+          "license_key_id": "e8446c1a-3f96-4f4e-bc2a-23d7a6bd897e",
+          "label": "Test Mac 1",
+          "meta": {},
+          "created_at": "2026-12-22T11:41:39.910677Z",
+          "modified_at": null
+        }
+      }
+    },
+    {
+      "name": "deactivate success",
+      "request": {
+        "endpoint": "deactivate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56"
+        }
+      },
+      "status": 204,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": ""
+    },
+    {
+      "name": "validate removed Activation",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56"
+        }
+      },
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "ResourceNotFound",
+        "detail": "Not found"
+      }
+    },
+    {
+      "name": "deactivate removed Activation",
+      "request": {
+        "endpoint": "deactivate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "446e2348-cd13-4cbe-b0a2-da9544bcaf56"
+        }
+      },
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "ResourceNotFound",
+        "detail": "Not found"
+      }
+    },
+    {
+      "name": "activate success Lifetime",
+      "request": {
+        "endpoint": "activate",
+        "body": {
+          "key": "<KEY>",
+          "label": "Test Mac 1"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "id": "3f985837-2529-480e-8eb5-1bb40e211dcd",
+        "license_key_id": "97bdb443-2697-4d0c-91cd-b21bf2620541",
+        "label": "Test Mac 1",
+        "meta": {},
+        "created_at": "2026-12-22T11:41:45.131744Z",
+        "modified_at": null,
+        "license_key": {
+          "id": "97bdb443-2697-4d0c-91cd-b21bf2620541",
+          "created_at": "2026-12-22T11:41:20.747366Z",
+          "modified_at": null,
+          "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+          "user_id": "140a0df2-b88d-4953-9f39-0cca15c2f490",
+          "customer_id": "140a0df2-b88d-4953-9f39-0cca15c2f490",
+          "user": {
+            "id": "140a0df2-b88d-4953-9f39-0cca15c2f490",
+            "email": "<EMAIL>",
+            "public_name": "T",
+            "avatar_url": null
+          },
+          "customer": {
+            "id": "140a0df2-b88d-4953-9f39-0cca15c2f490",
+            "created_at": "2026-12-22T11:41:17.065442Z",
+            "modified_at": "2026-12-22T11:41:20.249049Z",
+            "metadata": {},
+            "external_id": null,
+            "email": "<EMAIL>",
+            "email_verified": false,
+            "type": "individual",
+            "name": "Test Customer",
+            "billing_name": "Test Customer",
+            "billing_address": {
+              "line1": null,
+              "line2": null,
+              "postal_code": null,
+              "city": null,
+              "state": null,
+              "country": "DE"
+            },
+            "tax_id": null,
+            "locale": "en",
+            "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+            "default_payment_method_id": null,
+            "deleted_at": null,
+            "first_user_event_at": null,
+            "avatar_url": null
+          },
+          "member_id": "077b3cf4-25d9-4022-a048-bf3e674ba140",
+          "member": {
+            "id": "077b3cf4-25d9-4022-a048-bf3e674ba140",
+            "email": "<EMAIL>",
+            "external_id": null
+          },
+          "benefit_id": "879a8306-fac1-42c5-865f-898dfc3aa615",
+          "key": "<KEY>",
+          "display_key": "<DISPLAY_KEY>",
+          "status": "granted",
+          "limit_activations": 3,
+          "usage": 0,
+          "limit_usage": null,
+          "validations": 0,
+          "last_validated_at": null,
+          "expires_at": null
+        }
+      }
+    },
+    {
+      "name": "validate success Lifetime",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "3f985837-2529-480e-8eb5-1bb40e211dcd"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "id": "97bdb443-2697-4d0c-91cd-b21bf2620541",
+        "created_at": "2026-12-22T11:41:20.747366Z",
+        "modified_at": "2026-12-22T11:41:45.370188Z",
+        "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+        "user_id": "140a0df2-b88d-4953-9f39-0cca15c2f490",
+        "customer_id": "140a0df2-b88d-4953-9f39-0cca15c2f490",
+        "user": {
+          "id": "140a0df2-b88d-4953-9f39-0cca15c2f490",
+          "email": "<EMAIL>",
+          "public_name": "T",
+          "avatar_url": null
+        },
+        "customer": {
+          "id": "140a0df2-b88d-4953-9f39-0cca15c2f490",
+          "created_at": "2026-12-22T11:41:17.065442Z",
+          "modified_at": "2026-12-22T11:41:20.249049Z",
+          "metadata": {},
+          "external_id": null,
+          "email": "<EMAIL>",
+          "email_verified": false,
+          "type": "individual",
+          "name": "Test Customer",
+          "billing_name": "Test Customer",
+          "billing_address": {
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "city": null,
+            "state": null,
+            "country": "DE"
+          },
+          "tax_id": null,
+          "locale": "en",
+          "organization_id": "67705f2f-7996-4d03-bf8f-8dc7b512e50e",
+          "default_payment_method_id": null,
+          "deleted_at": null,
+          "first_user_event_at": null,
+          "avatar_url": null
+        },
+        "member_id": "077b3cf4-25d9-4022-a048-bf3e674ba140",
+        "member": {
+          "id": "077b3cf4-25d9-4022-a048-bf3e674ba140",
+          "email": "<EMAIL>",
+          "external_id": null
+        },
+        "benefit_id": "879a8306-fac1-42c5-865f-898dfc3aa615",
+        "key": "<KEY>",
+        "display_key": "<DISPLAY_KEY>",
+        "status": "granted",
+        "limit_activations": 3,
+        "usage": 0,
+        "limit_usage": null,
+        "validations": 1,
+        "last_validated_at": "2026-12-22T11:41:45.366716Z",
+        "expires_at": null,
+        "activation": {
+          "id": "3f985837-2529-480e-8eb5-1bb40e211dcd",
+          "license_key_id": "97bdb443-2697-4d0c-91cd-b21bf2620541",
+          "label": "Test Mac 1",
+          "meta": {},
+          "created_at": "2026-12-22T11:41:45.131744Z",
+          "modified_at": null
+        }
+      }
+    },
+    {
+      "name": "validate invalid activation id",
+      "request": {
+        "endpoint": "validate",
+        "body": {
+          "key": "<KEY>",
+          "activation_id": "nope"
+        }
+      },
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "polar-version": "2026-10"
+      },
+      "body": {
+        "error": "RequestValidationError",
+        "detail": [
+          {
+            "type": "uuid_parsing",
+            "loc": [
+              "body",
+              "activation_id"
+            ],
+            "msg": "Input should be a valid UUID, invalid character: found `n` at 0",
+            "input": "nope",
+            "ctx": {
+              "error": "invalid character: found `n` at 0"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
