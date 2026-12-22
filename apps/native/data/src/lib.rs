@@ -429,6 +429,9 @@ impl DataSource for Dashflow {
                 store.observe_topic(ocr::TOPIC);
                 // Clips fetched from iCloud arrive from the sync worker, which announces this topic.
                 store.observe_topic(cloud_sync::TOPIC);
+                // Unlocking shows older clips, searches stored text and starts the text extraction of
+                // the images and PDFs that waited; locking ends all three.
+                store.observe_topic(license::TOPIC);
                 match self.clipboard.history(
                     text(args, 0)?,
                     text(args, 1)?,
@@ -445,6 +448,7 @@ impl DataSource for Dashflow {
                     Err(error) => Value::record(vec![
                         Value::list(vec![]),
                         Value::str(&error),
+                        Value::Bool(false),
                         Value::Bool(false),
                     ]),
                 }

@@ -147,11 +147,13 @@ shape Clip
   accent: string
   path: string
   fileIcon: string
-// `hidden`: Dashflow Free leaves out older clips that match.
+// What Dashflow Free leaves out. `hidden`: older clips that match. `unsearched`: the text inside images and
+// PDFs, which may or may not match.
 shape ClipboardSnapshot
   entries: Clip[]
   notice: string
   hidden: bool
+  unsearched: bool
 // The license module's answer: "self-built", "free", "pro" or "lifetime", whether the Pro Features are
 // unlocked and the end of the stored License Key. Three states of a stored key: unlocked; "pro" but not
 // unlocked, when Offline Grace has ended; "free" with `rejected`, when Polar no longer accepts it.
@@ -998,7 +1000,7 @@ component Dashflow
   // The pasteboard's change count, polled; the history is read again (and captures a copy) only
   // when it moves, not on every poll. It is also read again when the Pro Features unlock or lock.
   resource pasteboard = pasteboardChange() when clipboardEnabled as shape number else empty()
-  resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention, ignoreConfidential, ignoreTransient, linkPreviews, pasteboard, license.unlocked) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="", hidden=false)
+  resource clips = clipboardHistory(clipQuery, board, excludedApps, clipRetention, ignoreConfidential, ignoreTransient, linkPreviews, pasteboard, license.unlocked) when clipboardEnabled as shape ClipboardSnapshot else empty(entries=[], notice="", hidden=false, unsearched=false)
   resource boards = clipboardBoards() when clipboardEnabled as shape Board[] else empty()
   // Paste needs Accessibility access; asked again while the shelf is open so the banner follows the grant.
   resource denied = accessibilityDenied() when clipboardEnabled and mode == "clipboard" and opened as shape bool else empty()
@@ -1267,6 +1269,8 @@ component Dashflow
   derive clipBanners = (licenseNoticeOn ? 1 : 0) + (denied ? 1 : 0) + (clipError != "" ? 1 : 0)
   derive clipChrome = clipBanners == 0 ? 0 : round((clipBanners * 34 + (clipBanners - 1) * 6) * ui) + clipGap
   derive clipEmptyKind = cards.length > 0 ? "" : (board == "clipboard" and clipQuery.trim() == "") ? "history" : clipQuery.trim() != "" ? "search" : "pinboard"
+  // One Pro marker for everything Dashflow Free left out of the list; "" when that is nothing.
+  derive clipsLeftOut = clips.hidden and clips.unsearched ? "Older clips, text in images and PDFs" : clips.unsearched ? "Search inside images and PDFs" : not clips.hidden ? "" : cards.length > 0 ? "Clips older than 24 hours" : clipEmptyKind == "search" ? "Older clips match" : "Older clips are hidden"
   derive boardTitle = match first(boards.filter(b => b.id == board)) { case some(b) => b.name, case none => "Pinboard" }
   derive pinnedHere = match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(board), case none => false }
   action sampleClipboard
@@ -3038,9 +3042,11 @@ component Dashflow
       else if mode == "clipboard"
         column testId="clippy-shelf" height="100%" position="relative" padding=clipPad gap=clipGap border-radius=clipRadius backgroundMaterial=(clipMaterial == "glass" ? "glass" : "none") background-color=(clipMaterial == "glass" ? "transparent" : "light-dark(#f5f5f5,#202020)") box-sizing="border-box"
           // Search, pinboards and add sit centred above the cards, as in Paste.
-          row height=round(38 * ui) flex-shrink=0 gap=round(8 * ui) align-items="center" justify-content="center" position="relative" testId="clip-toolbar"
-            button appearance="none" press=toggleOrb testId="liquid-orb-button" aria-label="Liquid Orb" title="Liquid Orb" position="absolute" left=0 top=round(-3 * ui) width=round(44 * ui) height=round(44 * ui) padding=0 border="none" background-color="transparent" display="flex" align-items="center" justify-content="center"
-              canvas surface=shader(src="assets/shaders/liquid-orb.wgsl", alphaMode="premultiplied", pulse=(orbExcited ? 1.5 : 0)) width=round(44 * ui) height=round(44 * ui) testId="liquid-orb" aria-hidden=true
+          row height=round(38 * ui) flex-shrink=0 gap=round(8 * ui) align-items="center" justify-content="center" position="relative" padding-left=(clipSide and not clipSearchOpen ? round(48 * ui) : 0) box-sizing="border-box" testId="clip-toolbar"
+            // A side panel has no room for the orb beside an open search.
+            if not clipSide or not clipSearchOpen
+              button appearance="none" press=toggleOrb testId="liquid-orb-button" aria-label="Liquid Orb" title="Liquid Orb" position="absolute" left=0 top=round(-3 * ui) width=round(44 * ui) height=round(44 * ui) padding=0 border="none" background-color="transparent" display="flex" align-items="center" justify-content="center"
+                canvas surface=shader(src="assets/shaders/liquid-orb.wgsl", alphaMode="premultiplied", pulse=(orbExcited ? 1.5 : 0)) width=round(44 * ui) height=round(44 * ui) testId="liquid-orb" aria-hidden=true
             // One capsule, folded into its magnifier until a search opens. The field is always
             // there, holding the focus from the moment the shelf opens; the folded capsule clips
             // it away and its caret is clear until the search opens.
@@ -3103,8 +3109,8 @@ component Dashflow
                   image (clipEmptyKind == "history" ? "symbol:sf/clipboard" : clipEmptyKind == "search" ? "symbol:search" : "symbol:pin") width=round(32 * ui) height=round(32 * ui) color="-exact-secondary-label"
                   text (clipEmptyKind == "history" ? "No Clipboard History" : clipEmptyKind == "search" ? "No Search Results" : "Empty Pinboard") font-size=round(17 * ui) font-weight=600 testId="clipboard-empty"
                   text (clipEmptyKind == "history" ? "Copy something in another app to add it here." : clipEmptyKind == "search" ? "Try a different title, source app, kind, or phrase." : "Pin a clipboard card here from its context menu.") font-size=round(13 * ui) color="-exact-secondary-label" text-align="center"
-                  if clips.hidden
-                    ProMarker(control="history-pro", note=(clipEmptyKind == "search" ? "Older clips match" : "Older clips are hidden"), open=openLicense, scale=ui)
+                  if clipsLeftOut != ""
+                    ProMarker(control="history-pro", note=clipsLeftOut, open=openLicense, scale=ui)
               for c, i in cards key=c.id
                 column id=`clip-${c.id}` testId=`clip-${c.id}` press=clickClip(i) dblclick=doubleClickClip(i) hover=hoverClip(i) contextPopover="clippy-card-menu" contextmenu=chooseClip(i) role="option" aria-selected=(clipSelected == i) aria-label=`${c.title}, ${c.kind}, copied from ${c.source}` width=cardWidth height=cardHeight flex-shrink=0 box-sizing="border-box" border-radius=round(22 * ui) overflow="hidden" position="relative"
                   // The header takes the source app's color, its icon large and cut off at the corner.
@@ -3164,9 +3170,9 @@ component Dashflow
                   // when selected Clippy's 5 pt stroke centred on the edge, so 2.5 pt show inside and nothing moves.
                   column position="absolute" inset=0 border-radius=round(22 * ui) border-style="solid" border-width=(clipSelected == i or clipHover == i ? 2.5 * ui : 1) border-color=(clipSelected == i or clipHover == i ? "light-dark(#007aff,#0a84ff)" : c.kind == "Color" ? `${c.ink}33` : "light-dark(#0000001a,#00000052)") box-sizing="border-box" pointer-events="none" testId=(clipSelected == i or clipHover == i ? `clip-ring-${c.id}` : `clip-edge-${c.id}`)
               // The end of what Dashflow Free shows.
-              if clips.hidden and cards.length > 0
+              if clipsLeftOut != "" and cards.length > 0
                 column grid-column="1 / -1" height=(clipSide ? "auto" : cardHeight) padding=`0px ${round(8 * ui)}px` box-sizing="border-box" flex-shrink=0 justify-content="center" align-items="center"
-                  ProMarker(control="history-pro", note="Clips older than 24 hours", open=openLicense, scale=ui)
+                  ProMarker(control="history-pro", note=clipsLeftOut, open=openLicense, scale=ui)
           column id="clippy-card-menu" testId="clippy-card-menu" popover="auto" role="menu"
             if board == "clipboard"
               button popovertarget="pin-menu" testId="pin-clip"

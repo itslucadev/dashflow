@@ -1,0 +1,199 @@
+// Search inside images and PDFs needs Pro, against the build with the license check on (scripts/e2e.sh).
+// The stand-in copies images and PDFs whose text only macOS's own recognition can read.
+
+test "Text search: Dashflow Free neither recognizes nor finds text in images and PDFs, and unlocking catches up"
+  request POST "http://127.0.0.1:47321/control/reset"
+  clock data
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "ZEBRA HARBOR"}
+  clock +600
+  clock data
+  expect state clips.entries.0.kind == "Image"
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "pdf", "text": "WALNUT HARBOR"}
+  clock +600
+  clock data
+  expect state clips.entries.0.kind == "PDF"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect tree missing "history-pro"
+  // Recognition takes a fraction of this when it runs, and would then show in the inspector.
+  clock +5000 real
+  clock data
+  tap "clip-1" contextmenu
+  clock settle
+  tap "inspect-clip"
+  clock data
+  expect tree has "clip-inspector"
+  expect state inspection.rows.3.label == "Image dimensions"
+  expect state inspection.rows.4.label == "Captured size"
+  tap "close-inspector"
+  clock settle
+  type "clip-search" "HARBOR"
+  clock +80
+  clock data
+  expect text "clipboard-empty" == "No Search Results"
+  expect text "history-pro" == "ProSearch inside images and PDFs"
+  // The words a clip shows about itself are still searched; the image stays unsearched.
+  type "clip-search" "PDF Document"
+  clock +80
+  clock data
+  expect tree has "clip-2"
+  expect tree missing "clip-1"
+  expect tree has "history-pro"
+  type "clip-search" "HARBOR"
+  clock +80
+  clock data
+  tap "history-pro"
+  clock data
+  clock +350 real
+  expect text "license-tier" == "Dashflow Free"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000TEXT0020"
+  tap "license-activate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  // Without a new copy, the search that is still in the shelf finds both once they are read.
+  clock until state clips.entries.1.kind == "Image" within 20000
+  clock until state clips.entries.0.kind == "PDF" within 20000
+  type "tinycast-settings" key "Escape"
+  clock data
+  expect tree has "clip-1"
+  expect tree has "clip-2"
+  expect tree missing "history-pro"
+  type "clip-search" "zebra"
+  clock +80
+  clock data
+  expect tree has "clip-1"
+  expect tree missing "clip-2"
+
+test "Text search: stored text is kept but not found while Pro is off, on pinboards too, and found again at once"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000TEXT0021"
+  tap "license-activate"
+  clock data
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "ZEBRA HARBOR"}
+  clock +600
+  clock data
+  expect state clips.entries.0.kind == "Image"
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "pdf", "text": "WALNUT QUAY"}
+  clock +600
+  clock data
+  expect state clips.entries.0.kind == "PDF"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock settle
+  tap "pin-links"
+  clock data
+  type "clip-search" "harbor"
+  clock +80
+  clock until state clips.entries.0.kind == "Image" within 20000
+  expect tree has "clip-1"
+  expect tree missing "clip-2"
+  // Polar rejects the License Key while the search is open.
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  tap "license-check"
+  clock data
+  expect state license.unlocked == false
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  type "clip-search" "harbor"
+  clock +80
+  clock data
+  expect text "clipboard-empty" == "No Search Results"
+  expect text "history-pro" == "ProSearch inside images and PDFs"
+  tap "board-links"
+  clock data
+  type "clip-search" "harbor"
+  clock +80
+  clock data
+  expect state board == "links"
+  expect tree missing "clip-1"
+  expect text "history-pro" == "ProSearch inside images and PDFs"
+  type "clip-search" "image"
+  clock +80
+  clock data
+  expect tree has "clip-1"
+  expect tree missing "history-pro"
+  // Polar accepts the License Key again: the stored text is found without waiting for a recognition.
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  tap "license-check"
+  clock data
+  expect state license.unlocked == true
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  type "clip-search" "harbor"
+  clock +80
+  clock data
+  expect tree has "clip-1"
+  expect tree missing "clip-2"
+  expect tree missing "history-pro"
+
+test "Text search: one Pro marker names both limits when older clips match too"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-HARBOR-OLD"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-HARBOR-OLD"
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "ZEBRA HARBOR"}
+  clock +600
+  clock data
+  expect state clips.entries.0.kind == "Image"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  expect text "history-pro" == "ProClips older than 24 hours"
+  type "clip-search" "harbor"
+  clock +80
+  clock data
+  expect text "clipboard-empty" == "No Search Results"
+  expect text "history-pro" == "ProOlder clips, text in images and PDFs"
+  type "clip-search" "DASHFLOW-E2E-NOWHERE"
+  clock +80
+  clock data
+  expect text "history-pro" == "ProSearch inside images and PDFs"
+  // An image that is itself older than 24 hours was not searched either.
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 50}
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  type "clip-search" "zebra"
+  clock +80
+  clock data
+  expect text "clipboard-empty" == "No Search Results"
+  expect text "history-pro" == "ProSearch inside images and PDFs"

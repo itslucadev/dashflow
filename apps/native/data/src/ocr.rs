@@ -5,7 +5,8 @@
 //! a clip from an app excluded since is skipped too. Work runs on a low-priority background
 //! thread, one batch at a time, and never on the data thread that serves the shelf. A generation
 //! counter cancels it when the clipboard module is turned off: queued jobs are dropped and a job in
-//! flight is discarded when it finishes.
+//! flight is discarded when it finishes. Without the Pro Features `Clipboard::history` starts no batch;
+//! one that was running when they ended finishes, and its text is stored but not searched.
 //!
 //! Neither framework has a Rust binding, so they are reached through the Objective-C runtime.
 use exact_runner::Native;
