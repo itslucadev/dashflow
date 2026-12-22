@@ -249,22 +249,39 @@ enum Step {
     GiveBack(&'static str, &'static str),
 }
 
+/// When Polar was last asked for something in this launch, and whether that gave no verdict.
+struct Tries {
+    last: Option<i64>,
+    failed: bool,
+}
+
+impl Tries {
+    const NONE: Tries = Tries {
+        last: None,
+        failed: false,
+    };
+
+    /// Whether to ask by itself: at once, then `wait` after an answer, sooner after a try without one. A
+    /// clock that was set back counts as passed.
+    fn due(&self, wait: i64) -> bool {
+        let wait = if self.failed { RETRY_AFTER } else { wait };
+        self.last
+            .is_none_or(|last| !(0..wait).contains(&(clock::now_ms() - last)))
+    }
+}
+
 /// Everything about the license in memory: services on other threads ask `unlocked` without the store.
 struct State {
     license: Option<License>,
-    /// When Polar was last asked in this launch, and whether that gave no verdict.
-    asked: Option<i64>,
-    unanswered: bool,
+    checks: Tries,
     /// What the check in flight is about.
     checking: Option<Activation>,
     step: Option<Step>,
-    /// `removeLicense` waits for Polar.
-    removing: bool,
+    /// The Activation `removeLicense` waits for Polar to release.
+    removing: Option<Activation>,
     /// The leftover Activation Polar is asked to release.
     releasing: Option<Activation>,
-    /// When a release was last tried in this launch, and whether that gave no verdict.
-    release_tried: Option<i64>,
-    release_failed: bool,
+    releases: Tries,
     /// The last `unlocked()` the rest of the app was told.
     told: bool,
 }
@@ -279,31 +296,24 @@ impl State {
     const fn new(license: Option<License>, told: bool) -> State {
         State {
             license,
-            asked: None,
-            unanswered: false,
+            checks: Tries::NONE,
             checking: None,
             step: None,
-            removing: false,
+            removing: None,
             releasing: None,
-            release_tried: None,
-            release_failed: false,
+            releases: Tries::NONE,
             told,
         }
     }
 
     /// Whether a background check is due: at launch, then by the time since the last one.
     fn due(&self) -> bool {
-        let wait = if self.unanswered {
-            RETRY_AFTER
-        } else {
-            CHECK_EVERY
-        };
-        self.license.is_some() && !self.busy() && passed(self.asked, wait)
+        self.license.is_some() && !self.busy() && self.checks.due(CHECK_EVERY)
     }
 
     /// Whether the license is being activated, replaced or removed. Nothing else starts meanwhile.
     fn busy(&self) -> bool {
-        self.step.is_some() || self.removing
+        self.step.is_some() || self.removing.is_some()
     }
 
     /// Whether a leftover Activation is to be released: at once, at the next launch if Dashflow quit in
@@ -315,22 +325,18 @@ impl State {
                 .license
                 .as_ref()
                 .is_some_and(|l| !l.leftovers.is_empty())
-            && passed(self.release_tried, RETRY_AFTER)
+            && self.releases.due(RETRY_AFTER)
     }
 
     /// Takes over a license Polar has just confirmed.
     fn confirmed(&mut self, license: License) {
-        self.asked = Some(license.checked);
-        self.unanswered = false;
-        self.release_tried = None;
-        self.release_failed = false;
+        self.checks = Tries {
+            last: Some(license.checked),
+            failed: false,
+        };
+        self.releases = Tries::NONE;
         self.license = Some(license);
     }
-}
-
-/// Whether `wait` has passed since `then`; a clock that was set back counts as passed.
-fn passed(then: Option<i64>, wait: i64) -> bool {
-    then.is_none_or(|then| !(0..wait).contains(&(clock::now_ms() - then)))
 }
 
 /// Reads the stored license. Once per launch, before any source answers, so none sees the wrong state.
@@ -371,28 +377,48 @@ pub fn status(native: &Native) -> Value {
     };
     let (mut offline_until, mut days_left) = (String::new(), 0);
     if let Some(license) = license
-        && state.unanswered
+        && state.checks.failed
         && license.unlocks()
         && let Some(left) = license.grace_left()
     {
         offline_until = date(license.checked + OFFLINE_GRACE);
         days_left = (left + DAY - 1) / DAY;
     }
-    Value::record(vec![
-        Value::str(tier),
-        Value::Bool(unlocked),
-        Value::str(&license.map(License::masked_key).unwrap_or_default()),
-        Value::Bool(license.is_some_and(|l| l.rejected)),
-        Value::str(&license.map(|l| ago(l.checked)).unwrap_or_default()),
-        Value::str(&offline_until),
-        Value::Number(days_left as f64),
-        Value::Bool(license.is_some_and(|l| l.unannounced)),
-        Value::Bool(state.due()),
-        Value::Bool(license.is_some_and(|l| l.rejected && l.tier == Tier::Pro)),
-        Value::Bool(license.is_some_and(|l| l.cancel_pro)),
-        Value::Bool(state.release_failed && license.is_some_and(|l| !l.leftovers.is_empty())),
-        Value::Bool(state.release_due()),
-    ])
+    // In the order of the view's shape.
+    let fields = [
+        ("tier", Value::str(tier)),
+        ("unlocked", Value::Bool(unlocked)),
+        (
+            "maskedKey",
+            Value::str(&license.map(License::masked_key).unwrap_or_default()),
+        ),
+        ("rejected", Value::Bool(license.is_some_and(|l| l.rejected))),
+        (
+            "lastCheck",
+            Value::str(&license.map(|l| ago(l.checked)).unwrap_or_default()),
+        ),
+        ("offlineUntil", Value::str(&offline_until)),
+        ("offlineDays", Value::Number(days_left as f64)),
+        (
+            "notice",
+            Value::Bool(license.is_some_and(|l| l.unannounced)),
+        ),
+        ("due", Value::Bool(state.due())),
+        (
+            "rejectedPro",
+            Value::Bool(license.is_some_and(|l| l.rejected && l.tier == Tier::Pro)),
+        ),
+        (
+            "cancelPro",
+            Value::Bool(license.is_some_and(|l| l.cancel_pro)),
+        ),
+        (
+            "leftover",
+            Value::Bool(state.releases.failed && license.is_some_and(|l| !l.leftovers.is_empty())),
+        ),
+        ("releaseDue", Value::Bool(state.release_due())),
+    ];
+    Value::record(fields.map(|(_, value)| value).into())
 }
 
 /// How long ago `then` was, in words.
@@ -432,7 +458,7 @@ pub fn check(by_hand: bool) -> Answer {
     let Some(about) = state.license.as_ref().map(|l| l.activation.clone()) else {
         return reply("", false);
     };
-    state.asked = Some(clock::now_ms());
+    state.checks.last = Some(clock::now_ms());
     let request = polar::validate(&about.key, &about.id);
     state.checking = Some(about);
     Answer::Later(request)
@@ -479,7 +505,7 @@ pub fn checked(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
         // Memory stays right if the Keychain refuses; the next check writes again.
         let _ = keychain::save(store, ITEM, Some(&license.text()));
     }
-    state.unanswered = !answered;
+    state.checks.failed = !answered;
     drop(state);
     announce(native);
     reply(message, false)
@@ -515,7 +541,7 @@ pub fn activate(pasted: &str) -> Answer {
     if !LICENSE_CHECK || key.is_empty() {
         return refused("Enter a License Key.");
     }
-    if state.removing {
+    if state.removing.is_some() {
         return refused(BUSY);
     }
     // The stored key, or one replaced earlier whose Activation Polar has not released yet.
@@ -641,7 +667,8 @@ fn give_back(
 }
 
 /// Asks Polar to release this Mac's Activation, whatever state the license is in, and the leftover ones
-/// first; the answers arrive in `removed`.
+/// first, one at a time; the answers arrive in `removed`. A leftover that `release` is waiting for is asked
+/// for again: Polar then no longer knows it, which counts as released.
 pub fn remove() -> Answer {
     let mut state = state();
     if state.busy() {
@@ -650,9 +677,10 @@ pub fn remove() -> Answer {
     let Some(license) = &state.license else {
         return reply("", false);
     };
-    let request = license.leftovers.first().unwrap_or(&license.activation);
-    let request = request.release();
-    state.removing = true;
+    let next = license.leftovers.first().unwrap_or(&license.activation);
+    let next = next.clone();
+    let request = next.release();
+    state.removing = Some(next);
     Answer::Later(request)
 }
 
@@ -660,8 +688,8 @@ pub fn remove() -> Answer {
 /// forgotten; without a verdict the license stays.
 pub fn removed(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
     let mut state = state();
-    state.removing = false;
-    let Some(license) = &mut state.license else {
+    let about = state.removing.take();
+    let (Some(license), Some(about)) = (&mut state.license, about) else {
         return reply("", false);
     };
     match polar::released(outcome) {
@@ -677,8 +705,8 @@ pub fn removed(store: &mut Store, native: &Native, outcome: Outcome) -> Answer {
             );
         }
     }
-    if !license.leftovers.is_empty() {
-        license.leftovers.remove(0);
+    if about != license.activation {
+        license.leftovers.retain(|a| *a != about);
         let _ = keychain::save(store, ITEM, Some(&license.text()));
         drop(state);
         return remove();
@@ -714,7 +742,7 @@ fn release_next(state: &mut State) -> Answer {
         return reply("", false);
     };
     let request = next.release();
-    state.release_tried = Some(clock::now_ms());
+    state.releases.last = Some(clock::now_ms());
     state.releasing = Some(next);
     Answer::Later(request)
 }
@@ -723,8 +751,8 @@ fn release_next(state: &mut State) -> Answer {
 pub fn released(store: &mut Store, outcome: Outcome) -> Answer {
     let mut state = state();
     let about = state.releasing.take();
-    state.release_failed = polar::released(outcome).is_err();
-    if state.release_failed {
+    state.releases.failed = polar::released(outcome).is_err();
+    if state.releases.failed {
         return reply("", false);
     }
     if let Some(license) = &mut state.license {

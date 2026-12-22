@@ -16,7 +16,10 @@
 //       "times": only the next N calls, then success again
 //       "hold": true keeps the answer back until /control/release
 //       "benefit": another benefit ID in a success, such as one Dashflow does not know
-//   /control/release                                 sends every answer held back, waiting for the first one
+//   /control/release {"count"}                       sends the oldest `count` answers held back (every one without
+//       it), waiting for the first one, and replies once the app has had time to read them. While an answer
+//       is held, a `clock +N` that reaches a timer waits for it, up to the request's timeout: until the
+//       release, wait with `clock until state` instead
 //   /control/clock {"days", "hours", "minutes"}      how far the test clock runs ahead of the wall clock
 //   /control/copy {"kind": "image" | "pdf", "text"}   puts an image or PDF that shows the text on the pasteboard
 //   /control/expect-mac-name                         409 unless this Mac's name labels every activate call
@@ -164,7 +167,7 @@ const replay = (name, body, benefit) => {
 let script = new Map();
 let calls = [];
 /** Sends the answers held back. */
-let held = [];
+const held = [];
 
 /** What the count of Activations makes of a call that would succeed: a recorded refusal, or undefined. */
 const refusal = (endpoint, { key, activation_id }) => {
@@ -210,10 +213,8 @@ const unlock = () => {
   }
 };
 
-const release = () => {
-  const waiting = held;
-  held = [];
-  for (const send of waiting) {
+const release = (count = held.length) => {
+  for (const send of held.splice(0, count)) {
     send();
   }
 };
@@ -313,12 +314,13 @@ const CONTROLS = {
     }
     return { status: 204 };
   },
-  async release() {
+  async release({ count }) {
     for (let i = 0; held.length === 0 && i < 100; i += 1) {
       // oxlint-disable-next-line no-await-in-loop -- polls until the app's request has arrived
       await wait(50);
     }
-    release();
+    release(count);
+    await wait(300);
     return { status: 204 };
   },
   reset() {

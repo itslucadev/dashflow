@@ -370,11 +370,9 @@ test "License: an answer about a License Key that has since changed is ignored"
   expect text "license-tier" == "Dashflow Free"
   request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked", "hold": true}
   tap "license-check"
-  clock +200 real
   type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000NEWK0020"
   tap "license-activate"
-  clock +500 real
-  expect text "license-masked-key" == "****-WK0020"
+  clock until state license.maskedKey == "****-WK0020" within 5000
   expect text "license-tier" == "Dashflow Pro"
   request POST "http://127.0.0.1:47321/control/release"
   clock data

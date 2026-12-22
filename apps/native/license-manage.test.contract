@@ -478,8 +478,6 @@ test "License: quitting between activation and release still releases the old Ac
   type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000OPEN0045"
   tap "license-activate"
   clock +500 real
-  clock +10
-  clock +200 real
   expect text "license-masked-key" == "****-EN0045"
   request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "deactivate", "count": 1}
   request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000QUIT0044", "count": 1}
@@ -516,15 +514,11 @@ test "License: a background check that answers meanwhile changes neither a new l
   clock data
   tap "license-replace"
   request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked", "hold": true}
-  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
-  clock +61000
-  clock +200 real
+  tap "license-check"
   request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 1}
   type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000CHKB0047"
   tap "license-activate"
-  clock +500 real
-  clock +10
-  clock +300 real
+  clock until state license.maskedKey == "****-KB0047" within 5000
   expect text "license-masked-key" == "****-KB0047"
   request POST "http://127.0.0.1:47321/control/release"
   clock data
@@ -535,14 +529,11 @@ test "License: a background check that answers meanwhile changes neither a new l
   expect tree missing "license-rejected"
   expect text "license-masked-key" == "****-KB0047"
   request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000CHKA0046", "count": 0}
-  request POST "http://127.0.0.1:47321/control/clock" {"hours": 50}
-  clock +61000
-  clock +200 real
+  tap "license-check"
   request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 2}
   tap "license-remove"
   tap "confirm-license-remove"
-  clock +500 real
-  expect text "license-tier" == "Dashflow Free"
+  clock until state license.tier == "free" within 5000
   request POST "http://127.0.0.1:47321/control/release"
   clock data
   clock +10
@@ -633,6 +624,90 @@ test "License: going back to a License Key that was not released yet uses no sec
   request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000BACK0050", "count": 1}
   request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000AWAY0051", "count": 0}
   request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 2}
+
+test "License: Remove This Mac while a replaced License Key is being released releases both Activations"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000OLDR0053"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "no-connection"}
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000NEWR0054"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect tree has "license-leftover"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "success", "hold": true, "times": 2}
+  tap "license-check"
+  tap "license-remove"
+  tap "confirm-license-remove"
+  expect text "license-remove" == "Removing…"
+  // The answer to the release arrives first, then the one to the removal.
+  request POST "http://127.0.0.1:47321/control/release" {"count": 1}
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect state license.unlocked == false
+  expect tree missing "license-masked-key"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000OLDR0053", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000NEWR0054", "count": 0}
+
+test "License: Remove This Mac during a release leaves none of several replaced License Keys in use"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000TWOA0055"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "no-connection"}
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000TWOB0056"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  tap "license-replace"
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000TWOC0057"
+  tap "license-activate"
+  clock data
+  clock +10
+  clock data
+  expect tree has "license-leftover"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000TWOA0055", "count": 1}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000TWOB0056", "count": 1}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000TWOC0057", "count": 1}
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "deactivate", "with": "success", "hold": true, "times": 2}
+  tap "license-check"
+  tap "license-remove"
+  tap "confirm-license-remove"
+  request POST "http://127.0.0.1:47321/control/release" {"count": 1}
+  request POST "http://127.0.0.1:47321/control/release"
+  clock data
+  clock +10
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  expect state license.unlocked == false
+  expect tree missing "license-masked-key"
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000TWOA0055", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000TWOB0056", "count": 0}
+  request POST "http://127.0.0.1:47321/control/expect-activations" {"key": "DASHFLOW-E2E00000-0000-4000-8000-0000TWOC0057", "count": 0}
 
 test "License: Remove This Mac stops iCloud sync and Keystrokes at once"
   request POST "http://127.0.0.1:47321/control/reset"
