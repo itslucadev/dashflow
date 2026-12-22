@@ -198,7 +198,7 @@ A test drive never reaches iCloud (`EXACT_AGENT`), so the suite sees the clip sy
 
 When sync resumes after a time without Pro, iCloud's settings win, except for the clip retention: the longer of the two wins and is sent, because a shorter one would delete clips on the next read of the history. `icloudPaused` in `app.contract` remembers that time, also over a restart, until iCloud has taken this Mac's settings. After that, and whenever sync is switched on by hand, a shorter retention syncs like any other setting.
 
-Still to verify with two Macs, a signed Official Build and a test iCloud account, never real data (DASH-12):
+Still to verify with two Macs, a signed Official Build and a test iCloud account, never real data (see Release check, step 4):
 
 - Pro ends by a rejection and by the end of Offline Grace while sync runs, also in the middle of a pull: nothing more is fetched or sent, by the shelf, app activation, wake, the 15 minute timer or Sync Now, and neither clips, pinboards nor the zone are removed.
 - Offline Grace ends while the Mac sleeps: the fetch on wake does nothing.
@@ -207,5 +207,50 @@ Still to verify with two Macs, a signed Official Build and a test iCloud account
 - "Keep history for" is 1 Month in iCloud and is set to 1 Year in Free, with an unpinned clip older than a month. When Pro returns, the clip stays, and both Macs show 1 Year, also when iCloud delivers its values late or another Mac changed the retention meanwhile. A later change to a shorter time on either Mac reaches the other.
 - One Mac in Free and one with Pro on the same iCloud account: the Pro Mac keeps syncing, the Free one catches up later.
 - An app started in Free with the switch on starts no sync, and resumes after activation.
+- A Default Pinboard is deleted, synced and restored: it reaches iCloud and the other Mac again.
 
 The stand-in outlives a scenario, so start each one with `reset`. The test clock moves the dates Dashflow reads, not Exact's timers; those follow `clock +N`. The requests of the last run are in `.exact/artifacts/polar-stand-in.jsonl`.
+
+## Release check: licensing
+
+Before each release that sells licenses, from `apps/native`. Steps 1 and 3 need the sandbox organization token; keep it in a private file and use it only inside a command. `captures/parity/2026-12-22-licensing/` (local) holds the scripts and the results of the first run.
+
+**1. The suite.** `EXACT_FEEDBACK=0 bun run check` and `EXACT_FEEDBACK=0 bun run test:e2e`. Expected: no findings, every scenario of both builds passes, `License Key leaks:` finds none.
+
+**2. Self-Built Version.** Build without `DASHFLOW_*` variables, start it isolated, open the License tab and restart it, with `nettop` watching. Expected: "Self-Built Version", everything unlocked, no connection of the app. Run the same watch on the sandbox build with a stored key first; it must show connections to Polar, or the watch proves nothing. Dashflow talks QUIC over IPv6, which `lsof -i` and `nettop -p` missed; watch the whole system and filter by process.
+
+**3. The real sandbox.** By hand, or with the scripts:
+
+```sh
+DASHFLOW_LICENSE_CHECK=1 DASHFLOW_TEST_OVERRIDES=1 CARGO_TARGET_DIR="$PWD/target/sandbox" EXACT_FEEDBACK=0 bun exact.mjs mac
+```
+
+Start it with `EXACT_AGENT=live`, an `EXACT_AGENT_STORAGE` name, `DASHFLOW_DATA_DIR` and `DASHFLOW_TEST_BROWSER`. The data directory alone does not isolate a build: Exact keeps the switches (iCloud Sync too) and the License Key by bundle ID, which the installed app shares. Delete the target directory afterwards. For purchases and the portal, see `docs/POLAR.md`.
+
+| Do | Expected in the License tab |
+| --- | --- |
+| Click both Buy buttons | the two checkout links of `docs/POLAR.md` |
+| Buy Dashflow Pro with a Trial, activate | Dashflow Pro; the portal lists this Mac by name |
+| Remove the Mac in the portal, Check Now | Dashflow Free, "Polar no longer accepts this License Key..."; Activate Again returns Pro |
+| Cancel at the period's end, Check Now | still Dashflow Pro |
+| Revoke the subscription, restart | Dashflow Free, one notice in the shelf |
+| Buy and activate Lifetime over Pro | Dashflow Pro Lifetime, the reminder to cancel the subscription; Pro's Activation is released |
+| Refund Lifetime with `revoke_benefits`, Check Now | Dashflow Free |
+| Activate a fourth Mac | the message about three Activations; nothing changes |
+| Remove This Mac | Dashflow Free; Polar counts one Activation less |
+| Pro, then Free, then Pro with a new key, on a store with old clips, a Custom Pinboard, an image and a PDF | the stored rows never change; Free hides and locks them, Pro shows all of them again |
+
+End every test subscription and refund the orders. Compare new answers with the stand-in, and record any that differ in `fixtures/polar/sandbox-answers.json`, without keys, addresses and Mac names.
+
+**4. iCloud, by a person.** Needs two Macs, a test iCloud account and a signed build; not done yet. A development profile with iCloud goes in through `EXACT_MAC_PROFILE`:
+
+```sh
+EXACT_MAC_PROFILE=<file> DASHFLOW_LICENSE_CHECK=1 DASHFLOW_TEST_OVERRIDES=1 CARGO_TARGET_DIR="$PWD/target/signed" EXACT_FEEDBACK=0 bun exact.mjs mac
+codesign -d --entitlements - --xml <Dashflow.app> | plutil -p -
+```
+
+Expected: the CloudKit container and key-value store entitlements, and `Contents/embedded.provisionprofile`. Sign both Macs in to the test account before iCloud Sync is switched on, then work through "Still to verify" above. A scripted start needs `DASHFLOW_ICLOUD_E2E=1`, or it never reaches iCloud; `DASHFLOW_TEST_ICLOUD` must be unset. Development and production are separate CloudKit environments: deploy the schema to production before the release.
+
+**5. Also by a person.** The real Keychain: `sh tools/keychain-check.sh`. A real sleep of more than 24 hours with a key active: Dashflow checks the key after the wake. VoiceOver and light and dark on the License tab.
+
+**6. Live Polar, by Lucas.** The build with `DASHFLOW_LICENSE_CHECK=1` and without test overrides fails until the live `POLAR` constant in `data/src/license.rs` has the organization ID, the benefit IDs of Dashflow Pro and Dashflow Pro Lifetime, their two checkout links and the customer portal link. Set up the live organization like the sandbox (`docs/POLAR.md`): prices in USD, 14-day Trial with "Prevent trial abuse", three Activations that customers may remove, no expiry, no grace period after revocation. Then buy each plan once for real, activate, and refund.

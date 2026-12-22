@@ -30,12 +30,32 @@ Paths: `POST /v1/customer-portal/license-keys/{activate,validate,deactivate}`. R
 | validate, revoked or disabled key | 404 | `ResourceNotFound` | `License key is no longer active.` |
 | activate, limit reached | 403 | `NotPermitted` | `License key activation limit already reached` |
 | activate, revoked or disabled key | 403 | `NotPermitted` | `License key is no longer active. This license key can not be activated.` |
+| validate, expired key | 404 | `ResourceNotFound` | `License key has expired.` |
+| activate, expired key | 403 | `NotPermitted` | `License key has expired.` |
 | Activation ID is not a UUID | 422 | `RequestValidationError` | list of field errors |
 
-An expired key was not recorded. Revoked and disabled were set through the API, not by a cancellation or refund.
+Expiry was set through the API: Dashflow's keys have no expiry date of their own. Deactivating still works on an expired or revoked key (204), so an Activation can always be released.
 
-[Documented rate limit](https://polar.sh/docs/api-reference/introduction): 3 requests per second for these endpoints, in both environments; beyond that Polar answers 429. Not triggered on purpose, so its body is unrecorded.
+[Documented rate limit](https://polar.sh/docs/api-reference/introduction): 3 requests per second for these endpoints, in both environments; beyond that Polar answers 429. Six parallel `validate` calls did not trigger it, so its answer here is unrecorded. The organization API did answer 429: no body, `retry-after: 60`. The stand-in answers that way.
+
+## What a customer's actions do to the License Key
+
+Seen in the sandbox on 2026-12-22 (DASH-12). Dashflow notices at its next check.
+
+| Action | License Key |
+| --- | --- |
+| Trial or subscription cancelled at the period's end | granted until then, revoked about a second after the end |
+| Subscription revoked at once | revoked after about 3 seconds, once 26 |
+| Subscription order refunded | stays granted, and the subscription goes on: revoke the subscription too. `revoke_benefits` is refused for such an order (400) |
+| Lifetime order refunded with `revoke_benefits` | revoked after about 4 seconds; without it, the key stays granted |
+| Mac removed in the portal | granted; `validate` with that Activation answers 404 `Not found` |
+| Key rotated in the portal | the old key answers 404 `Not found`; its Activations move to the new key. A Mac that enters the new key takes another Activation, and the old one counts until it is removed in the portal |
+| Lifetime bought beside Dashflow Pro | a second key; the subscription goes on until the customer cancels it |
 
 ## Test purchases
 
 Card `4242 4242 4242 4242`, any future date, any CVC. Polar rejects addresses without a mail server such as `example.com`; use `delivered+<label>@resend.dev`, a test sink.
+
+One Trial per customer: Polar ignores the `+<label>` of the address and also recognizes the card. A second purchase with the same mailbox or card is charged at once. For another Trial, use a mailbox and a [Stripe test card](https://docs.stripe.com/testing#cards) without one, such as `suppressed+<label>@resend.dev` with `5555 5555 5555 4444` (both used on 2026-12-22).
+
+The portal sends its login code by email. To open it for a test customer, create a customer session (`POST /v1/customer-sessions/`) and open its `customer_portal_url`; the link signs in, so keep it out of logs.
