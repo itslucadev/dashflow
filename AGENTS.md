@@ -1,6 +1,6 @@
 # Dashflow reference parity
 
-For every change, record a real interaction video of the affected Dashflow workflow, labelled "Dashflow", before calling the work complete. Include every affected screen and setting. No side-by-side reference comparison video is required. Exception: purely visual prototypes and tuning (colors, shaders) need only a screenshot or short clip, no video.
+For every change, record a real interaction video of the affected Dashflow workflow before calling the work complete. Include every affected screen and setting. No side-by-side reference comparison video is required. Exception: purely visual prototypes and tuning (colors, shaders) need only a screenshot or short clip, no video.
 
 Reproduce differences in the native apps first. Match Tinycast's layout, controls, motion and keyboard behavior 1:1 unless Lucas explicitly requests a deviation. Keep approved deviations, including the removed launcher background lines. Use the original Switchy or Clippy for functionality Tinycast does not contain.
 
