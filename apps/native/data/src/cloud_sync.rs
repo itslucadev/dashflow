@@ -15,7 +15,10 @@
 //! 64 MB). Retention is local: expiry never sends a delete, and a received clip older than the
 //! local retention is not stored. A deletion made by the user is the one thing that propagates, and
 //! it wins over an edit made elsewhere.
-use super::clipboard::{self, Item, Rep};
+use super::{
+    clipboard::{self, Item, Rep},
+    license,
+};
 use block2::RcBlock;
 use exact_runner::{Native, Value};
 use objc2::{
@@ -230,20 +233,25 @@ fn describe(error: &NSError) -> String {
     format!("{} ({})", error.localizedDescription(), error.code())
 }
 
-/// Sync never runs from an agent's test run unless an end-to-end run asks for it explicitly.
+/// Whether anything may be exchanged with iCloud, clips or settings: it needs the Pro Features. Sync
+/// also never runs from an agent's test run unless an end-to-end run asks for it explicitly.
 pub(crate) fn allowed() -> bool {
-    std::env::var_os("EXACT_AGENT").is_none()
-        || std::env::var("DASHFLOW_ICLOUD_E2E").is_ok_and(|v| v == "1")
+    license::unlocked()
+        && (std::env::var_os("EXACT_AGENT").is_none()
+            || std::env::var("DASHFLOW_ICLOUD_E2E").is_ok_and(|v| v == "1"))
 }
 
-/// Starts or stops the engine with the `icloudWork` resource. A changed retention is picked up by
-/// the running engine.
-pub fn configure(on: bool, retention: &str, native: &Native) {
+/// Starts or stops the engine with the `icloudWork` resource and says which. `on` is the person's switch;
+/// without the Pro Features the engine stops whatever it says. Stopping keeps the engine's state, the
+/// local clips and the zone, and local changes wait in `sync_pending` for the next start. A changed
+/// retention is picked up by the running engine.
+pub fn configure(on: bool, retention: &str, native: &Native) -> bool {
     *lock(&RETENTION) = retention.to_string();
+    let on = on && license::unlocked();
     let mut worker = lock(&WORKER);
     if on {
         if worker.is_some() || !allowed() {
-            return;
+            return on;
         }
         let (tx, rx) = channel();
         let native = native.clone();
@@ -257,6 +265,7 @@ pub fn configure(on: bool, retention: &str, native: &Native) {
         invalidate_pulls();
         let _ = tx.send(Msg::Stop);
     }
+    on
 }
 
 /// Hands a message to the running worker. A no-op while sync is off.
@@ -396,7 +405,13 @@ fn work(rx: &Receiver<Msg>, native: &Native) {
 
     let observers = observe(rx_sender(), &container, native);
     loop {
-        match rx.recv_timeout(FALLBACK) {
+        let message = rx.recv_timeout(FALLBACK);
+        // Offline Grace can end up to a minute before `license::TOPIC` stops this worker, for example
+        // while the Mac sleeps. What is skipped here is sent and fetched after the next start.
+        if !allowed() && !matches!(message, Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected)) {
+            continue;
+        }
+        match message {
             Ok(Msg::Local) => {
                 while matches!(rx.try_recv(), Ok(Msg::Local)) {}
                 flush_pending(&ctx, &engine);

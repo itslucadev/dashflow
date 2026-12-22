@@ -973,13 +973,18 @@ component Dashflow
   state settingsTab = "General"
   state settingsQuery = ""
   state returnMode = "apps"
-  resource keycastShortcut = globalShortcut(id="keycast", keys=keycastKeys) when keycastKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycast", keys="", registered=false)
-  resource keycastLargerShortcut = globalShortcut(id="keycastLarger", keys=keycastLargerKeys) when keycastEnabled and keycastLargerKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastLarger", keys="", registered=false)
-  resource keycastSmallerShortcut = globalShortcut(id="keycastSmaller", keys=keycastSmallerKeys) when keycastEnabled and keycastSmallerKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastSmaller", keys="", registered=false)
-  resource keycastStyleShortcut = globalShortcut(id="keycastStyle", keys=keycastStyleKeys) when keycastEnabled and keycastStyleKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastStyle", keys="", registered=false)
-  resource keycastBackgroundShortcut = globalShortcut(id="keycastBackground", keys=keycastBackgroundKeys) when keycastEnabled and keycastBackgroundKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastBackground", keys="", registered=false)
-  resource keycastModeShortcut = globalShortcut(id="keycastMode", keys=keycastModeKeys) when keycastEnabled and keycastModeKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastMode", keys="", registered=false)
-  resource keycastPlaceShortcut = globalShortcut(id="keycastPlace", keys=keycastPlaceKeys) when keycastEnabled and keycastPlaceKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastPlace", keys="", registered=false)
+  // Keystrokes needs the Pro Features: without them the services stop whatever the switches say, and the view
+  // mirrors that. `keycastEnabled` and `icloudSync` stay the person's choice and apply again with Pro.
+  derive keycastOn = keycastEnabled and license.unlocked
+  // Once the license is known, so no Pro marker flashes while Settings opens.
+  derive proLocked = license.tier != "" and not license.unlocked
+  resource keycastShortcut = globalShortcut(id="keycast", keys=keycastKeys) when keycastKeys != "" and license.unlocked and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycast", keys="", registered=false)
+  resource keycastLargerShortcut = globalShortcut(id="keycastLarger", keys=keycastLargerKeys) when keycastOn and keycastLargerKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastLarger", keys="", registered=false)
+  resource keycastSmallerShortcut = globalShortcut(id="keycastSmaller", keys=keycastSmallerKeys) when keycastOn and keycastSmallerKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastSmaller", keys="", registered=false)
+  resource keycastStyleShortcut = globalShortcut(id="keycastStyle", keys=keycastStyleKeys) when keycastOn and keycastStyleKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastStyle", keys="", registered=false)
+  resource keycastBackgroundShortcut = globalShortcut(id="keycastBackground", keys=keycastBackgroundKeys) when keycastOn and keycastBackgroundKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastBackground", keys="", registered=false)
+  resource keycastModeShortcut = globalShortcut(id="keycastMode", keys=keycastModeKeys) when keycastOn and keycastModeKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastMode", keys="", registered=false)
+  resource keycastPlaceShortcut = globalShortcut(id="keycastPlace", keys=keycastPlaceKeys) when keycastOn and keycastPlaceKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="keycastPlace", keys="", registered=false)
   resource emojiShortcut = globalShortcut(id="emoji", keys=emojiKeys) when charactersEnabled and emojiKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="emoji", keys="", registered=false)
   resource launcherShortcut = globalShortcut(id="launcher", keys=launcherKeys) when launcherEnabled and launcherKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="launcher", keys="", registered=false)
   resource switcherShortcut = globalShortcut(id="switcher", keys=switcherKeys) when switcherEnabled and switcherKeys != "" and recordingShortcut == "" and not shortcutIgnored as shape GlobalShortcut else empty(id="switcher", keys="", registered=false)
@@ -1004,7 +1009,7 @@ component Dashflow
   resource clipboardWork = clipboardWork(clipboardEnabled) as shape Reply else empty(ok=false, error="")
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
   resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="", rejected=false, lastCheck="", offlineUntil="", offlineDays=0, notice=false, due=false, rejectedPro=false, cancelPro=false, leftover=false, releaseDue=false)
-  resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
+  resource icloudStatus = icloudStatus() when icloudSync and license.unlocked and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
   resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="")
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
   resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="", launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, launcherDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", compactShortcuts="", favorites=[], login=false))
@@ -1098,7 +1103,14 @@ component Dashflow
   derive padC = round(4 * ui)
   derive animated = animationsEnabled and not motion.prefersReducedMotion
   action toggleKeycast(checked: bool)
-    keycastEnabled = checked
+    if license.unlocked
+      keycastEnabled = checked
+  // The menu bar menu's item: like every locked control, it leads to the License tab.
+  action toggleKeycastFromMenu
+    if proLocked
+      openLicense()
+    else
+      toggleKeycast(not keycastEnabled)
   action setKeycastMode(v: string)
     keycastMode = v
   action setKeycastPosition(v: string)
@@ -1132,10 +1144,11 @@ component Dashflow
   // The position customizer: a draggable sample over the dimmed screen. A click anywhere else
   // saves the spot, Escape keeps the old one.
   action placeKeycast
-    keycastEnabled = true
-    keycastPlacing = true
-    keycastConfirmed = keycast.confirmed
-    keycastCancelled = keycast.cancelled
+    if license.unlocked
+      keycastEnabled = true
+      keycastPlacing = true
+      keycastConfirmed = keycast.confirmed
+      keycastCancelled = keycast.cancelled
   action cancelKeycastPlacement
     keycastPlacing = false
     keycastCancelled = keycast.cancelled
@@ -1154,13 +1167,16 @@ component Dashflow
     after(1, finishKeycastPlacement)
   task keycastUnplaced when keycastPlacing and keycast.cancelled != keycastCancelled
     after(1, cancelKeycastPlacement)
+  // Pro ended meanwhile: the customizer is gone and must not come back by itself with Pro.
+  task keycastLocked when keycastPlacing and not license.unlocked
+    after(1, cancelKeycastPlacement)
   action setKeycastMouse(checked: bool)
     keycastMouse = checked
   action previewKeycast
     send utility = previewKeyboardVisualizer()
   action sampleKeycast
     refresh keycast
-  task keycastUpdates when keycastEnabled
+  task keycastUpdates when keycastOn
     every(200, sampleKeycast)
   action revealShortcuts
     shortcutsRevealed = true
@@ -1678,7 +1694,7 @@ component Dashflow
   action shortcut(id: string)
     // A second press of the shortcut that opened an overlay puts it away again.
     if id == "keycast"
-      keycastEnabled = not keycastEnabled
+      toggleKeycast(not keycastEnabled)
     else if id == "keycastLarger"
       keycastLarger()
     else if id == "keycastSmaller"
@@ -2414,8 +2430,9 @@ component Dashflow
   action syncNow
     send iCloudSynced = syncICloud()
   action toggleICloud(checked: bool)
-    icloudSync = checked
-    settingsAdopted = 0
+    if license.unlocked
+      icloudSync = checked
+      settingsAdopted = 0
   // Applies the keys a loaded file set; Launch at login goes through the login-item service.
   action applyLoaded(s: LoadedSettings)
     if s.present.includes("tone")
@@ -2908,7 +2925,7 @@ component Dashflow
   // window back to its place, so there only the tab changes.
   action openLicense
     setTab("License")
-    if mode != "settings"
+    if mode != "settings" or not opened
       settings()
   action showPermissionScreen
     settingsTab = "Permissions"
@@ -3611,8 +3628,12 @@ component Dashflow
                     column gap=2 flex=1
                       text "iCloud Sync" font-size=13
                       text "Off by default. Uses your private iCloud, so nothing is shared with anyone else." font-size=11 color="-exact-secondary-label"
-                    input type="checkbox" switch checked=icloudSync change=toggleICloud testId="toggle-icloud" aria-label="iCloud Sync"
-                if icloudSync
+                    input type="checkbox" switch checked=icloudSync change=toggleICloud disabled=proLocked testId="toggle-icloud" aria-label="iCloud Sync"
+                  if proLocked
+                    row gap=10
+                      text "Off while the Pro Features are locked. Nothing is deleted on this Mac or in iCloud." font-size=12 color="-exact-secondary-label" flex=1
+                      ProMarker(control="icloud-pro", note="iCloud Sync", open=openLicense, scale=1)
+                if icloudSync and license.unlocked
                   section
                     header
                       text "Status"
@@ -3750,14 +3771,18 @@ component Dashflow
                   input id="raycast-open" display="none" change=raycastPicked cancel=ignorePick
               else if settingsTab == "Keystrokes"
                 section
-                  FeatureSwitch(title="Enable Keystrokes", subtitle="Shows the keys you press on screen.", symbol="symbol:sf/keyboard", enabled=keycastEnabled, toggle=toggleKeycast, control="toggle-keycast")
+                  FeatureSwitch(title="Enable Keystrokes", subtitle="Shows the keys you press on screen.", symbol="symbol:sf/keyboard", enabled=keycastEnabled, toggle=toggleKeycast, control="toggle-keycast", locked=proLocked)
+                  if proLocked
+                    row gap=10
+                      text "Off while the Pro Features are locked. Your settings are kept." font-size=12 color="-exact-secondary-label" flex=1
+                      ProMarker(control="keycast-pro", note="Keystrokes", open=openLicense, scale=1)
                 section
                   header
                     text "Keystrokes"
                   row
                     text "Toggle Keystrokes" font-size=13 flex=1
                     ShortcutButton(identity="keycast", keys=keycastKeys, begin=beginShortcut)
-                  if keycastKeys != "" and recordingShortcut == "" and not keycastShortcut.registered
+                  if keycastKeys != "" and recordingShortcut == "" and license.unlocked and not keycastShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   footer
@@ -3804,14 +3829,14 @@ component Dashflow
                       option value="custom" "Custom"
                   row
                     text (keycastPlacing ? "Click anywhere to save, press Escape to cancel" : "Drag the overlay to any spot on the screen") font-size=12 color="-exact-secondary-label" flex=1
-                    button press=placeKeycast disabled=(not keycast.available or keycastPlacing) testId="keycast-place"
+                    button press=placeKeycast disabled=(proLocked or not keycast.available or keycastPlacing) testId="keycast-place"
                       text "Open Position Customizer…"
                   row
                     text "Show clicks and scrolling" font-size=13 flex=1
                     input type="checkbox" switch checked=keycastMouse change=setKeycastMouse testId="keycast-mouse" aria-label="Show clicks and scrolling"
                   row
                     text "On the display under your pointer" font-size=12 color="-exact-secondary-label" flex=1
-                    button press=previewKeycast disabled=(not keycastEnabled or not keycast.active) testId="keycast-preview"
+                    button press=previewKeycast disabled=(not keycastOn or not keycast.active) testId="keycast-preview"
                       text "Preview"
                 section
                   header
@@ -3836,37 +3861,37 @@ component Dashflow
                   row
                     text "Larger keystrokes" font-size=13 flex=1
                     ShortcutButton(identity="keycastLarger", keys=keycastLargerKeys, begin=beginShortcut)
-                  if keycastLargerKeys != "" and recordingShortcut == "" and keycastEnabled and not keycastLargerShortcut.registered
+                  if keycastLargerKeys != "" and recordingShortcut == "" and keycastOn and not keycastLargerShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Smaller keystrokes" font-size=13 flex=1
                     ShortcutButton(identity="keycastSmaller", keys=keycastSmallerKeys, begin=beginShortcut)
-                  if keycastSmallerKeys != "" and recordingShortcut == "" and keycastEnabled and not keycastSmallerShortcut.registered
+                  if keycastSmallerKeys != "" and recordingShortcut == "" and keycastOn and not keycastSmallerShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Next style" font-size=13 flex=1
                     ShortcutButton(identity="keycastStyle", keys=keycastStyleKeys, begin=beginShortcut)
-                  if keycastStyleKeys != "" and recordingShortcut == "" and keycastEnabled and not keycastStyleShortcut.registered
+                  if keycastStyleKeys != "" and recordingShortcut == "" and keycastOn and not keycastStyleShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Next background" font-size=13 flex=1
                     ShortcutButton(identity="keycastBackground", keys=keycastBackgroundKeys, begin=beginShortcut)
-                  if keycastBackgroundKeys != "" and recordingShortcut == "" and keycastEnabled and not keycastBackgroundShortcut.registered
+                  if keycastBackgroundKeys != "" and recordingShortcut == "" and keycastOn and not keycastBackgroundShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Next display mode" font-size=13 flex=1
                     ShortcutButton(identity="keycastMode", keys=keycastModeKeys, begin=beginShortcut)
-                  if keycastModeKeys != "" and recordingShortcut == "" and keycastEnabled and not keycastModeShortcut.registered
+                  if keycastModeKeys != "" and recordingShortcut == "" and keycastOn and not keycastModeShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Position customizer" font-size=13 flex=1
                     ShortcutButton(identity="keycastPlace", keys=keycastPlaceKeys, begin=beginShortcut)
-                  if keycastPlaceKeys != "" and recordingShortcut == "" and keycastEnabled and not keycastPlaceShortcut.registered
+                  if keycastPlaceKeys != "" and recordingShortcut == "" and keycastOn and not keycastPlaceShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   footer
@@ -3876,7 +3901,7 @@ component Dashflow
                     text "Privacy & Permissions"
                   row
                     column flex=1 gap=4
-                      text (not keycastEnabled ? "Keystrokes is off" : not keycast.available ? "Accessibility permission required" : keycast.secure ? "Paused for Secure Input" : keycast.active ? "Ready" : "Starting…") font-size=13 testId="keycast-status"
+                      text (proLocked ? "Needs Dashflow Pro" : not keycastEnabled ? "Keystrokes is off" : not keycast.available ? "Accessibility permission required" : keycast.secure ? "Paused for Secure Input" : keycast.active ? "Ready" : "Starting…") font-size=13 testId="keycast-status"
                       text "Processed on this Mac. No typing history is saved. The overlay never takes keyboard focus." font-size=12 color="-exact-secondary-label"
                     if not keycast.available
                       button press=openPermission("accessibility") testId="keycast-permission"
@@ -3888,7 +3913,7 @@ component Dashflow
                     text "All keystrokes can reveal what you type. macOS Secure Input pauses the overlay; normal text fields are still visible. Turn it off before entering sensitive text."
               else if settingsTab == "Applications"
                 section
-                  FeatureSwitch(title="Enable Applications", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:sf/square.grid.2x2", enabled=launcherEnabled, toggle=toggleLauncher, control="toggle-launcher")
+                  FeatureSwitch(title="Enable Applications", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:sf/square.grid.2x2", enabled=launcherEnabled, toggle=toggleLauncher, control="toggle-launcher", locked=false)
                 section
                   header
                     text "Applications"
@@ -3903,7 +3928,7 @@ component Dashflow
                         image (favorites.includes(app.id) ? "symbol:star-fill" : "symbol:star") width=14 height=14
               else if settingsTab == "Navigation"
                 section
-                  FeatureSwitch(title="Enable Navigation", subtitle="Switch between open windows.", symbol="symbol:sf/rectangle.3.group", enabled=switcherEnabled, toggle=toggleSwitcher, control="toggle-switcher")
+                  FeatureSwitch(title="Enable Navigation", subtitle="Switch between open windows.", symbol="symbol:sf/rectangle.3.group", enabled=switcherEnabled, toggle=toggleSwitcher, control="toggle-switcher", locked=false)
                 section
                   header
                     text "Appearance"
@@ -4109,7 +4134,7 @@ component Dashflow
                     text "Matches apps whose bundle identifier starts with the text. Ignoring the shortcut switches Show Switcher off while that app is frontmost."
               else if settingsTab == "Clipboard"
                 section
-                  FeatureSwitch(title="Enable Clipboard History", subtitle="Keep copied items ready to reuse.", symbol="symbol:sf/doc.on.clipboard", enabled=clipboardEnabled, toggle=toggleClipboard, control="toggle-clipboard")
+                  FeatureSwitch(title="Enable Clipboard History", subtitle="Keep copied items ready to reuse.", symbol="symbol:sf/doc.on.clipboard", enabled=clipboardEnabled, toggle=toggleClipboard, control="toggle-clipboard", locked=false)
                 section
                   header
                     text "Clipboard History"
@@ -4255,7 +4280,7 @@ component Dashflow
                     text "Copies from these apps are never saved. Excluding an app keeps what is already saved; Remove deletes it from every Mac."
               else if settingsTab == "File Search"
                 section
-                  FeatureSwitch(title="Enable File Search", subtitle="Search files in the folders you choose.", symbol="symbol:sf/folder", enabled=filesEnabled, toggle=toggleFiles, control="toggle-files")
+                  FeatureSwitch(title="Enable File Search", subtitle="Search files in the folders you choose.", symbol="symbol:sf/folder", enabled=filesEnabled, toggle=toggleFiles, control="toggle-files", locked=false)
                 section
                   header
                     text "File Search"
@@ -4282,7 +4307,7 @@ component Dashflow
                     text "Folder paths are separated by commas. Hidden files, app bundles and build dependencies are skipped. Search matches names and paths. The index stays in memory; refresh after adding or moving files."
               else if settingsTab == "Notes"
                 section
-                  FeatureSwitch(title="Enable Notes", subtitle="Plain Markdown in a floating editor.", symbol="symbol:sf/note.text", enabled=notesEnabled, toggle=toggleNotes, control="toggle-notes")
+                  FeatureSwitch(title="Enable Notes", subtitle="Plain Markdown in a floating editor.", symbol="symbol:sf/note.text", enabled=notesEnabled, toggle=toggleNotes, control="toggle-notes", locked=false)
                 section
                   header
                     text "Notes"
@@ -4298,7 +4323,7 @@ component Dashflow
                     text "Plain Markdown files. Edits save locally as you type. The first line becomes the title. Existing notes stay in their original folder when you change this path."
               else if settingsTab == "Emoji & Symbols"
                 section
-                  FeatureSwitch(title="Enable Emoji & Symbols", subtitle="Search and insert emoji and symbols.", symbol="symbol:emoji", enabled=charactersEnabled, toggle=toggleCharacters, control="toggle-characters")
+                  FeatureSwitch(title="Enable Emoji & Symbols", subtitle="Search and insert emoji and symbols.", symbol="symbol:emoji", enabled=charactersEnabled, toggle=toggleCharacters, control="toggle-characters", locked=false)
                 section
                   header
                     text "Commands"
@@ -4331,10 +4356,10 @@ component Dashflow
               else if settingsTab == "System Settings" or settingsTab == "System Actions"
                 if settingsTab == "System Settings"
                   section
-                    FeatureSwitch(title="Enable System Settings", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:settings", enabled=systemSettingsEnabled, toggle=toggleSystemSettings, control="toggle-system-settings")
+                    FeatureSwitch(title="Enable System Settings", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:settings", enabled=systemSettingsEnabled, toggle=toggleSystemSettings, control="toggle-system-settings", locked=false)
                 else
                   section
-                    FeatureSwitch(title="Enable System Actions", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:sf/bolt", enabled=systemActionsEnabled, toggle=toggleSystemActions, control="toggle-system-actions")
+                    FeatureSwitch(title="Enable System Actions", subtitle="Disables the feature and its associated shortcuts.", symbol="symbol:sf/bolt", enabled=systemActionsEnabled, toggle=toggleSystemActions, control="toggle-system-actions", locked=false)
                 section
                   header
                     text settingsTab
@@ -4544,8 +4569,8 @@ component Dashflow
         button press=openTool("system-actions") testId="tray-system-actions" disabled=(not systemActionsEnabled)
           text "System Actions"
         hr
-        button press=toggleKeycast(not keycastEnabled) testId="tray-keycast"
-          text (keycastEnabled ? "Stop Keystrokes" : "Start Keystrokes")
+        button press=toggleKeycastFromMenu testId="tray-keycast"
+          text (proLocked ? "Start Keystrokes (Pro)…" : keycastEnabled ? "Stop Keystrokes" : "Start Keystrokes")
         button press=showPermissionScreen testId="tray-permissions"
           text "Permissions…"
         button press=settings testId="tray-settings"

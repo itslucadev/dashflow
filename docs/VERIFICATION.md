@@ -145,7 +145,7 @@ sh scripts/e2e.sh self-built               # one of them
 sh scripts/e2e.sh official
 ```
 
-`scripts/e2e.sh` runs the app twice: as a Self-Built Version (every scenario but the license ones, log `.exact/artifacts/e2e.log`) and as an Official Build (`license.test.contract`, `license-check.test.contract`, `license-manage.test.contract`, `history-limit.test.contract`, `text-search.test.contract` and `pinboards.test.contract`, log `.exact/artifacts/e2e-official.log`), each in its own target directory. It saves the pasteboard first and restores it afterwards, together with whatever you copy meanwhile, except passwords. It tells its own copies by the text prefix `DASHFLOW-E2E` or, for images and files, the pasteboard type `app.lucabecker.dashflow.e2e`; a scenario whose copy has neither overwrites yours. Name a new test file in the script, or it does not run. Plain `bun exact.mjs test macos` runs every file on one build and fails the other build's scenarios.
+`scripts/e2e.sh` runs the app twice: as a Self-Built Version (every scenario but the license ones, log `.exact/artifacts/e2e.log`) and as an Official Build (`license.test.contract`, `license-check.test.contract`, `license-manage.test.contract`, `history-limit.test.contract`, `text-search.test.contract`, `pinboards.test.contract` and `pro-services.test.contract`, log `.exact/artifacts/e2e-official.log`), each in its own target directory. It saves the pasteboard first and restores it afterwards, together with whatever you copy meanwhile, except passwords. It tells its own copies by the text prefix `DASHFLOW-E2E` or, for images and files, the pasteboard type `app.lucabecker.dashflow.e2e`; a scenario whose copy has neither overwrites yours. Name a new test file in the script, or it does not run. Plain `bun exact.mjs test macos` runs every file on one build and fails the other build's scenarios.
 
 | Setting | Read | Release build |
 | --- | --- | --- |
@@ -188,5 +188,16 @@ In Dashflow Free the clipboard history holds the last 24 hours. The rule is `his
 Custom Pinboards are read-only in Dashflow Free. The rule is `require_editable` in `data/src/clipboard.rs`: every new way for a person to change a pinboard or its pins calls it, imports do not. A pinboard is a Default Pinboard by its id alone (`DEFAULT_BOARDS`). `pinboards.test.contract` imports `fixtures/pinboards.dashflow` (written by `tools/make-pinboards-fixture.py`) to get a Custom Pinboard in Free. The view disables what is locked, so to test a gate in the service, move `/control/clock` past the 30 days of Offline Grace: Rust locks at once, the view within a minute.
 
 Search inside images and PDFs needs Pro too. Without it `Clipboard::history` starts no text extraction and does not read `clip_text`; stored text stays. `text-search.test.contract` copies images and PDFs through the stand-in's `/control/copy` (`tools/copy-text-fixture.swift` draws them) and waits for macOS's real recognition with `clock until state`. The shelf shows one Pro marker for everything Free leaves out (`clipsLeftOut` in `app.contract`); for images and PDFs it only says that they were not searched inside, never that they match.
+
+iCloud sync and Keystrokes stop without the Pro Features and resume with them (`pro-services.test.contract`). The gates are `cloud_sync::allowed` and `cloud_sync::configure` for clips and settings, and `keycast::status` for the overlay, its event monitors and the position customizer; the view releases the shortcuts. The switches (`icloudSync`, `keycastEnabled`) keep the person's choice, and no backup, settings file or Raycast import carries them. `fixtures/pro-services.dashflow` is a backup edited to try it, written by `tools/make-pro-services-fixture.py`.
+
+A test drive never reaches iCloud (`EXACT_AGENT`), so the suite sees the sync service's decision (`icloudWork.ok`), not its traffic. Still to verify with two Macs, a signed Official Build and a test iCloud account, never real data (DASH-12):
+
+- Pro ends by a rejection and by the end of Offline Grace while sync runs, also in the middle of a pull: nothing more is fetched or sent, by the shelf, app activation, wake, the 15 minute timer or Sync Now, and neither clips, pinboards nor the zone are removed.
+- Offline Grace ends while the Mac sleeps: the fetch on wake does nothing.
+- Clips, pins, pinboards and deletions made in Free on either Mac arrive on both after Pro returns, without a restart and without opening Settings.
+- Appearance settings do not travel in Free. When Pro returns, the values in iCloud win over local changes to the same settings made in Free, as when sync is switched on.
+- One Mac in Free and one with Pro on the same iCloud account: the Pro Mac keeps syncing, the Free one catches up later.
+- An app started in Free with the switch on starts no sync, and resumes after activation.
 
 The stand-in outlives a scenario, so start each one with `reset`. The test clock moves the dates Dashflow reads, not Exact's timers; those follow `clock +N`. The requests of the last run are in `.exact/artifacts/polar-stand-in.jsonl`.

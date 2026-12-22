@@ -1,4 +1,5 @@
 //! Ephemeral input visualization. No event is written to storage or forwarded.
+use super::license;
 use exact_runner::{DataError, Value};
 use objc2::{
     AnyThread, MainThreadMarker, MainThreadOnly,
@@ -147,11 +148,17 @@ impl Config {
         )
     }
 }
+/// The `keyboardVisualizer` resource: takes over the settings and answers how the overlay is doing. Without
+/// the Pro Features it is off whatever the switch says, so the overlay, its event monitors and the position
+/// customizer stop.
 pub fn status(args: &[Value]) -> Result<Value, DataError> {
-    let config = Config::read(args)?;
+    let mut config = Config::read(args)?;
+    config.enabled &= license::unlocked();
+    config.placing &= config.enabled;
     let available = unsafe { AXIsProcessTrusted() };
     let enabled = config.enabled;
-    let placing = PLACING.load(Ordering::Relaxed);
+    // Off, the customizer closes with the queued `configure` below; nothing asks again to see that.
+    let placing = enabled && PLACING.load(Ordering::Relaxed);
     dispatch2::DispatchQueue::main()
         .exec_async(move || VISUALIZER.with(|v| v.borrow_mut().configure(config, available)));
     Ok(Value::record(vec![

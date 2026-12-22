@@ -1,0 +1,245 @@
+// iCloud sync and Keystrokes against the build with the license check on (scripts/e2e.sh). A test drive never
+// reaches iCloud, so `icloudWork.ok` stands for "clipboard sync runs": what the sync service itself decided.
+// A resource that is asked no more keeps its last answer, so `registered` shows a released shortcut only after a
+// restart; before it, `keycastOn` is the condition every Keystrokes shortcut is registered under.
+
+test "Pro services: Dashflow Free locks iCloud sync and Keystrokes wherever they could be turned on"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-Keystrokes"
+  clock data
+  expect tree has "keycast-pro"
+  expect disabled "toggle-keycast"
+  expect disabled "keycast-place"
+  expect disabled "keycast-preview"
+  expect text "keycast-status" == "Needs Dashflow Pro"
+  tap "settings-Sync & Backup"
+  clock data
+  expect tree has "icloud-pro"
+  expect disabled "toggle-icloud"
+  // A backup edited to turn both on: its shortcuts and style are kept, but neither feature starts.
+  tap "choose-backup"
+  pick "backup-open" "fixtures/pro-services.dashflow"
+  clock data
+  tap "import-backup"
+  clock data
+  expect state backupOk == true
+  expect state keycastKeys == "Control+Alt+Shift+F13"
+  expect state keycastLargerKeys == "Control+Alt+Shift+F14"
+  expect state keycastStyle == "pill"
+  expect state keycastEnabled == false
+  expect state icloudSync == false
+  expect state keycastShortcut.registered == false
+  expect state keycastLargerShortcut.registered == false
+  expect state icloudWork.ok == false
+  tap "icloud-pro"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  tap "settings-Keystrokes"
+  clock data
+  tap "keycast-pro"
+  clock data
+  expect text "license-tier" == "Dashflow Free"
+  tap "settings-General"
+  clock data
+  type "tinycast-settings" key "Escape"
+  clock +400
+  // The menu bar menu leads to the License tab too.
+  tap "tray"
+  tap "tray-keycast"
+  clock data
+  clock +350 real
+  expect state keycastEnabled == false
+  expect tree has "tinycast-settings"
+  expect text "license-tier" == "Dashflow Free"
+  // With Pro, the imported shortcut and style apply.
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SRVC0031"
+  tap "license-activate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  expect state keycastShortcut.registered == true
+  expect state keycastLargerShortcut.registered == false
+  expect state keycastEnabled == false
+  tap "settings-Keystrokes"
+  clock data
+  expect tree missing "keycast-pro"
+  expect text "keycast-status" == "Keystrokes is off"
+  tap "toggle-keycast"
+  clock data
+  expect state keycastEnabled == true
+  expect state keycastLargerShortcut.registered == true
+  tap "settings-Sync & Backup"
+  clock data
+  expect tree missing "icloud-pro"
+  tap "toggle-icloud"
+  clock data
+  expect state icloudWork.ok == true
+  expect tree has "icloud-sync-now"
+
+test "Pro services: a rejection in the background stops both, a renewal resumes them with their settings"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SRVC0032"
+  tap "license-activate"
+  clock data
+  tap "settings-Sync & Backup"
+  clock data
+  tap "choose-backup"
+  pick "backup-open" "fixtures/pro-services.dashflow"
+  clock data
+  tap "import-backup"
+  clock data
+  tap "toggle-icloud"
+  clock data
+  tap "settings-Keystrokes"
+  clock data
+  tap "toggle-keycast"
+  clock data
+  clock +400
+  clock +200 real
+  clock +400
+  clock data
+  expect state keycast.active == true
+  expect state keycastShortcut.registered == true
+  expect state keycastPlaceShortcut.registered == true
+  expect state icloudWork.ok == true
+  tap "keycast-place"
+  clock +400
+  clock +200 real
+  clock +400
+  clock data
+  expect state keycast.customizing == true
+  type "tinycast-settings" key "Escape"
+  clock +400
+  // Dashflow stays closed from here on.
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  clock +61000
+  clock data
+  clock +200 real
+  clock +61000
+  clock data
+  expect tree missing "tinycast-settings"
+  expect state license.unlocked == false
+  expect state keycast.active == false
+  expect state keycast.customizing == false
+  expect state keycastPlacing == false
+  expect state keycastOn == false
+  expect state icloudWork.ok == false
+  // The choices are remembered, also over a restart in Free.
+  reload
+  clock data
+  clock +200 real
+  clock data
+  expect state license.unlocked == false
+  expect state keycastEnabled == true
+  expect state keycastStyle == "pill"
+  expect state icloudSync == true
+  expect state keycast.active == false
+  expect state keycastShortcut.registered == false
+  expect state keycastLargerShortcut.registered == false
+  expect state keycastPlaceShortcut.registered == false
+  expect state icloudWork.ok == false
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-Keystrokes"
+  clock data
+  expect text "toggle-keycast" == "true"
+  expect disabled "toggle-keycast"
+  expect text "keycast-style" == "pill"
+  tap "settings-Sync & Backup"
+  clock data
+  expect text "toggle-icloud" == "true"
+  expect disabled "toggle-icloud"
+  expect tree missing "icloud-sync-now"
+  type "tinycast-settings" key "Escape"
+  clock +400
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 50}
+  clock +61000
+  clock data
+  clock +400
+  clock +200 real
+  clock +400
+  clock data
+  expect tree missing "tinycast-settings"
+  expect state license.unlocked == true
+  expect state keycast.active == true
+  expect state keycast.customizing == false
+  expect state keycastShortcut.registered == true
+  expect state keycastPlaceShortcut.registered == true
+  expect state icloudWork.ok == true
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "activate", "count": 1}
+
+test "Pro services: the end of Offline Grace stops both, the next successful check resumes them"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SRVC0033"
+  tap "license-activate"
+  clock data
+  tap "settings-Sync & Backup"
+  clock data
+  tap "choose-backup"
+  pick "backup-open" "fixtures/pro-services.dashflow"
+  clock data
+  tap "import-backup"
+  clock data
+  tap "toggle-icloud"
+  clock data
+  tap "settings-Keystrokes"
+  clock data
+  tap "toggle-keycast"
+  clock data
+  type "tinycast-settings" key "Escape"
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "no-connection"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 29, "hours": 23}
+  clock +61000
+  clock data
+  clock +200 real
+  clock +400
+  clock data
+  expect state license.unlocked == true
+  expect state keycast.active == true
+  expect state keycastShortcut.registered == true
+  expect state icloudWork.ok == true
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 30, "hours": 1}
+  clock +61000
+  clock data
+  clock +200 real
+  clock +61000
+  clock data
+  expect state license.unlocked == false
+  expect state keycastEnabled == true
+  expect state icloudSync == true
+  expect state keycast.active == false
+  expect state keycastOn == false
+  expect state icloudWork.ok == false
+  request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success"}
+  request POST "http://127.0.0.1:47321/control/clock" {"days": 30, "hours": 3}
+  clock +61000
+  clock data
+  clock +400
+  clock +200 real
+  clock +400
+  clock data
+  expect tree missing "tinycast-settings"
+  expect state license.unlocked == true
+  expect state keycast.active == true
+  expect state keycastShortcut.registered == true
+  expect state keycastLargerShortcut.registered == true
+  expect state icloudWork.ok == true
