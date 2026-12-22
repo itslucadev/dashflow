@@ -4,6 +4,7 @@
 # - official: the app with the license check on (its own target directory, so neither build replaces the
 #   other), talking to a local Polar stand-in. Only license.test.contract.
 # Both runs share the stand-in, so the self-built one can prove that it is never asked, and its test clock.
+# No link reaches the real browser: the test builds write it to a file the stand-in reads.
 #
 # The clipboard scenarios write test strings to the system pasteboard;
 # a running installed Dashflow would capture them into the real history and sync them to every Mac.
@@ -46,9 +47,10 @@ pasteboard=$scratch/pasteboard.json
 # The scenarios name this address in full, so the port is fixed.
 polar=http://127.0.0.1:47321
 clock=$scratch/clock
+browser=$scratch/browser
 rm -f .exact/artifacts/polar-stand-in.jsonl
 bun tools/polar-stand-in.mjs --port "${polar##*:}" --clock "$clock" \
-  --log .exact/artifacts/polar-stand-in.jsonl > "$scratch/stand-in.log" 2>&1 &
+  --browser "$browser" --log .exact/artifacts/polar-stand-in.jsonl > "$scratch/stand-in.log" 2>&1 &
 stand_in=$!
 i=0
 until curl -fs "$polar/control/calls" >/dev/null 2>&1; do
@@ -62,7 +64,7 @@ if ! kill -0 "$stand_in" 2>/dev/null; then
   echo "another program answers at $polar" >&2; exit 1
 fi
 
-export DASHFLOW_TEST_OVERRIDES=1 DASHFLOW_POLAR_URL="$polar" DASHFLOW_TEST_CLOCK="$clock"
+export DASHFLOW_TEST_OVERRIDES=1 DASHFLOW_POLAR_URL="$polar" DASHFLOW_TEST_CLOCK="$clock" DASHFLOW_TEST_BROWSER="$browser"
 # The License Keys of the scenarios may only be in Exact's secret store, which stands in for the Keychain.
 license_leaks() {
   key=DASHFLOW-E2E00000

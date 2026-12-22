@@ -23,6 +23,31 @@ test "License: an Official Build without a License Key is Dashflow Free"
   expect text "license-tier" == "Dashflow Free"
   request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}
 
+test "License: Dashflow Free compares both plans and opens the checkout of the one chosen"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-License"
+  clock data
+  expect text "offer-pro-name" == "Dashflow Pro"
+  expect text "offer-pro-price" == "$14.99 per year"
+  expect text "offer-pro-includes" == "Unlocks the Pro Features while the subscription runs."
+  expect text "offer-pro-terms" == "Your first subscription starts with a 14-day Trial. It needs a payment method and becomes paid afterwards unless you cancel."
+  expect text "offer-lifetime-name" == "Dashflow Pro Lifetime"
+  expect text "offer-lifetime-price" == "$34.99 once"
+  expect text "offer-lifetime-includes" == "Unlocks the Pro Features in every version, forever."
+  expect text "offer-lifetime-terms" == "No Trial, but a 30-day refund."
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": []}
+  tap "buy-pro"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect"]}
+  tap "buy-lifetime"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect", "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect"]}
+  request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}
+
 test "Test clock: a clip outlives 29 days and leaves the history after 31"
   request POST "http://127.0.0.1:47321/control/reset"
   tap "tray"
@@ -81,6 +106,7 @@ test "License: a License Key activates Dashflow Pro at once and after a restart"
   expect state license.unlocked == true
   expect state licenseKey == ""
   expect tree missing "license-key"
+  expect tree missing "license-offers"
   request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 1}
   request POST "http://127.0.0.1:47321/control/expect-mac-name"
   type "tinycast-settings" key "Escape"
@@ -94,6 +120,7 @@ test "License: a License Key activates Dashflow Pro at once and after a restart"
   expect text "license-tier" == "Dashflow Pro"
   expect text "license-masked-key" == "****-RO0001"
   expect state license.unlocked == true
+  expect tree missing "license-offers"
 
 test "License: a License Key activates Dashflow Pro Lifetime at once and after a restart"
   request POST "http://127.0.0.1:47321/control/reset"
@@ -109,6 +136,7 @@ test "License: a License Key activates Dashflow Pro Lifetime at once and after a
   clock data
   expect text "license-tier" == "Dashflow Pro Lifetime"
   expect text "license-masked-key" == "****-FE0002"
+  expect tree missing "license-offers"
   expect state license.unlocked == true
   type "tinycast-settings" key "Escape"
   reload
@@ -168,8 +196,9 @@ test "License: a failed activation says why, changes nothing and can be tried ag
   tap "license-activate"
   clock data
   expect text "license-error" == "This License Key is already active on three Macs. Remove one in the customer portal, then try again."
-  expect tree has "license-portal"
-  expect state license.portal == "https://sandbox.polar.sh/dashflow-inc/portal"
+  tap "license-portal"
+  clock data
+  request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": ["https://sandbox.polar.sh/dashflow-inc/portal"]}
   request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "revoked"}
   tap "license-activate"
   clock data
@@ -197,6 +226,7 @@ test "License: a failed activation says why, changes nothing and can be tried ag
   expect text "license-error" == "Polar couldn't answer. Your License Key may be fine, so try again in a few minutes."
   expect text "license-tier" == "Dashflow Free"
   expect state license.unlocked == false
+  expect tree has "license-offers"
   request POST "http://127.0.0.1:47321/control/answer" {"to": "activate", "with": "success"}
   tap "license-activate"
   clock data

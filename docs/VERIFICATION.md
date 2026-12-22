@@ -149,10 +149,15 @@ sh scripts/e2e.sh official
 
 | Setting | Read | Release build |
 | --- | --- | --- |
-| `DASHFLOW_LICENSE_CHECK=1`: the license check, off by default | at compile time | works |
-| `DASHFLOW_TEST_OVERRIDES=1`: compiles the two overrides below, off by default | at compile time | refuses to build |
-| `DASHFLOW_POLAR_URL`: another Polar server, such as the sandbox in `docs/POLAR.md` | at compile time, because Exact fixes network grants in the build | does not exist |
+| `DASHFLOW_LICENSE_CHECK=1`: the license check, off by default | at compile time | needs the live IDs and links, see below |
+| `DASHFLOW_TEST_OVERRIDES=1`: compiles the Polar sandbox and the three overrides below instead of live, off by default | at compile time | refuses to build |
+| `DASHFLOW_POLAR_URL`: another Polar server than the sandbox, such as the stand-in | at compile time, because Exact fixes network grants in the build | does not exist |
 | `DASHFLOW_TEST_CLOCK`: a file with the milliseconds the clock runs ahead | on every read of `clock::now_ms` | does not exist |
+| `DASHFLOW_TEST_BROWSER`: a file that gets each opened Polar link, one per line, instead of the browser | on every click | does not exist |
+
+The live and sandbox configurations are the two `POLAR` constants in `data/src/license.rs`. With the license check on and without test overrides, the build fails until the live organization ID, benefit IDs, checkout and portal links are filled in there.
+
+Set `DASHFLOW_TEST_BROWSER` for every scripted run: at our revision, Exact's macOS host opens web links for real even in a test drive, although its docs say it only journals them.
 
 A release build is one with `EXACT_UPDATE_TRUST=production`, which Exact's `--distribution` sets. `debug_assertions` cannot tell the two apart: Exact replaces the app's `host-dev` profile with its own, which inherits `release`.
 
@@ -165,6 +170,11 @@ request POST "http://127.0.0.1:47321/control/reset"
 request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "server-error", "times": 1}
 request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
 request POST "http://127.0.0.1:47321/control/expect-calls" {"to": "validate", "count": 1}
+request POST "http://127.0.0.1:47321/control/expect-opened" {"urls": []}
 ```
+
+The stand-in counts Activations as Polar does, refuses a request that lacks a required field, names another organization or carries an access token or `Polar-Version`, and can check that this Mac's name is the Activation label (`expect-mac-name`). After the official scenarios the script looks for their License Keys in the exported backup, the settings file and the app's data (`License Key leaks:` in the log).
+
+A test drive keeps secrets in files of its scratch store, never in the Keychain. The real Keychain path is checked by hand, with a throwaway key and bundle ID: `captures/parity/2026-12-22-license-activation/keychain-check.sh`.
 
 The stand-in outlives a scenario, so start each one with `reset`. The test clock moves the dates Dashflow reads, not Exact's timers; those follow `clock +N`. The requests of the last run are in `.exact/artifacts/polar-stand-in.jsonl`.

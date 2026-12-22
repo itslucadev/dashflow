@@ -1,0 +1,19 @@
+// One plan a Dashflow Free user can buy: name and price, what it includes, its terms, and the way to checkout.
+component PlanOffer
+  props
+    plan: string
+    name: string
+    price: string
+    includes: string
+    terms: string
+    buy: action
+  view
+    row gap=16 align-items="center"
+      column gap=2 flex=1 min-width=0
+        row gap=6 align-items="baseline"
+          text name font-size=13 font-weight=600 testId=`offer-${plan}-name`
+          text price font-size=13 color="-exact-secondary-label" testId=`offer-${plan}-price`
+        text includes font-size=11 color="-exact-secondary-label" testId=`offer-${plan}-includes`
+        text terms font-size=11 color="-exact-secondary-label" testId=`offer-${plan}-terms`
+      button press=buy(plan) testId=`buy-${plan}` aria-label=`Buy ${name}`
+        text "Buy…"

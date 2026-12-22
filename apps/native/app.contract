@@ -1,6 +1,7 @@
 use EmojiCell, Character from "./emoji-cell.contract"
 use ShortcutButton from "./shortcuts.contract"
 use FeatureSwitch from "./feature-switch.contract"
+use PlanOffer from "./plan-offer.contract"
 use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts"
 use loginItemStatus, registerLoginItem, unregisterLoginItem, openLoginItemSettings, LoginItemStatus from "@exact/login-item"
 use ShaderState from "@exact/shader"
@@ -149,12 +150,11 @@ shape ClipboardSnapshot
   entries: Clip[]
   notice: string
 // The license module's answer: "self-built", "free", "pro" or "lifetime", whether the Pro Features are
-// unlocked, the end of the License Key and the customer portal's address.
+// unlocked and the end of the License Key.
 shape LicenseStatus
   tier: string
   unlocked: bool
   maskedKey: string
-  portal: string
 // Why an activation changed nothing ("" when it worked), and whether the customer portal helps.
 shape LicenseReply
   message: string
@@ -444,6 +444,7 @@ component Dashflow
   derive toolTitle = mode == "files" ? "Search Files" : mode == "notes" ? "Notes" : mode == "characters" ? "Emoji & Symbols" : mode == "system-settings" ? "System Settings" : "System Actions"
   derive operationError = match toolOperated { case some(r) => r.error, case none => "" }
   derive saveError = match noteSaved { case some(r) => r.error, case none => "" }
+  derive polarError = match polarOpened { case some(r) => r.error, case none => "" }
   derive copyError = match characterCopied { case some(r) => r.error, case none => "" }
   derive pasteError = match characterPasted { case some(r) => r.error, case none => "" }
   action editTool(v: string)
@@ -964,7 +965,7 @@ component Dashflow
   resource applications = catalog("apps", applicationQuery, revision) when mode == "settings" and settingsTab == "Applications" as shape Catalog else empty(entries=[], notice="", pick=-1, tileHeight=0, icon=0, font=0, gridWidth=0, gridHeight=0)
   resource clipboardWork = clipboardWork(clipboardEnabled) as shape Reply else empty(ok=false, error="")
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
-  resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="", portal="")
+  resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="")
   resource icloudStatus = icloudStatus() when icloudSync and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
   resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="")
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
@@ -1012,6 +1013,7 @@ component Dashflow
   mutation boardColored as shape Reply refreshes boards
   mutation purged as shape PurgeResult then afterPurge
   mutation appChooser as shape Reply
+  mutation polarOpened as shape Reply
   resource excludedRows = excludedApplications(excludedApps) when mode == "settings" and settingsTab == "Clipboard" as shape ExcludedApp[] else empty()
   // Not gated by the tab, so a choice made while Settings changes tab still arrives.
   resource pickedApp = pickedApplication() as shape PickedApp else empty(serial=0, bundle="")
@@ -2685,8 +2687,6 @@ component Dashflow
           licenseKey = ""
       case none
         licenseError = ""
-  action openPortal
-    openURL(license.portal)
   action setLauncherKeys(v: string)
     launcherKeys = v
   action setSwitcherKeys(v: string)
@@ -2739,6 +2739,8 @@ component Dashflow
     send utility = screenRecordingSettings()
   action openPermission(kind: string)
     send utility = openPermission(kind)
+  action openPolar(page: string)
+    send polarOpened = openPolar(page)
   action samplePermissions
     refresh permissionState
   task permissionUpdates when mode == "settings" and settingsTab == "Permissions"
@@ -4141,6 +4143,17 @@ component Dashflow
                   footer
                     text (license.tier == "self-built" ? "Dashflow built from source needs no License Key and never contacts Polar." : license.tier == "free" ? "Pro Features: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes." : license.tier != "" ? "This Mac uses one of the three Activations of your License Key." : "")
                 if license.tier == "free"
+                  section testId="license-offers"
+                    header
+                      text "Plans"
+                    PlanOffer(plan="pro", name="Dashflow Pro", price="$14.99 per year", includes="Unlocks the Pro Features while the subscription runs.", terms="Your first subscription starts with a 14-day Trial. It needs a payment method and becomes paid afterwards unless you cancel.", buy=openPolar)
+                    PlanOffer(plan="lifetime", name="Dashflow Pro Lifetime", price="$34.99 once", includes="Unlocks the Pro Features in every version, forever.", terms="No Trial, but a 30-day refund.", buy=openPolar)
+                    if polarError != ""
+                      row
+                        text polarError font-size=12 color="-exact-system-red" flex=1 testId="license-offers-error"
+                    footer
+                      text "Checkout opens in your browser. Polar handles the payment and sends you the License Key."
+                if license.tier == "free"
                   section
                     header
                       text "License Key"
@@ -4155,7 +4168,7 @@ component Dashflow
                         image "symbol:sf/exclamationmark.triangle.fill" width=14 height=14 aria-hidden=true color="-exact-system-orange"
                         text licenseError font-size=13 color="-exact-system-orange" flex=1 testId="license-error"
                         if licensePortal
-                          button press=openPortal testId="license-portal"
+                          button press=openPolar("portal") testId="license-portal"
                             text "Open Portal"
                     footer
                       text "Activating sends this Mac's name to Polar, so you can recognize it in the customer portal." testId="license-privacy"

@@ -1,15 +1,15 @@
 # Polar sandbox
 
-Set up on 2026-12-22 for DASH-2. None of these values are secrets. Access tokens never go into the repository or a ticket. The live setup does not exist yet; Lucas creates or approves it.
+Set up on 2026-12-22 for DASH-2. None of these values are secrets. Access tokens never go into the repository or a ticket. The live setup does not exist yet; Lucas creates or approves it; its IDs and links then go into the live `POLAR` constant in `apps/native/data/src/license.rs`, and an Official Build does not compile before that.
 
-| | Value |
+|  | Value |
 | --- | --- |
 | API | `https://sandbox-api.polar.sh` (live: `https://api.polar.sh`) |
 | API version | not pinned, see ADR 0003; the recorded answers are from 2026-10 |
 | Organization ID | `67705f2f-7996-4d03-bf8f-8dc7b512e50e` |
 | Customer portal | `https://sandbox.polar.sh/dashflow-inc/portal` |
 
-| | Dashflow Pro | Dashflow Pro Lifetime |
+|  | Dashflow Pro | Dashflow Pro Lifetime |
 | --- | --- | --- |
 | Price | $14.99 per year, 14-day Trial | $34.99 once |
 | Product ID | `5f12ebc1-d693-461e-820d-6592f791d78a` | `498ad97f-3d0d-48c2-98f1-0ec4e60d5525` |
@@ -24,8 +24,8 @@ Paths: `POST /v1/customer-portal/license-keys/{activate,validate,deactivate}`. R
 
 | Case | Status | `error` | `detail` |
 | --- | --- | --- | --- |
-| activate or validate, success | 200 | | `benefit_id` is at the top level for validate, under `license_key` for activate |
-| deactivate, success | 204 | | empty body |
+| activate or validate, success | 200 |  | `benefit_id` is at the top level for validate, under `license_key` for activate |
+| deactivate, success | 204 |  | empty body |
 | unknown key, wrong or removed Activation | 404 | `ResourceNotFound` | `Not found` |
 | validate, revoked or disabled key | 404 | `ResourceNotFound` | `License key is no longer active.` |
 | activate, limit reached | 403 | `NotPermitted` | `License key activation limit already reached` |

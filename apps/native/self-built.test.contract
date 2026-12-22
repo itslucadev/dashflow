@@ -11,6 +11,9 @@ test "License: a Self-Built Version has everything unlocked and never asks Polar
   expect text "license-tier" == "Self-Built Version"
   expect text "license-summary" == "All Pro Features are unlocked."
   expect state license.unlocked == true
+  expect tree missing "license-offers"
+  expect tree missing "buy-pro"
+  expect tree missing "buy-lifetime"
   type "tinycast-settings" key "Escape"
   reload
   tap "tray"
