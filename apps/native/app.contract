@@ -4134,26 +4134,18 @@ component Dashflow
                       column gap=2 flex=1 min-width=0
                         text (license.tier == "self-built" ? "Self-Built Version" : license.tier == "pro" ? "Dashflow Pro" : license.tier == "lifetime" ? "Dashflow Pro Lifetime" : "Dashflow Free") font-size=13 font-weight=600 testId="license-tier"
                         text (license.unlocked ? "All Pro Features are unlocked." : "Every feature except the Pro Features, with no time limit.") font-size=11 color="-exact-secondary-label" testId="license-summary"
-                  footer
-                    text (license.tier == "self-built" ? "Dashflow built from source needs no License Key and never contacts Polar." : license.tier == "free" ? "Pro Features: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes." : "")
-                if license.maskedKey != ""
-                  section
-                    header
-                      text "License Key"
+                  if license.maskedKey != ""
                     row
                       text "License Key" font-size=13 flex=1
                       text license.maskedKey font-size=13 color="-exact-secondary-label" testId="license-masked-key"
-                    footer
-                      text "This Mac uses one of the three Activations of your License Key."
+                  footer
+                    text (license.tier == "self-built" ? "Dashflow built from source needs no License Key and never contacts Polar." : license.tier == "free" ? "Pro Features: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes." : license.tier != "" ? "This Mac uses one of the three Activations of your License Key." : "")
                 if license.tier == "free"
                   section
                     header
-                      text "Activate"
-                    row
-                      text "License Key" font-size=13
-                      input value=licenseKey input=setLicenseKey submit=activateLicense disabled=pending(licenseActivated) placeholder="Paste your License Key" aria-label="License Key" flex=1 min-width=0 testId="license-key"
+                      text "License Key"
                     row gap=8 align-items="center"
-                      text (pending(licenseActivated) ? "Asking Polar…" : "Activate this Mac") font-size=13 flex=1
+                      input value=licenseKey input=setLicenseKey submit=activateLicense disabled=pending(licenseActivated) placeholder="Paste your License Key" aria-label="License Key" appearance="none" text-align="left" font-size=13 height=24 padding="2px 6px" box-sizing="border-box" border-radius=6 border="1px solid light-dark(#0000001f,#ffffff26)" background-color="light-dark(#ffffff,#ffffff0d)" flex=1 min-width=0 testId="license-key"
                       if pending(licenseActivated)
                         progress width=16 height=16 aria-label="Activating"
                       button press=activateLicense disabled=(licenseKey.trim() == "" or pending(licenseActivated)) testId="license-activate"
