@@ -22,4 +22,5 @@ dashflow-data = { path = "../data" }
 [build-dependencies]
 contract = { path = "../.exact/checkout/contract/cli" }
 exact-bake = { path = "../.exact/checkout/bake" }
+exact-runner = { path = "../.exact/checkout/runner" }
 dashflow-data = { path = "../data" }
