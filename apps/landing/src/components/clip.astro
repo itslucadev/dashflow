@@ -32,7 +32,7 @@ const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
 </style>
 
 <script>
-  import { start } from "../dom";
+  import { recover, start } from "../dom";
 
   // Plays on its own whenever it is in view. With reduced motion only the picture stays.
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -48,14 +48,16 @@ const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
         v.currentTime = at;
         play();
       });
+      recover([v], () => seen && v.paused && start(v));
       // Loads a little ahead, so it moves as soon as it scrolls in.
-      new IntersectionObserver(([e], near) => {
-        if (!e.isIntersecting) {return;}
+      new IntersectionObserver((entries, near) => {
+        if (!entries.some((e) => e.isIntersecting)) {return;}
         v.preload = "auto";
         near.disconnect();
       }, { rootMargin: "600px" }).observe(v);
-      new IntersectionObserver(([e]) => {
-        seen = e.isIntersecting;
+      new IntersectionObserver((entries) => {
+        // A busy page reports several changes at once: only the last one still holds.
+        seen = entries.at(-1)?.isIntersecting ?? seen;
         play();
       }, { threshold: 0.2 }).observe(v);
     }}
