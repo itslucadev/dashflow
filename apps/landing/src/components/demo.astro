@@ -321,7 +321,7 @@ const scenes = [
 </style>
 
 <script>
-  import { one, start as playVideo } from "../dom";
+  import { one, recover, start as playVideo } from "../dom";
 
   const demo = one("#demo");
   const tabs = [...demo.querySelectorAll<HTMLButtonElement>("[role=tab]")];
@@ -445,8 +445,13 @@ const scenes = [
       body.style.setProperty("--x", String((e.clientX / innerWidth) * 2 - 1));
       body.style.setProperty("--y", String((e.clientY / innerHeight) * 2 - 1));
     });}
-  new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
+  new IntersectionObserver((entries) => {
+    visible = entries.at(-1)?.isIntersecting ?? visible;
     play();
   }).observe(demo);
+  if (!reduced)
+    {recover([lid, ...videos], () => {
+      if (!opened && lid.paused && lid.currentTime > 0) {playVideo(lid);}
+      if (started && visible && videos[current].paused) {playVideo(videos[current]);}
+    });}
 </script>
