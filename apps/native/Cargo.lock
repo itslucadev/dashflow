@@ -1619,6 +1619,7 @@ dependencies = [
  "exact-bake",
  "exact-data-host",
  "exact-logic",
+ "exact-runner",
  "ibex2-sqlite",
 ]
 

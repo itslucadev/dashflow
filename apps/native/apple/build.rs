@@ -1,4 +1,19 @@
 use contract::DataSource;
+use exact_runner::{DataError, Value};
+
+/// What the build asks instead of the app's own data. Exact boots the app once while building and
+/// compiles every answer into the binary, so an answer from `Dashflow` would ship this Mac's
+/// clipboard history. Nothing is answered here: every resource keeps its placeholder until launch.
+struct Unanswered;
+
+impl DataSource for Unanswered {
+    fn query(&mut self, source: &str, _: &[Value]) -> Result<Value, DataError> {
+        Err(DataError::DeferredAtBake {
+            message: format!("{source} needs the running desktop"),
+            warning: false,
+        })
+    }
+}
 
 fn main() {
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -6,7 +21,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../app.json");
     println!("cargo:rerun-if-changed=../data");
     let plan = contract::compile_path(&app.join("app.contract")).expect("compile Contract");
-    let baked = contract::bake(plan, dashflow_data::Dashflow::default()).expect("bake Contract");
+    let baked = contract::bake(plan, Unanswered).expect("bake Contract");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     std::fs::write(out.join("app.plan"), baked.encode()).unwrap();
     let manifest = contract::Manifest::read(&app).expect("read app manifest");

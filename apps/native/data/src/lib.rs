@@ -210,7 +210,8 @@ impl DataSource for Dashflow {
         Ok(())
     }
 
-    // Baking must never enumerate the developer's machine or activate another app.
+    // Everything is answered in `answer`, by the running app. The build never asks this type: it
+    // would call `answer` too and compile this Mac's data into the app (see `apple/build.rs`).
     fn query(&mut self, source: &str, _: &[Value]) -> Result<Value, DataError> {
         Err(DataError::Unavailable(format!(
             "{source} needs the running desktop"
