@@ -1,0 +1,161 @@
+---
+// PROTOTYPE. The floating bar. The address holds every choice, so a look can be sent as a link.
+const choices = [
+  { id: "device", name: "Device", options: [["display", "Studio Display"], ["macbook", "MacBook"]] },
+  { id: "scroll", name: "Scroll", options: [["stage", "Rise"], ["zoom", "Zoom in"], ["tilt", "Tilt"], ["off", "None"]] },
+  { id: "wave", name: "Wave", options: [["side", "Swell"], ["surf", "Surf"], ["rise", "Tide"], ["line", "Line"]] },
+  { id: "color", name: "Color", options: [["ocean", "Ocean"], ["deep", "Deep"], ["glass", "Glass"]] },
+];
+
+const sliders = [
+  { id: "size", max: 26, min: 4, name: "Height", step: 1, value: 14 },
+  { id: "speed", max: 3, min: 0.2, name: "Speed", step: 0.1, value: 1 },
+];
+---
+
+<details class="lab" open>
+  <summary>Prototype</summary>
+  {
+    choices.map((c) => (
+      <fieldset data-choice={c.id}>
+        <legend>{c.name}</legend>
+        <div>{c.options.map(([id, name], i) => <label><input type="radio" name={c.id} value={id} checked={i === 0} /><span>{name}</span></label>)}</div>
+      </fieldset>
+    ))
+  }
+  {
+    sliders.map((s) => (
+      <label class="slider"><span>{s.name}</span><input type="range" name={s.id} min={s.min} max={s.max} step={s.step} value={s.value} /></label>
+    ))
+  }
+  <a href="/lab/update">See the update pill</a>
+</details>
+
+<style>
+  .lab {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 30;
+    width: 316px;
+    padding: 6px 14px;
+    border-radius: 18px;
+    background: #0d0e14;
+    color: #fff;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16), 0 16px 40px rgb(0 0 0 / 0.45);
+    font: 500 0.8125rem/1.2 var(--font-body);
+  }
+  .lab:not([open]) {
+    width: auto;
+  }
+  .lab[open] {
+    padding-bottom: 14px;
+  }
+  summary {
+    padding: 8px 0;
+    cursor: pointer;
+  }
+  fieldset {
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    padding: 0 0 5px;
+    color: #a4a9bb;
+  }
+  fieldset div {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 10px;
+    background: #262833;
+  }
+  fieldset label {
+    flex: 1 1 auto;
+    text-align: center;
+    cursor: pointer;
+  }
+  input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+  }
+  fieldset label span {
+    display: block;
+    padding: 7px 4px;
+    border-radius: 8px;
+  }
+  :checked + span {
+    background: #fff;
+    color: #0d0e14;
+  }
+  :focus-visible + span {
+    outline: 2px solid var(--spray);
+  }
+  .slider {
+    display: grid;
+    grid-template-columns: 62px 1fr;
+    align-items: center;
+    min-height: 28px;
+    color: #a4a9bb;
+  }
+  a {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--spray);
+  }
+  @media (max-width: 720px) {
+    .lab {
+      left: 8px;
+      bottom: 8px;
+      max-width: calc(100vw - 16px);
+    }
+  }
+</style>
+
+<script>
+  import { one } from "../../dom";
+  import { follow } from "./motion";
+
+  const lab = one<HTMLDetailsElement>(".lab");
+  const demo = one("#demo");
+  const inputs = [...lab.querySelectorAll<HTMLInputElement>("input")];
+  const asked = new URLSearchParams(location.search);
+  const apply = follow();
+
+  // On a phone the open panel would cover the hero.
+  if (innerWidth <= 720 || asked.has("clean")) {lab.open = false;}
+
+  const read = () => {
+    for (const i of inputs) {
+      if (i.type === "range" || i.checked) {demo.dataset[i.name] = i.value;}
+    }
+
+    apply();
+  };
+
+  for (const i of inputs) {
+    const value = asked.get(i.name);
+
+    if (value && i.type === "range") {i.value = value;}
+    else if (value) {i.checked = i.value === value;}
+
+    i.addEventListener("input", () => {
+      read();
+
+      const url = new URL(location.href);
+
+      for (const x of inputs) {
+        if (x.type === "range" || x.checked) {url.searchParams.set(x.name, x.value);}
+      }
+
+      history.replaceState(null, "", url);
+      demo.dispatchEvent(new Event("look"));
+
+      // Show a new scroll motion from its start.
+      if (i.name === "scroll" || i.name === "device") {scrollTo({ behavior: "instant", top: 0 });}
+    });
+  }
+
+  read();
+</script>

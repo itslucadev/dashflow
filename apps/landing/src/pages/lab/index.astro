@@ -1,0 +1,159 @@
+---
+// PROTOTYPE, not linked anywhere: the start page with either device in the hero, a motion that follows the scrolling and a wave to tune.
+// /lab?device=macbook&scroll=zoom&wave=surf&color=ocean&size=14&speed=1 . To remove it: delete pages/lab/ and components/lab/.
+import { Picture } from "astro:assets";
+import Faq from "../../components/faq.astro";
+import Features from "../../components/features.astro";
+import Finds from "../../components/finds.astro";
+import Footer from "../../components/footer.astro";
+import GetButton from "../../components/get-button.astro";
+import Header from "../../components/header.astro";
+import Panel from "../../components/lab/panel.astro";
+import Stage from "../../components/lab/stage.astro";
+import Pricing from "../../components/pricing.astro";
+import Toys from "../../components/toys.astro";
+import Base from "../../layouts/base.astro";
+import waveDeep from "../../assets/wave-deep.jpg";
+---
+
+<Base title="Hero prototypes - Dashflow">
+  <meta slot="head" name="robots" content="noindex" />
+  <Header />
+  <main id="main">
+    <section class="hero on-wave" data-scroll="stage">
+      <div class="pin">
+        <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[900, 1600, 2880]} sizes="100vw" alt="" loading="eager" fetchpriority="high" />
+        <div class="wrap hero-in">
+          <div class="say">
+            <h1>One dash away.</h1>
+            <p><span>Every app, every window, everything you copied.</span> <span>In one open-source app for your Mac.</span></p>
+            <GetButton tone="light" />
+          </div>
+          <Stage />
+        </div>
+      </div>
+    </section>
+    <Features />
+    <Finds />
+    <Toys />
+    <Pricing />
+    <Faq />
+  </main>
+  <Footer />
+  <Panel />
+</Base>
+
+<style>
+  /* The hero of index.astro, as it is. */
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    margin: calc(-1 * (var(--bar) + var(--bar-gap))) var(--gutter) var(--gutter);
+    padding: calc(var(--bar) + clamp(64px, 7vw, 104px)) 0 clamp(28px, 4vw, 56px);
+    border-radius: var(--panel);
+    color: #fff;
+    background: var(--deep);
+  }
+  .hero :global(.bg) {
+    position: absolute;
+    inset: 26% 0 auto;
+    width: 100%;
+    height: 74%;
+    object-fit: cover;
+    object-position: 50% 0;
+    z-index: -2;
+  }
+  .pin::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(var(--deep) 26%, rgb(8 20 110 / 0.72) 48%, rgb(8 20 110 / 0.1) 74%, rgb(8 20 110 / 0.5) 100%);
+  }
+  .hero-in {
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(2.75rem, 8.4vw, 7rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .say > p span {
+    display: inline-block;
+    text-wrap: balance;
+  }
+  .say > p {
+    margin: 24px auto 32px;
+    max-width: 44ch;
+    font-size: clamp(1.125rem, 1.6vw, 1.3125rem);
+    color: #dbe6ff;
+  }
+  .hero-in > :global(.demo) {
+    max-width: 1200px;
+    margin: clamp(24px, 3vw, 40px) auto 0;
+  }
+  @media (min-width: 800px) and (max-height: 1220px) {
+    .hero {
+      padding-top: calc(var(--bar) + clamp(32px, 6svh, 72px));
+    }
+    h1 {
+      font-size: min(8.4vw, clamp(3.5rem, 10svh, 7rem));
+    }
+    .say > p {
+      margin: 14px auto 20px;
+      max-width: none;
+    }
+    .hero-in > :global(.demo) {
+      margin-top: 24px;
+      max-width: clamp(420px, calc((100svh - var(--bar) - clamp(32px, 6svh, 72px) - clamp(3.5rem, 10svh, 7rem) - 306px) * var(--ratio)), 1200px);
+    }
+  }
+  /* Tilt: large, and cut by the lower edge of the window, so there is a way to go. The options stay in view. */
+  .hero[data-scroll="tilt"] :global(.demo) {
+    max-width: 1080px;
+  }
+  .hero[data-scroll="tilt"] :global(.tabs) {
+    position: sticky;
+    bottom: 16px;
+    padding: 6px;
+    border-radius: 24px;
+    background: rgb(6 14 84 / 0.82);
+  }
+  /* Rise and zoom: the hero is taller than the window and its content holds still while the page scrolls through it. */
+  .hero:is([data-scroll="stage"], [data-scroll="zoom"]) {
+    height: 250svh;
+    padding-block: 0;
+  }
+  .hero:is([data-scroll="stage"], [data-scroll="zoom"]) .pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+    isolation: isolate;
+    padding-top: calc(var(--bar) + clamp(32px, 6svh, 72px));
+    border-radius: var(--panel);
+  }
+  .hero:is([data-scroll="stage"], [data-scroll="zoom"]) .say {
+    position: relative;
+    z-index: 1;
+  }
+  .hero:is([data-scroll="stage"], [data-scroll="zoom"]) :global(.tabs) {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    margin: 0;
+  }
+  /* Zoomed in, the options need a quiet ground. */
+  .pin :global(.demo)::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 2;
+    height: 142px;
+    opacity: var(--p, 0);
+    pointer-events: none;
+    background: var(--deep);
+  }
+</style>
