@@ -1080,6 +1080,8 @@ component Dashflow
   // What Return does with the selected result, in Tinycast's words (KindDescriptor.openVerb); it lists no notes.
   derive openVerb = match entries.at(selected) { case some(e) => e.id.startsWith("tool:") ? "Run Command" : e.id.startsWith("setting:") ? "Open System Setting" : e.id.startsWith("action:") ? "Run System Action" : e.id.startsWith("note:") ? "Open Note" : "Open Application", case none => "Open Application" }
   derive launcherScheme = launcherTheme != "glass" ? launcherTheme : appearance != "system" ? appearance : motion.prefersColorScheme
+  // Tinycast SystemSymbolName: this symbol swaps its glyphs in Dark, so there the outline is the inverse.
+  derive smiley = launcherScheme == "dark" ? "symbol:sf/face.smiling.inverse" : "symbol:sf/face.smiling"
   // Tinycast panelScrim alpha: white 0.55 light, black 0.40 dark.
   derive scrimAlpha = launcherScheme == "dark" ? 0.4 : 0.55
   derive launcherFill = solid ? "light-dark(#f6f6f7,#1e1e1f)" : "light-dark(#ffffff8c,#00000066)"
@@ -3010,14 +3012,20 @@ component Dashflow
                 for c, i in barItems key=c.id
                   button appearance="none" press=runShortcut(c.id) testId=`shortcut-${c.id}` aria-label=c.title title=c.title position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
                     row width=btnS height=btnS align-items="center" justify-content="center" scale=(barOut ? 1 : 0.36) opacity=(barOut ? 1 : 0) filter=(barOut ? "blur(0px)" : "blur(4px)") transition=(morphing ? `scale 0s -exact-spring(204,24.56,1) ${i * 55}ms, opacity 160ms ease-out ${240 + i * 55}ms, filter 160ms ease-out ${240 + i * 55}ms` : "none")
-                      image c.icon width=round(18 * ui) height=round(18 * ui) color=(compactSelection == i ? "light-dark(#ffffff,#ffffff)" : "-exact-secondary-label")
+                      image (c.icon == "symbol:sf/face.smiling" ? smiley : c.icon) width=round(18 * ui) height=round(18 * ui) color=(compactSelection == i ? "light-dark(#ffffff,#ffffff)" : "-exact-secondary-label")
             scroll display=(compactLook ? "none" : "block") flex=1 min-height=0 id="results" padding=`0px ${round(8 * ui)}px` role="listbox" aria-label="Applications" box-sizing="border-box"
               text (query == "" ? (favorites.length > 0 ? "Favorites & Suggestions" : "Suggestions") : "Results") padding=`${round(4 * ui)}px ${round(8 * ui)}px` font-size=round(12 * ui) font-weight=500 color="light-dark(#00000099,#ffffff99)"
               if entries.length == 0
                 text "No results" testId="empty" padding=round(16 * ui) color="-exact-secondary-label"
               for item, i in entries key=item.id
                 row id=`entry-${item.id}` testId=`entry-${item.id}` role="option" aria-selected=(selected == i) press=activate(item.id) aria-label=item.title height=round(38 * ui) flex-shrink=0 padding=round(8 * ui) gap=round(12 * ui) align-items="center" border-radius=round(10 * ui) background-color=(selected == i ? "light-dark(#00000017,#ffffff1a)" : "transparent") box-sizing="border-box"
-                  image item.symbol width=round(24 * ui) height=round(24 * ui) object-fit="contain"
+                  if item.symbol.startsWith("symbol:")
+                    // Tinycast's symbolIcon: every glyph at one size on the same tile, so wide symbols don't shrink.
+                    row width=round(24 * ui) height=round(24 * ui) flex-shrink=0 align-items="center" justify-content="center" aria-hidden=true
+                      row width=round(20 * ui) height=round(20 * ui) border-radius=(4.5 * ui) align-items="center" justify-content="center" background-color="light-dark(#00000017,#ffffff17)"
+                        image (item.symbol == "symbol:sf/face.smiling" ? smiley : item.symbol) width=round(20 * ui) height=round(20 * ui) font-size=(10.5 * ui) font-weight=500 object-fit="none" color="light-dark(#000000d9,#ffffffd9)"
+                  else
+                    image item.symbol width=round(24 * ui) height=round(24 * ui) object-fit="contain"
                   text item.title testId=`title-${item.id}` font-size=round(14 * ui) flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                   if favorites.includes(item.id)
                     image "symbol:star" width=round(12 * ui) height=round(12 * ui) color="-exact-secondary-label"
