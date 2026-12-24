@@ -1,7 +1,11 @@
 //! The original utilities are floating, translucent overlays, not document windows.
 use super::panel_options::PanelOptions;
 use super::placement;
-use objc2::{MainThreadMarker, MainThreadOnly, Message, rc::Retained, runtime::ProtocolObject};
+use objc2::{
+    MainThreadMarker, MainThreadOnly, Message,
+    rc::Retained,
+    runtime::{AnyObject, ProtocolObject},
+};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSApplication, NSAutoresizingMaskOptions,
     NSColor, NSScreen, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
@@ -9,7 +13,10 @@ use objc2_app_kit::{
     NSWindowDidUpdateNotification, NSWindowOrderingMode, NSWindowSharingType, NSWindowStyleMask,
     NSWindowTitleVisibility, NSWorkspace,
 };
-use objc2_app_kit::{NSEvent, NSLayoutAttribute, NSTitlebarAccessoryViewController, NSView};
+use objc2_app_kit::{
+    NSAppearanceCustomization, NSEvent, NSLayoutAttribute, NSText, NSTextField,
+    NSTitlebarAccessoryViewController, NSView,
+};
 use objc2_foundation::{
     NSNotificationCenter, NSNumber, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, ns_string,
 };
@@ -83,6 +90,8 @@ pub struct Surface {
     sidebar_spacer: Option<Retained<NSTitlebarAccessoryViewController>>,
     /// The mode last shown, so a launcher resize keeps the bar's top edge where it is.
     mode: Mode,
+    /// The appearance an overlay last opened in.
+    appearance: Option<Retained<NSString>>,
 }
 
 thread_local! {
@@ -420,6 +429,30 @@ impl Surface {
         ] {
             if let Some(button) = window.standardWindowButton(kind) {
                 button.setHidden(true);
+            }
+        }
+        // A closed overlay's search field is still being edited, and AppKit copies the placeholder
+        // into the field editor only when editing begins: after a switch to dark it would keep the
+        // dark one. Begin it again, at once: the keys `keygate` holds go to the focused field.
+        if let Some(editor) = window
+            .firstResponder()
+            .and_then(|r| r.downcast::<NSText>().ok())
+            .filter(|t| t.isFieldEditor())
+        {
+            let appearance = editor.effectiveAppearance().name();
+            if self
+                .appearance
+                .replace(appearance.clone())
+                .is_some_and(|last| last != appearance)
+                // SAFETY: a field editor's delegate is the live field it edits; main thread.
+                && let Some(field) = unsafe { editor.delegate() }.and_then(|d| {
+                    AsRef::<AnyObject>::as_ref(&*d)
+                        .downcast_ref::<NSTextField>()
+                        .map(Message::retain)
+                })
+            {
+                window.makeFirstResponder(None);
+                window.makeFirstResponder(Some(&field));
             }
         }
         window.setOpaque(false);
