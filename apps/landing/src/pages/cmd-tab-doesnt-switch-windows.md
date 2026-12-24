@@ -11,9 +11,11 @@ Press <kbd>⌘</kbd> <kbd>`</kbd>. It moves through the windows of the app you a
 
 If nothing happens, your keyboard layout probably uses another key. Open System Settings, then Keyboard, Keyboard Shortcuts, Keyboard, and look for "Move focus to next window". You can see the current shortcut there and change it.
 
+To see all windows of the app at once, press <kbd>⌃</kbd> <kbd>↓</kbd>. We checked these shortcuts against [Apple's list](https://support.apple.com/en-us/102650) on 24 December 2026.
+
 ## Get back a minimized window
 
-Command-Tab brings the app forward, but a window you minimized stays in the Dock. Click it there, or choose it from the app's Window menu.
+Command-Tab brings the app forward, but a window you minimized normally stays in the Dock. Click it there, or choose it from the app's Window menu.
 
 If this happens to you often, hide the app with <kbd>⌘</kbd> <kbd>H</kbd> instead of minimizing the window. A hidden app comes back with Command-Tab, and its windows come with it.
 

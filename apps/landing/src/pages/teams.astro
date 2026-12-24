@@ -12,8 +12,8 @@ const example = 5;
 const total = (Number(price.team.slice(1)) * example).toFixed(2);
 
 const steps = [
-  ["Buy the seats", "One seat is one person. You pay for all of them together, once a year."],
-  ["Send the invitations", "Enter each person’s work email in Polar’s customer portal. Polar handles our payments and sends the invitation."],
+  ["Buy the seats", "One seat is one License Key for one person. You pay for all of them together, once a year."],
+  ["Send the invitations", "Enter each person’s work email in Polar’s customer portal. Polar, our reseller, sends the invitation."],
   ["Everyone gets a License Key", "Each person pastes their own key into Dashflow, on up to three Macs."],
 ];
 
@@ -38,7 +38,8 @@ const changes = [
         <div class="offer">
           <h2>Team</h2>
           <p class="cost">{price.team} <span>per person a year</span></p>
-          <p>From {teamMinimum} people. A team of {example} pays ${total} a year. In the US, Canada and India, tax is added.</p>
+          <p>From {teamMinimum} people. A team of {example} pays ${total} a year, every year until you cancel. That includes VAT, except in the USA, Canada and India, where tax is added. EU businesses can add their VAT ID at checkout.</p>
+          <p>For businesses, schools and other organisations. Sold by Polar, our reseller.</p>
           <a class="btn solid" href={checkout.team ?? "#contact"}>{checkout.team ? "Buy for your team" : "Ask about Team"}</a>
           {!checkout.team && <p class="planned">You can’t buy this yet. We plan to offer it like this, and the price may still change.</p>}
           {checkout.team && checkout.test && <p class="planned">This opens Polar’s test area, where nothing is sold. Please don’t enter a real card.</p>}
@@ -60,7 +61,7 @@ const changes = [
       <div class="own">
         <h2>Everyone’s clipboard stays their own</h2>
         <div>
-          <p>You see who has a seat, not what they copy. Clips stay on each person’s Macs, and in their own iCloud if they turn on sync.</p>
+          <p>You see who has a seat and their email address, not what they copy. Clips stay on each person’s Macs, and in their own iCloud if they turn on sync.</p>
           <p>That also means there are no shared boards, no central settings and no single sign-on. Team is Dashflow Pro for several people, paid in one go. <a href="/pricing#compare">See what Pro includes</a></p>
         </div>
       </div>
@@ -145,6 +146,9 @@ const changes = [
   }
   .offer p {
     color: var(--muted);
+  }
+  .offer p + p {
+    margin-top: 10px;
   }
   .offer .btn {
     margin-top: 24px;
