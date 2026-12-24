@@ -1,0 +1,307 @@
+---
+// Two Macs with the same shelf: a line copied on the left one is the first card on both, and gets pasted on the right one.
+import ClipCard from "./clip-card.astro";
+import Tile from "./tile.astro";
+
+const line = "Table for four at 8, booked under Maya.";
+---
+
+<Tile id="sync" title="iCloud sync" pro wide>
+  <div class="scene" data-step="4" role="img" aria-label={`"${line}" is copied on a MacBook, appears first in the clipboard shelf of both Macs, and is pasted into a message on the other Mac.`}>
+    {
+      ["here", "there"].map((side) => (
+        <div class:list={["mac", side]} aria-hidden="true">
+          <div class="screen">
+            {side === "here" ? (
+              <div class="window">
+                <div class="bar"><i /><i /><i /><b>Friday</b></div>
+                <p>Cinema at 6, the small one.</p>
+                <p><mark>{line}</mark></p>
+                <p>Ask Jonas about the car.</p>
+              </div>
+            ) : (
+              <div class="window">
+                <div class="bar"><i /><i /><i /><b>Message to Jonas</b></div>
+                <p>Hi Jonas, here is the plan:</p>
+                <p class="paste"><span>{line}</span></p>
+              </div>
+            )}
+            <span class="combo">{(side === "here" ? ["⌘", "C"] : ["⇧", "⌘", "V"]).map((k) => <kbd>{k}</kbd>)}</span>
+            <div class="shelf">
+              <div class="track">
+                <div class="new"><ClipCard kind="Text" when="Just now" tone="yellow" text={line} /></div>
+                <ClipCard kind="Image" when="3 min ago" tone="sky" image="clip-poster" />
+                <ClipCard kind="Color" when="1 hr ago" tone="coral" color="#0E9F6E" />
+                <ClipCard kind="Image" when="2 hr ago" tone="sky" image="clip-receipt" />
+                <ClipCard kind="Text" when="Yesterday" tone="green" text="Ana has the keys." />
+              </div>
+            </div>
+          </div>
+          <div class="base" />
+        </div>
+      ))
+    }
+    <div class="way" aria-hidden="true">
+      <svg viewBox="0 0 64 44"><path d="M17 40a13 13 0 0 1-1.5-25.9A17 17 0 0 1 48 17.5 11.5 11.5 0 0 1 49.5 40z" /></svg>
+      <span>Your iCloud</span>
+    </div>
+  </div>
+  <p slot="text">Copy on one Mac, paste on the other. Your clips and boards travel through your own iCloud, and only after you turn it on.</p>
+</Tile>
+
+<style>
+  .scene {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr);
+    align-items: end;
+    padding: 60px 48px 56px;
+    background: #9fe3e8;
+  }
+  .mac {
+    container-type: inline-size;
+    order: 1;
+  }
+  .there {
+    order: 3;
+  }
+  .screen {
+    --u: 0.128cqw;
+    --t: 1.45;
+    --head-t: 1.15;
+    position: relative;
+    aspect-ratio: 16 / 10.6;
+    overflow: hidden;
+    border: 1.7cqw solid #0c0f1a;
+    border-radius: 3.4cqw;
+    background: url("/media/keystrokes.webp") center / cover;
+    box-shadow: 0 0 0 1px #c3ccd8;
+  }
+  .here .screen {
+    margin-inline: 4cqw;
+    border-radius: 3.4cqw 3.4cqw 0 0;
+  }
+  .here .base {
+    height: 2.6cqw;
+    border-radius: 0.4cqw 0.4cqw 2.4cqw 2.4cqw;
+    background: linear-gradient(90deg, #aab4c3, #f2f5f9 6% 42%, #c4ccd8 43% 57%, #f2f5f9 58% 94%, #aab4c3);
+    box-shadow: 0 2.4cqw 4cqw rgb(6 60 80 / 0.28);
+  }
+  /* The stand of a display. */
+  .there .screen {
+    margin-inline: 3cqw;
+    border-radius: 2.4cqw;
+  }
+  .there .base {
+    width: 24cqw;
+    height: 7cqw;
+    margin-inline: auto;
+    border-bottom: 1.4cqw solid #dfe5ed;
+    border-radius: 0 0 1cqw 1cqw;
+    background: linear-gradient(90deg, transparent 22%, #aeb8c7 22% 78%, transparent 78%);
+  }
+  .window {
+    position: absolute;
+    inset: 6% 12% auto;
+    height: 41%;
+    border-radius: 2.2cqw;
+    color: #1a1c25;
+    background: #fff;
+    box-shadow: 0 2cqw 5cqw rgb(1 4 50 / 0.45);
+    font: 400 2.9cqw/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  }
+  .window p {
+    margin: 0;
+    padding: 1.2cqw 3cqw 0;
+    white-space: nowrap;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 1cqw;
+    padding: 1.6cqw 2.2cqw 0.8cqw;
+  }
+  .bar i {
+    width: 1.8cqw;
+    height: 1.8cqw;
+    border-radius: 50%;
+    background: #ff5f57;
+  }
+  .bar i:nth-child(2) { background: #febc2e; }
+  .bar i:nth-child(3) { background: #28c840; }
+  .bar b {
+    margin-left: 1.4cqw;
+    font-weight: 600;
+  }
+  mark {
+    color: inherit;
+    background: linear-gradient(#b5d5ff, #b5d5ff) no-repeat 0 0 / 0 100%;
+    transition: background-size 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .combo {
+    position: absolute;
+    top: 3.5%;
+    right: 5%;
+    z-index: 2;
+    display: flex;
+    gap: 1cqw;
+    opacity: 0;
+    translate: 0 1.4cqw;
+    transition: opacity 0.2s ease-out, translate 0.2s ease-out;
+  }
+  .combo kbd {
+    min-width: 7cqw;
+    height: 7cqw;
+    padding: 0 1.4cqw;
+    border-radius: 2.4cqw;
+    font-size: 3.4cqw;
+    box-shadow: 0 0.6cqw 0 #a7b0c4, 0 2cqw 4cqw rgb(2 6 50 / 0.5);
+  }
+  .shelf {
+    position: absolute;
+    inset: auto 2.4% 3.6%;
+    overflow: hidden;
+    padding: 2.2cqw;
+    border-radius: 3.4cqw;
+    background: rgb(30 72 228 / 0.72);
+    box-shadow: inset 0 0 0 1px rgb(160 190 255 / 0.45);
+  }
+  .track {
+    display: flex;
+  }
+  .track > :global(.card) {
+    margin-right: 1.6cqw;
+  }
+  /* The new card opens its own space and pushes the others along. */
+  .new {
+    flex: none;
+    width: 0;
+    opacity: 0;
+    scale: 0.8;
+    transform-origin: 0 50%;
+    transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s ease-out, scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .new :global(.card) {
+    transition: box-shadow 0.2s;
+  }
+  .paste {
+    position: relative;
+  }
+  .paste span {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  /* The text cursor, before and after the pasted line. */
+  .paste::after {
+    content: "";
+    position: absolute;
+    left: 3cqw;
+    bottom: 0;
+    width: 0.4cqw;
+    height: 3.6cqw;
+    background: #0a7bff;
+  }
+  .way {
+    display: grid;
+    order: 2;
+    align-self: center;
+    justify-items: center;
+    gap: 8px;
+    padding-bottom: 20px;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .way svg {
+    width: 72px;
+    fill: #fff;
+    transition: scale 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+
+  /* 1 marked, 2 copied, 3 on the other Mac too, 4 pasted. */
+  [data-step="1"] mark,
+  [data-step="2"] mark,
+  [data-step="3"] mark,
+  [data-step="4"] mark {
+    background-size: 100% 100%;
+  }
+  [data-step="2"] .here .combo,
+  [data-step="4"] .there .combo {
+    opacity: 1;
+    translate: 0 0;
+  }
+  [data-step="2"] .here .new,
+  [data-step="3"] .new,
+  [data-step="4"] .new {
+    width: calc(var(--u) * 196 + 1.6cqw);
+    opacity: 1;
+    scale: 1;
+  }
+  [data-step="2"] .here .new :global(.card),
+  [data-step="4"] .there .new :global(.card) {
+    box-shadow: 0 0 0 0.7cqw #3aa0ff;
+  }
+  [data-step="3"] .way svg {
+    scale: 1.16;
+  }
+  [data-step="4"] .paste span {
+    opacity: 1;
+  }
+  [data-step="4"] .paste::after {
+    display: none;
+  }
+  @media (max-width: 1000px) {
+    .scene {
+      grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);
+      padding: 44px 20px;
+    }
+    .screen {
+      --u: 0.15cqw;
+    }
+    .way svg {
+      width: 54px;
+    }
+    .way {
+      font-size: 0.875rem;
+    }
+  }
+  @media (max-width: 700px) {
+    .scene {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 22px;
+      padding: 24px 14px 28px;
+    }
+    .way {
+      display: flex;
+      justify-content: center;
+      padding: 0;
+    }
+    .way svg {
+      width: 40px;
+    }
+    .screen {
+      --u: 0.138cqw;
+    }
+    .window {
+      inset-inline: 9%;
+      font-size: 3.3cqw;
+    }
+    .window p {
+      padding-top: 0.7cqw;
+    }
+  }
+</style>
+
+<script>
+  import { one } from "../../dom";
+  import { seen, still, story } from "./seen";
+
+  // Without scripts or motion the last step stays: copied there, pasted here.
+  if (!still) {
+    const scene = one("#sync .scene");
+    const step = (n: number, wait: number) => ({ run: () => (scene.dataset.step = String(n)), wait });
+    const play = story([step(0, 1300), step(1, 1000), step(2, 1500), step(3, 1900), step(4, 4200)]);
+
+    seen(scene, 0.4, play);
+  }
+</script>
