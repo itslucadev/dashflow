@@ -245,25 +245,25 @@ const ACTIONS: &[Action] = &[
     Action {
         id: "volume-up",
         title: "Volume Up",
-        icon: "speaker.wave.3",
+        icon: "speaker.plus",
         confirm: false,
     },
     Action {
         id: "volume-down",
         title: "Volume Down",
-        icon: "speaker.wave.1",
+        icon: "speaker.minus",
         confirm: false,
     },
     Action {
         id: "volume-0",
         title: "Set Volume to 0%",
-        icon: "speaker",
+        icon: "speaker.wave.2",
         confirm: false,
     },
     Action {
         id: "volume-25",
         title: "Set Volume to 25%",
-        icon: "speaker.wave.1",
+        icon: "speaker.wave.2",
         confirm: false,
     },
     Action {
@@ -275,13 +275,13 @@ const ACTIONS: &[Action] = &[
     Action {
         id: "volume-75",
         title: "Set Volume to 75%",
-        icon: "speaker.wave.3",
+        icon: "speaker.wave.2",
         confirm: false,
     },
     Action {
         id: "volume-100",
         title: "Set Volume to 100%",
-        icon: "speaker.wave.3",
+        icon: "speaker.wave.2",
         confirm: false,
     },
     Action {
