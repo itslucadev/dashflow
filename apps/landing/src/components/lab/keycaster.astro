@@ -1,0 +1,86 @@
+---
+// PROTOTYPE. The overlay Dashflow itself draws: shapes, colours and place from apps/native/data/src/keycast.rs
+// (style "keycaps", background "white", centred, 48 pt above the lower edge). Size 48 pt instead of the default 28,
+// so it can be read on a small picture of a Mac.
+import { scenes } from "./scenes";
+
+const SIZE = 48;
+const HIGH = Math.round(SIZE * 1.85);
+const GAP = Math.round(SIZE * 0.3);
+const ROUND = 2 / 2.6;
+
+const outline = (width: number) => {
+  const r = HIGH / 2;
+
+  return `M${Array.from({ length: 97 }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / 96;
+    const [s, c] = [Math.sin(angle), Math.cos(angle)];
+    const x = r + r * Math.sign(c) * Math.abs(c) ** ROUND + (c > 0 ? width - HIGH : 0);
+
+    return `${x.toFixed(1)} ${(r + r * Math.sign(s) * Math.abs(s) ** ROUND).toFixed(1)}`;
+  }).join("L")}Z`;
+};
+
+const chords = scenes.map((s) => {
+  let x = 0;
+
+  const keys = s.keys.map(({ name, symbol }) => {
+    const width = name === "space" ? 182 : HIGH;
+    const left = x;
+    x += width + GAP;
+
+    return { left, path: outline(width), text: symbol || "Space", width };
+  });
+
+  return { id: s.id, keys, width: x - GAP };
+});
+---
+
+<div class="keycaster" aria-hidden="true">
+  {
+    chords.map(({ id, keys, width }) => (
+      <svg data-scene={id} viewBox={`0 0 ${width} ${HIGH}`} style={`--w:${width}`}>
+        <defs><linearGradient id={`kc-${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#e6e6eb" /></linearGradient></defs>
+        {keys.map((k) => (
+          <g transform={`translate(${k.left})`}>
+            <path d={k.path} fill={`url(#kc-${id})`} stroke="#000" stroke-opacity=".1" stroke-width="1" />
+            <text x={k.width / 2} y={HIGH / 2 + SIZE * 0.35}>{k.text}</text>
+          </g>
+        ))}
+      </svg>
+    ))
+  }
+</div>
+
+<style>
+  .keycaster {
+    z-index: 3;
+    position: absolute;
+    inset: auto 0 4.8%;
+    container-type: inline-size;
+    height: 0;
+    pointer-events: none;
+  }
+  svg {
+    --scale: 1;
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: calc(var(--w) / 1600 * 100cqw * var(--scale));
+    translate: -50% 0;
+    overflow: visible;
+    opacity: 0;
+    filter: drop-shadow(0 0.35cqw 0.55cqw rgb(0 0 0 / 0.42));
+    transition: opacity 0.25s ease-out;
+  }
+  text {
+    fill: #ff8000;
+    font: 500 48px -apple-system, var(--font-body);
+    text-anchor: middle;
+  }
+  @media (max-width: 720px) {
+    svg {
+      --scale: 1.7;
+    }
+  }
+</style>
