@@ -26,6 +26,7 @@ const { title = site.title, description = site.description } = Astro.props;
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <Font cssVariable="--font-display" preload />
     <Font cssVariable="--font-body" preload />
+    <slot name="head" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

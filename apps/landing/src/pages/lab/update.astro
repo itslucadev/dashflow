@@ -1,0 +1,463 @@
+---
+// PROTOTYPE, not linked anywhere: how Dashflow would offer an update. Real pictures of the launcher; only the pill, the message and
+// the dialog are drawn, after Tinycast's UpdatePill.swift (sizes, words, order). Nothing is downloaded. The app has no updater yet.
+import { Image } from "astro:assets";
+import dark from "../../components/lab/assets/launcher-dark.webp";
+import light from "../../components/lab/assets/launcher-light.webp";
+import Base from "../../layouts/base.astro";
+
+const steps = [["available", "Available"], ["installing", "Installing"], ["ready", "Ready"], ["updated", "Updated"], ["failed", "Failed"]];
+---
+
+<Base title="Update prototype - Dashflow">
+  <meta slot="head" name="robots" content="noindex" />
+  <main id="main">
+    <h1>When an update is out</h1>
+    <p>Dashflow never interrupts. The next time you open the launcher, a small pill waits at the bottom left. Click it through.</p>
+    <div class="mac" data-step="available" data-look="dark">
+      <Image class="dark" src={dark} alt="The Dashflow launcher" widths={[1200, 2400]} sizes="1200px" loading="eager" />
+      <Image class="light" src={light} alt="" widths={[1200, 2400]} sizes="1200px" loading="eager" />
+      <div class="slot">
+        <div class="pill" aria-live="polite">
+          <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
+            <g class="g-available"><circle cx="8" cy="8" r="6.6" /><path d="M8 4.6v6.4M5.4 8.6 8 11.2l2.6-2.6" /></g>
+            <g class="g-ring"><circle cx="8" cy="8" r="6.8" opacity=".25" /><circle class="arc" cx="8" cy="8" r="6.8" pathLength="1" /></g>
+            <g class="g-spin">{Array.from({ length: 8 }, (_, i) => <path d="M8 1.4v3" transform={`rotate(${i * 45} 8 8)`} style={`animation-delay:${i / 8 - 1}s`} />)}</g>
+            <g class="g-ready"><circle class="full" cx="8" cy="8" r="7.2" /><path class="cut" d="m4.9 8.3 2.2 2.2 4-4.8" /></g>
+            <g class="g-failed"><circle class="full" cx="8" cy="8" r="7.2" /><path class="cut" d="M8 4.2v4.6M8 11.4v.2" /></g>
+          </svg>
+          <span class="title"></span>
+          <span class="percent"></span>
+          <button class="act" type="button"></button>
+          <button class="close" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2 2 6 6M8 2 2 8" /></svg></button>
+        </div>
+      </div>
+      <div class="hud" role="status"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" /><path d="m4.9 8.3 2.2 2.2 4-4.8" /></svg>Updated to Dashflow 1.1</div>
+      <div class="dialog" role="alertdialog" aria-labelledby="why" hidden>
+        <b id="why">Update failed</b>
+        <span>The download stopped: the internet connection was lost. Your version keeps working.</span>
+        <div><button type="button" data-do="cancel">Close</button><button type="button" data-do="again">Try Again</button></div>
+      </div>
+    </div>
+    <div class="steps">
+      <div role="group" aria-label="Step">{steps.map(([id, name]) => <button type="button" data-go={id}>{name}</button>)}</div>
+      <div role="group" aria-label="Appearance"><button type="button" data-look-is="dark">Dark</button><button type="button" data-look-is="light">Light</button></div>
+    </div>
+    <p class="back"><a href="/lab">Back to the hero prototypes</a></p>
+  </main>
+</Base>
+
+<style>
+  main {
+    padding: 48px 20px 64px;
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(2rem, 4.4vw, 3.5rem);
+    letter-spacing: -0.03em;
+  }
+  main > p {
+    max-width: 56ch;
+    margin: 16px auto 32px;
+    color: var(--muted);
+    font-size: 1.125rem;
+  }
+  /* 1200 x 750 points of the real screen. --u is one point. */
+  .mac {
+    container-type: inline-size;
+    position: relative;
+    overflow: hidden;
+    width: min(1200px, 100%, 118svh);
+    aspect-ratio: 1200 / 750;
+    margin: 0 auto;
+    border-radius: 28px;
+    font: 600 calc(13 * 100cqw / 1200) / 1 -apple-system, BlinkMacSystemFont, var(--font-body);
+    text-align: left;
+  }
+  .mac > * {
+    --u: calc(100cqw / 1200);
+  }
+  .mac > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: opacity 0.3s;
+  }
+  [data-look="dark"] .light,
+  [data-look="light"] .dark {
+    opacity: 0;
+  }
+  /* The menu circle ends at 269 points, then 8 points of space. */
+  .slot {
+    position: absolute;
+    left: calc(277 * var(--u));
+    top: calc(546 * var(--u));
+  }
+  .pill {
+    --tint: #0a84ff;
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+    height: calc(36 * var(--u));
+    padding: 0 calc(4 * var(--u)) 0 calc(12 * var(--u));
+    border-radius: calc(18 * var(--u));
+    color: var(--tint);
+    background: color-mix(in srgb, var(--tint) 16%, rgb(255 255 255 / 0.1));
+    box-shadow: inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / 0.22), inset 0 calc(0.8 * var(--u)) 0 rgb(255 255 255 / 0.16);
+    white-space: nowrap;
+    transform-origin: 0 50%;
+    transition:
+      opacity 0.2s,
+      transform 0.3s cubic-bezier(0.3, 1.3, 0.5, 1);
+  }
+  /* System blue on a blue wallpaper is hard to read, so the dark look takes its lighter sibling. */
+  [data-look="dark"] .pill {
+    --tint: #7cc0ff;
+  }
+  [data-step="ready"] .pill {
+    --tint: #1f9d45;
+  }
+  [data-look="dark"][data-step="ready"] .pill {
+    --tint: #4ade72;
+  }
+  [data-step="failed"] .pill {
+    --tint: #d92d20;
+  }
+  [data-look="dark"][data-step="failed"] .pill {
+    --tint: #ff8a80;
+  }
+  :is([data-step="updated"], [data-step="none"]) .pill {
+    opacity: 0;
+    transform: scale(0.5);
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .pop {
+    animation: pop 0.34s cubic-bezier(0.3, 1.3, 0.5, 1);
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+  }
+  .glyph {
+    width: calc(16 * var(--u));
+    height: calc(16 * var(--u));
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .glyph > g {
+    display: none;
+  }
+  [data-step="available"] .g-available,
+  [data-step="installing"]:not([data-busy]) .g-ring,
+  [data-busy] .g-spin,
+  [data-step="ready"] .g-ready,
+  [data-step="failed"] .g-failed {
+    display: block;
+  }
+  .g-ring {
+    stroke-width: 2;
+  }
+  .arc {
+    stroke-dasharray: 1;
+    stroke-dashoffset: calc(1 - var(--p, 0));
+    transform: rotate(-90deg);
+    transform-origin: center;
+  }
+  .g-spin path {
+    animation: dim 1s linear infinite;
+  }
+  @keyframes dim {
+    to {
+      opacity: 0.15;
+    }
+  }
+  .full {
+    fill: currentColor;
+    stroke: none;
+  }
+  .cut {
+    stroke: #fff;
+    stroke-width: 1.7;
+  }
+  [data-look="dark"] .cut {
+    stroke: #0d2a86;
+  }
+  .percent {
+    min-width: 4ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .percent:empty,
+  .act:empty {
+    display: none;
+  }
+  .pill button {
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .act {
+    height: calc(28 * var(--u));
+    padding: 0 calc(10 * var(--u));
+    border-radius: calc(14 * var(--u));
+    background: color-mix(in srgb, var(--tint) 22%, transparent);
+  }
+  .act:hover {
+    background: color-mix(in srgb, var(--tint) 34%, transparent);
+  }
+  .close {
+    display: grid;
+    place-items: center;
+    width: calc(28 * var(--u));
+    height: calc(28 * var(--u));
+    padding: 0;
+    border-radius: 50%;
+    background: rgb(127 140 190 / 0.2);
+  }
+  .close svg {
+    width: calc(10 * var(--u));
+    fill: none;
+    stroke: rgb(20 24 50 / 0.62);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  [data-look="dark"] .close svg {
+    stroke: rgb(255 255 255 / 0.65);
+  }
+  .hud {
+    position: absolute;
+    left: 50%;
+    bottom: calc(66 * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(9 * var(--u));
+    height: calc(42 * var(--u));
+    padding: 0 calc(18 * var(--u)) 0 calc(14 * var(--u));
+    border-radius: calc(21 * var(--u));
+    color: #fff;
+    background: rgb(22 24 40 / 0.88);
+    translate: -50% 0;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  [data-step="updated"] .hud {
+    opacity: 1;
+  }
+  .hud svg {
+    width: calc(18 * var(--u));
+    fill: #30d158;
+  }
+  .hud path {
+    fill: none;
+    stroke: #16182a;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .dialog {
+    position: absolute;
+    left: 50%;
+    top: calc(260 * var(--u));
+    display: grid;
+    gap: calc(8 * var(--u));
+    width: calc(300 * var(--u));
+    padding: calc(20 * var(--u));
+    border-radius: calc(22 * var(--u));
+    translate: -50% 0;
+    color: #1c1c1e;
+    background: #f4f5fa;
+    box-shadow: 0 calc(20 * var(--u)) calc(60 * var(--u)) rgb(0 0 20 / 0.45);
+    font-weight: 400;
+    line-height: 1.35;
+  }
+  .dialog[hidden] {
+    display: none;
+  }
+  .dialog div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: calc(8 * var(--u));
+    margin-top: calc(8 * var(--u));
+  }
+  .dialog button {
+    height: calc(30 * var(--u));
+    border: 0;
+    border-radius: calc(15 * var(--u));
+    background: #dfe1ea;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .dialog button:last-child {
+    color: #fff;
+    background: #0a6cff;
+  }
+  .steps {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 24px;
+  }
+  .steps > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 26px;
+    background: #dfe8ff;
+  }
+  .steps button {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 20px;
+    background: none;
+    color: var(--ink);
+    font: 500 1rem var(--font-body);
+    cursor: pointer;
+  }
+  .steps [aria-pressed="true"] {
+    color: #fff;
+    background: var(--deep);
+  }
+  .back a {
+    color: var(--breaker);
+  }
+  /* A phone shows the lower left of the launcher, where the pill is. */
+  @media (max-width: 720px) {
+    .mac {
+      width: 100%;
+      aspect-ratio: 1;
+    }
+    .mac > * {
+      --u: calc(100cqw / 520);
+    }
+    .mac > img {
+      inset: calc(-170 * 100cqw / 520) auto auto calc(-205 * 100cqw / 520);
+      width: calc(1200 * 100cqw / 520);
+      max-width: none;
+      height: auto;
+    }
+    .mac {
+      font-size: calc(13 * 100vw / 560);
+    }
+    .slot {
+      left: calc(72 * var(--u));
+      top: calc(376 * var(--u));
+    }
+    .hud {
+      bottom: calc(40 * var(--u));
+    }
+    .dialog {
+      top: calc(130 * var(--u));
+    }
+  }
+</style>
+
+<script>
+  import { one } from "../../dom";
+
+  const mac = one(".mac");
+  const pill = one(".pill");
+  const title = one(".title");
+  const percent = one(".percent");
+  const act = one<HTMLButtonElement>(".act");
+  const close = one<HTMLButtonElement>(".close");
+  const dialog = one(".dialog");
+  let run = 0;
+
+  const words = new Map(Object.entries({
+    available: ["v1.1", "Update", "Later"],
+    failed: ["Update failed", "Details", "Close"],
+    installing: ["Downloading…", "", "Cancel"],
+    none: ["", "", ""],
+    ready: ["Update ready", "Relaunch", "Later"],
+    updated: ["", "", ""],
+  }));
+
+  const go = (step: string) => {
+    run += 1;
+    const mine = run;
+    mac.dataset.step = step;
+    delete mac.dataset.busy;
+    dialog.hidden = true;
+    const [says, does, closes] = words.get(step) ?? ["", "", ""];
+    title.textContent = says;
+    act.textContent = does;
+    percent.textContent = "";
+    close.setAttribute("aria-label", closes);
+    pill.classList.remove("pop");
+    void pill.offsetWidth;
+    pill.classList.add("pop");
+
+    for (const b of document.querySelectorAll<HTMLElement>("[data-go]")) {b.setAttribute("aria-pressed", String(b.dataset.go === step));}
+
+    if (step === "updated") {setTimeout(() => mine === run && go("none"), 3200);}
+
+    if (step !== "installing") {return;}
+
+    const from = performance.now();
+
+    const tick = (now: number) => {
+      if (mine !== run) {return;}
+
+      const p = Math.min(1, (now - from) / 3400);
+      pill.style.setProperty("--p", String(p));
+      percent.textContent = `${Math.round(p * 100)}%`;
+
+      if (p < 1) {
+        requestAnimationFrame(tick);
+
+        return;
+      }
+
+      mac.dataset.busy = "";
+      percent.textContent = "";
+      title.textContent = "Expanding…";
+      setTimeout(() => mine === run && (title.textContent = "Verifying…"), 900);
+      setTimeout(() => mine === run && go("ready"), 1900);
+    };
+
+    requestAnimationFrame(tick);
+  };
+
+  act.addEventListener("click", () => {
+    const { step } = mac.dataset;
+
+    if (step === "failed") {dialog.hidden = false;}
+    else {go(step === "ready" ? "updated" : "installing");}
+  });
+
+  close.addEventListener("click", () => go("none"));
+
+  dialog.addEventListener("click", (e) => {
+    const what = e.target instanceof HTMLElement && e.target.dataset.do;
+
+    if (what) {go(what === "again" ? "installing" : "failed");}
+  });
+
+  const look = (which: string) => {
+    mac.dataset.look = which;
+
+    for (const b of document.querySelectorAll<HTMLElement>("[data-look-is]")) {b.setAttribute("aria-pressed", String(b.dataset.lookIs === which));}
+  };
+
+  for (const b of document.querySelectorAll<HTMLElement>("[data-go]")) {b.addEventListener("click", () => go(b.dataset.go ?? "available"));}
+
+  for (const b of document.querySelectorAll<HTMLElement>("[data-look-is]")) {b.addEventListener("click", () => look(b.dataset.lookIs ?? "dark"));}
+
+  look("dark");
+
+  go("available");
+</script>

@@ -1,22 +1,36 @@
 ---
-// PROTOTYPE. A copy of components/demo.astro without the opening lid, with the device, the place of the keys and the
-// progress as data attributes. Every variant is in the page; CSS shows one of each.
+// PROTOTYPE. A copy of components/demo.astro: device, scroll motion and wave are data attributes, set by the panel.
 import { Image } from "astro:assets";
 import macbook from "../../assets/macbook.webp";
-import Caps from "./caps.astro";
-import Keyboard from "./keyboard.astro";
-import Keycaster from "./keycaster.astro";
-import MacKeys from "./mac-keys.astro";
 import { scenes } from "./scenes";
 import StudioDisplay from "./studio-display.astro";
 import Tabs from "./tabs.astro";
+
+// The front edge of the lid: a long strip and five short ones around each corner. Sizes in cqw, x to the right, u away from the hinge.
+const [half, length, radius] = [38.57, 53.22, 1.85];
+
+const edge = [
+  { turn: 0, u: length, width: 2 * (half - radius) + 0.05, x: 0 },
+  ...[-1, 1].flatMap((side) =>
+    [9, 27, 45, 63, 81].map((turn) => {
+      const angle = (turn * Math.PI) / 180;
+
+      return { turn: side * turn, u: length - radius + radius * Math.cos(angle), width: 0.74, x: side * (half - radius + radius * Math.sin(angle)) };
+    })
+  ),
+];
 ---
 
-<div class="demo" id="demo" data-device="macbook" data-keys="deck" data-progress="line" data-scene={scenes[0].id}>
+<div class="demo" id="demo" data-device="display" data-scroll="stage" data-wave="side" data-color="ocean" data-scene={scenes[0].id}>
   <div class="mac">
-    <div class="stage">
-      <div class="body">
-        <div class="only-display"><StudioDisplay /></div>
+  <div class="stage">
+  <div class="body">
+    <div class="only-display"><StudioDisplay /></div>
+    <div class="deck" aria-hidden="true">
+      <img src="/media/macbook-deck.webp" alt="" width="2240" height="448" />
+    </div>
+    <div class="lid">
+      <div class="inside">
         <div class="screen">
           {
             scenes.map((s, i) => (
@@ -27,20 +41,21 @@ import Tabs from "./tabs.astro";
             <span><b>Finder</b> <span>File</span> <span>Edit</span> <span>View</span> <span>Go</span> <span>Window</span> <span>Help</span></span>
             <span>Tue 22 Dec 9:41</span>
           </div>
-          <Keycaster />
         </div>
         <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
-        <div class="real">
-          <div class="only-macbook"><MacKeys /></div>
-          <div class="only-display"><Keyboard /></div>
-          <div class="written" aria-hidden="true">
-            {scenes.map((s) => <span data-scene={s.id}>{s.keys.map((k) => <span>{k.symbol}{k.name && ` ${k.name}`}</span>)}</span>)}
-          </div>
-        </div>
       </div>
+      <div class="outside" aria-hidden="true">
+        <img src="/media/macbook-lid.webp" alt="" width="2240" height="352" fetchpriority="high" />
+      </div>
+      <i class="plate" aria-hidden="true" />
+      {edge.map((e) => <i class="edge" style={`width:${e.width.toFixed(3)}cqw;transform:translate(-50%,-50%) translate3d(${e.x.toFixed(3)}cqw,${(-e.u).toFixed(3)}cqw,-1.08cqw) rotateZ(${e.turn}deg) rotateX(90deg)`} />)}
     </div>
-    <Caps place="deck" />
-    <Caps place="sides" />
+    <div class="deck front" aria-hidden="true">
+      <img src="/media/macbook-deck.webp" alt="" width="2240" height="448" />
+      <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
+    </div>
+  </div>
+  </div>
   </div>
   <Tabs />
 </div>
@@ -50,21 +65,9 @@ import Tabs from "./tabs.astro";
     --ratio: calc(1340 / 976);
     --tabs: 0px;
   }
-  /* With the shortcut in the tabs they have to be seen without scrolling, so the device leaves room for them. */
-  .demo[data-keys="tabs"] {
-    --tabs: 112px;
-    --least: 470px;
-  }
   .demo[data-device="display"] {
-    --high: 1010;
     --ratio: calc(1246 / var(--high));
-    --deck: 88.5%;
-  }
-  .demo[data-device="display"][data-keys="deck"] {
-    --high: 1120;
-  }
-  .demo[data-device="display"][data-keys="keyboard"] {
-    --high: 1190;
+    --high: 1010;
   }
   .mac {
     position: relative;
@@ -76,11 +79,11 @@ import Tabs from "./tabs.astro";
   .body {
     position: relative;
     aspect-ratio: var(--ratio);
-    transform: rotateX(calc(var(--y, 0) * -2deg)) rotateY(calc(var(--x, 0) * 4deg));
-    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transform: rotateX(calc(var(--lean, 0deg) + var(--y, 0) * -2deg)) rotateY(calc(var(--x, 0) * 4deg));
+    transform-origin: 50% 92%;
   }
   [data-device="macbook"] .only-display,
-  [data-device="display"] :is(.only-macbook, .shell) {
+  [data-device="display"] .shell {
     display: none;
   }
   .body::before {
@@ -98,7 +101,7 @@ import Tabs from "./tabs.astro";
     background: rgb(1 4 40 / 0.55);
     filter: blur(5cqw);
   }
-  .shell {
+  :is(.shell, .lid, .inside, .outside, .deck) {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -166,104 +169,146 @@ import Tabs from "./tabs.astro";
     }
   }
 
-  /* Where the keys are. */
-  .demo:not([data-keys="deck"]) :global(.deck),
-  .demo:not([data-keys="sides"]) :global(.sides),
-  .demo:not([data-keys="keyboard"], [data-keys="deck"]) .real,
-  [data-keys="deck"] :is(.only-macbook, .written) {
+  /* On load the lid is shut and swings open once: a real lid in 3D that turns around its hinge, moved by the compositor alone, so a busy page
+     can't make it stutter. Camera and hinge are measured on the render the still comes from. The inside is the still with the live screen in it:
+     fully open it needs no transform, so nothing changes when the 3D ends. */
+  .outside,
+  .plate,
+  .edge,
+  .deck {
     display: none;
   }
-  .demo:not([data-keys="keycaster"]) :global(.keycaster) {
-    display: none;
+  .closed {
+    --time: 2.4s;
+    --wait: 0.3s;
+    /* Slow start, fastest after a third, long soft landing. */
+    --swing: linear(0, 0.0013, 0.0067, 0.0169, 0.0322, 0.0526, 0.0778, 0.1074, 0.1411, 0.1783, 0.2186, 0.2614, 0.3061, 0.3522, 0.3992, 0.4466, 0.4939, 0.5405, 0.5862, 0.6304, 0.6729, 0.7133, 0.7514, 0.7869, 0.8197, 0.8496, 0.8765, 0.9005, 0.9215, 0.9395, 0.9548, 0.9673, 0.9774, 0.9852, 0.991, 0.995, 0.9976, 0.9991, 0.9998, 1, 1);
   }
-  .demo[data-scene="launcher"] :global(.combo[data-scene="launcher"]),
-  .demo[data-scene="switcher"] :global(.combo[data-scene="switcher"]),
-  .demo[data-scene="clipboard"] :global(.combo[data-scene="clipboard"]) {
-    visibility: visible;
+  .closed .body {
+    perspective: 237.94cqw;
+    perspective-origin: 50% 45.478%;
   }
-  .demo.hit :global(.caps .cap) {
-    transform: translateY(calc(var(--s) * 0.06));
-    box-shadow:
-      inset 0 0 0 1px #fff,
-      0 calc(var(--s) * 0.01) 0 #a7b0c4,
-      0 calc(var(--s) * 0.08) calc(var(--s) * 0.16) rgb(2 6 50 / 0.55);
+  .closed :is(.outside, .plate, .edge, .deck) {
+    display: block;
   }
-  .demo.shown[data-scene="launcher"] :global(.keycaster [data-scene="launcher"]),
-  .demo.shown[data-scene="switcher"] :global(.keycaster [data-scene="switcher"]),
-  .demo.shown[data-scene="clipboard"] :global(.keycaster [data-scene="clipboard"]) {
-    opacity: 1;
-    transition-duration: 0.08s;
+  .closed :is(.lid, .inside, .outside) {
+    transform-origin: 50% 75.662%;
   }
-
-  /* The device's own keys. */
-  .real :global(.key[data-scenes]) {
-    --lit: 0;
+  .closed .lid {
+    transform-style: preserve-3d;
+    transform: rotateX(-97.506deg);
+    will-change: transform;
   }
-  [data-keys="keyboard"][data-scene="launcher"] :global(.key[data-scenes~="launcher"]),
-  [data-keys="keyboard"][data-scene="switcher"] :global(.key[data-scenes~="switcher"]),
-  [data-keys="keyboard"][data-scene="clipboard"] :global(.key[data-scenes~="clipboard"]) {
-    --lit: 1;
+  /* Both pictures are photos of the lid at one angle. The matrices lay them back onto it, in the pixels of the 2240 px render. */
+  .closed :is(.inside, .outside) {
+    --k: tan(atan2(100cqw, 2240px));
+    --back: calc(1 / var(--k));
   }
-  .real :global(.mac-keys .key) {
-    opacity: var(--lit);
+  .closed .inside {
+    transform: scale3d(var(--k), var(--k), var(--k))
+      matrix3d(1.00312514, 0, 0, 0, 0, 1.00005687, -0.000136003426, 0.00000814001833, 0, 0, 1, 0, 0, 0.813110484, -16.708, 1)
+      scale3d(var(--back), var(--back), var(--back));
   }
-  .real :global(.keyboard .glow) {
-    opacity: var(--lit);
+  /* The inside keeps its back visible, under the outside: hidden, it would be drawn for the first time in the middle of the movement. */
+  .closed .outside {
+    backface-visibility: hidden;
+    transform: scale3d(var(--k), var(--k), var(--k))
+      matrix3d(0.970237476, 0, 0, 0, 0, -4.49542726, -0.0295075119, 0.000836926338, 0, 0, -1, 0, 0, -155.358026, -35.257, 1)
+      scale3d(var(--back), var(--back), var(--back));
   }
-  .real :global(.keyboard .top) {
-    fill: color-mix(in srgb, #fff calc(var(--lit) * 100%), #343956);
-  }
-  .real :global(.keyboard text) {
-    fill: color-mix(in srgb, #0b1a80 calc(var(--lit) * 100%), #dfe5fb);
-  }
-  .demo.hit .real :global(.key .cap) {
-    transform: translateY(calc(var(--lit) * var(--travel, 5px)));
-  }
-  .written {
+  :is(.outside, .deck) img:not(.shell) {
     position: absolute;
-    inset: 85% 0 auto;
-    height: 10%;
-    display: grid;
-    place-items: center;
-    font: 500 clamp(12px, 2.7cqw, 30px) / 1 -apple-system, var(--font-body);
-    color: #39415f;
+    left: 0;
+    top: 72.549%;
+    width: 100%;
+    height: auto;
   }
-  [data-device="display"] .written {
-    inset: 93.5% 0 auto;
-    height: 6.5%;
-    color: #fff;
-    font-size: clamp(13px, 3.3cqw, 32px);
+  /* Fills the lid between its edge and the inside. */
+  .plate {
+    position: absolute;
+    left: 11.8%;
+    top: calc(75.662% - 53.1cqw);
+    width: 76.4%;
+    height: 50cqw;
+    border-radius: 1.9cqw 1.9cqw 0 0;
+    background: #0b0b0d;
+    transform-origin: 50% 53.1cqw;
+    transform: translateZ(-0.85cqw);
   }
-  .written > span {
-    grid-area: 1 / 1;
-    display: flex;
-    gap: 1.1em;
-    opacity: 0;
-    transition: opacity 0.25s;
+  .edge {
+    position: absolute;
+    left: 50%;
+    top: 75.662%;
+    height: 0.99cqw;
+    background: linear-gradient(#e4e5e8, #d6d7da 25%, #d0d1d5 60%, #cecfd3 86%, #0b0b0d 91%);
+    backface-visibility: hidden;
   }
-  .demo[data-scene="launcher"] .written [data-scene="launcher"],
-  .demo[data-scene="switcher"] .written [data-scene="switcher"],
-  .demo[data-scene="clipboard"] .written [data-scene="clipboard"] {
-    opacity: 1;
+  /* The edge looks down on the desk until the lid lifts. */
+  .edge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 20%, rgb(30 31 36 / 0.3) 60%);
   }
-
-  /* Under the display there is room beside the stand, so the caps lie next to each other there. */
-  [data-device="display"] :global(.sides) {
-    --s: clamp(54px, 13cqw, 150px);
-    --out: max(-7cqw, 50cqw - 50vw + var(--gutter) + 14px);
+  .closed .inside .shell {
+    clip-path: polygon(0 0, 100% 0, 100% 74.2%, 0 74.2%);
   }
-  [data-device="display"] :global(.sides .group) {
-    flex-direction: row;
-    bottom: 3%;
+  /* The recording waits under a sleeping screen. */
+  .closed .inside::after {
+    content: "";
+    position: absolute;
+    left: 12.75%;
+    top: 5.4%;
+    width: 74.5%;
+    height: 64.3%;
+    background: #020204;
+  }
+  /* The shut lid lies on the deck. Past the first few degrees the deck hides the lid's lower end. */
+  .front {
+    /* Not quite 0 here and below: Chrome draws nothing it can't see, so the picture would cost a frame in the middle of the movement. */
+    opacity: 0.002;
+    clip-path: polygon(0 72.6%, 19.8% 72.6%, 19.8% 73.9%, 80.2% 73.9%, 80.2% 72.6%, 100% 72.6%, 100% 100%, 0 100%);
+  }
+  .front .shell {
+    opacity: 0.002;
+  }
+  .closed :is(.front, .front .shell, .inside::after, .edge::after, .stage) {
+    will-change: opacity, translate;
+  }
+  .opening .lid {
+    animation: lid-open var(--time) var(--wait) var(--swing) both;
+  }
+  .opening .edge::after {
+    animation: lid-fade calc(var(--time) * 0.3) var(--wait) ease-in both;
+  }
+  .opening .front {
+    animation: lid-show 1ms calc(var(--wait) + var(--time) * 0.199) both;
+  }
+  .opening .inside::after {
+    animation: lid-fade calc(var(--time) * 0.42) calc(var(--wait) + var(--time) * 0.4) ease-in-out both;
+  }
+  .opening .front .shell {
+    animation: lid-show calc(var(--time) * 0.42) calc(var(--wait) + var(--time) * 0.4) ease-in-out both;
+  }
+  @keyframes lid-open {
+    from {
+      transform: rotateX(-97.506deg);
+    }
+    to {
+      transform: rotateX(2.494deg);
+    }
+  }
+  @keyframes lid-fade {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes lid-show {
+    to {
+      opacity: 1;
+    }
   }
   @media (max-width: 720px) {
-    /* Next to each other, so shift doesn't cover the clipboard. */
-    .demo :global(.sides) {
-      --s: 54px;
-    }
-    .demo :global(.sides .group) {
-      flex-direction: row;
-    }
     .menubar {
       display: none;
     }
@@ -276,11 +321,12 @@ import Tabs from "./tabs.astro";
 
 <script>
   import { one, recover, start as playVideo } from "../../dom";
+  import { pour } from "./water";
 
   const demo = one("#demo");
   const tabs = [...demo.querySelectorAll<HTMLButtonElement>("[role=tab]")];
   const videos = [...demo.querySelectorAll<HTMLVideoElement>(".screen video")];
-  const pill = one(".pill", demo);
+  const waters = [...demo.querySelectorAll<HTMLCanvasElement>(".tabs canvas")];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let current = 0;
   let visible = true;
@@ -294,15 +340,13 @@ import Tabs from "./tabs.astro";
     const length = v.duration || 1;
     const opens = Number(v.dataset.opens);
     const at = v.currentTime;
-    const p = String(Math.min(1, at / length));
+    const { color = "ocean", wave = "side", size, speed } = demo.dataset;
 
-    tabs[current].style.setProperty("--p", p);
-    tabs[current].style.setProperty("--t", String(at));
-    pill.style.setProperty("--p", p);
-    one(".time", tabs[current]).textContent = `${Math.ceil(length - at)}s`;
-    // Down just before the panel appears. The Keycaster shows a shortcut for 1.5 seconds, its default.
+    // Waiting tabs are dry.
+    for (const [i, water] of waters.entries()) {pour(water, isCurrent(i) && started ? Math.min(1, at / length) : 0, at, { color, size: Number(size ?? 14), speed: Number(speed ?? 1), wave });}
+
+    // Down just before the panel appears.
     demo.classList.toggle("hit", started && at > opens - 0.28 && at < opens + 0.22);
-    demo.classList.toggle("shown", reduced || (at > opens - 0.28 && at < opens + 1.22));
   };
 
   const tick = () => {
@@ -312,7 +356,7 @@ import Tabs from "./tabs.astro";
   };
 
   const play = () => {
-    if (started && visible) {playVideo(videos[current]);}
+    if (started && visible && !demo.classList.contains("asleep")) {playVideo(videos[current]);}
     else {videos[current].pause();}
   };
 
@@ -327,15 +371,11 @@ import Tabs from "./tabs.astro";
 
     videos[current].currentTime = 0;
     demo.dataset.scene = videos[current].id.replace("scene-", "");
-    pill.style.setProperty("--at", String(current));
 
     for (const [i, t] of tabs.entries()) {
       videos[i].classList.toggle("on", i === current);
       t.setAttribute("aria-selected", String(i === current));
       t.tabIndex = i === current ? 0 : -1;
-      // The segments before the current one stay full.
-      t.style.setProperty("--p", i < current ? "1" : "0");
-      one(".time", t).textContent = `${Math.ceil(videos[i].duration || 0)}s`;
     }
 
     if (focus) {tabs[current].focus();}
@@ -379,13 +419,17 @@ import Tabs from "./tabs.astro";
     play();
   }).observe(demo);
 
+  demo.addEventListener("look", draw);
+
+  demo.addEventListener("wake", play);
+
   draw();
 
   if (!reduced) {
     started = true;
     play();
     recover(videos, () => {
-      if (visible && videos[current].paused) {playVideo(videos[current]);}
+      if (visible && !demo.classList.contains("asleep") && videos[current].paused) {playVideo(videos[current]);}
     });
   }
 </script>
