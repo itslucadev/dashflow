@@ -1,0 +1,347 @@
+---
+// Nine real recordings of the overlay in one video, a 3x3 grid on one clock: rows are styles, columns are backgrounds.
+// Changing the design only moves the picture, so it never restarts or jumps.
+import Tile from "./tile.astro";
+
+const styles = ["Keycaps", "Native", "Pill"];
+const backgrounds = ["White", "Black", "Glass"];
+
+const groups = [
+  { label: "Style", name: "keys-style", options: styles },
+  { label: "Background", name: "keys-background", options: backgrounds },
+];
+---
+
+<Tile id="keys" title="Keystrokes" pro>
+  <div class="film" data-row="0" data-col="0">
+    <video muted playsinline loop preload="none" width="3240" height="2160" src="/media/keystrokes.mp4" aria-label="Shortcuts appear on screen as they are pressed, in the chosen design."></video>
+    <div class="own on" aria-hidden="true">
+      <div class="keys"><span>⇧</span><span>⌘</span><span>V</span></div>
+    </div>
+  </div>
+  <div slot="text">
+    <p>Show the shortcuts you press while you present or record. <span class="hint">Press a few keys to try it.</span></p>
+    <div class="choices">
+      {
+        groups.map((g) => (
+          <fieldset>
+            <legend>{g.label}</legend>
+            <div class="options">
+              {g.options.map((o, i) => (
+                <label>
+                  <input type="radio" name={g.name} value={i} checked={i === 0} />
+                  <span>{o}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))
+      }
+    </div>
+  </div>
+</Tile>
+
+<style>
+  .film {
+    --row: 0;
+    --col: 0;
+    position: relative;
+    container-type: inline-size;
+    overflow: hidden;
+    height: 440px;
+    background: var(--deep);
+  }
+  /* Covers the stage with one cell of the grid, a touch larger so that no neighbour shows at the edge. */
+  video,
+  .own {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(101cqw, 667px);
+    height: auto;
+    aspect-ratio: 3 / 2;
+    translate: -50% -50%;
+  }
+  video {
+    width: calc(3 * max(101cqw, 667px));
+    max-width: none;
+    translate: calc((var(--col) * 2 + 1) * -100% / 6) calc((var(--row) * 2 + 1) * -100% / 6);
+  }
+  .film[data-row="1"] { --row: 1; }
+  .film[data-row="2"] { --row: 2; }
+  .film[data-col="1"] { --col: 1; }
+  .film[data-col="2"] { --col: 2; }
+
+  /* The same overlay in HTML, for the visitor's own keys. Measures from the app's keycast.rs, in shares of the key size. */
+  .own {
+    display: grid;
+    place-items: center;
+    background: url("/media/keystrokes.webp") center / cover;
+    visibility: hidden;
+  }
+  .own.on {
+    visibility: visible;
+  }
+  .keys {
+    --s: calc(max(101cqw, 667px) * 0.1195);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 500 var(--s) / 1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    white-space: nowrap;
+  }
+  .keys.long {
+    zoom: 0.72;
+  }
+  .keys :global(span) {
+    display: grid;
+    place-items: center;
+  }
+  [data-row="0"] .keys {
+    gap: 0.3em;
+  }
+  [data-row="0"] .keys :global(span) {
+    min-width: 1.85em;
+    height: 1.85em;
+    padding-inline: 0.45em;
+    border-radius: 0.78em;
+    color: #f07800;
+  }
+  /* The app's own outline, a superellipse with the exponent 2.6. */
+  @supports (corner-shape: superellipse(1.38)) {
+    [data-row="0"] .keys :global(span) {
+      border-radius: 0.925em;
+      corner-shape: superellipse(1.38);
+    }
+  }
+  [data-row="0"][data-col="0"] .keys :global(span) {
+    background: linear-gradient(#fff, #e6e6eb);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), 0 5px 14px rgb(0 0 0 / 0.34);
+  }
+  [data-row="0"][data-col="1"] .keys :global(span) {
+    background: linear-gradient(#404045, #1c1c1f);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 5px 14px rgb(0 0 0 / 0.55);
+  }
+  [data-row="0"][data-col="2"] .keys :global(span),
+  [data-row="1"][data-col="2"] .keys,
+  [data-row="2"][data-col="2"] .keys {
+    background: rgb(112 143 255 / 0.72);
+    box-shadow: inset 0 0 0 1px rgb(160 190 255 / 0.4), 0 5px 14px rgb(0 0 40 / 0.2);
+    backdrop-filter: blur(14px) saturate(1.3);
+  }
+  [data-row="1"] .keys,
+  [data-row="2"] .keys {
+    color: #1c1c1f;
+    background: #fbfcfc;
+    box-shadow: 0 2px 14px rgb(0 0 0 / 0.2);
+  }
+  [data-row="1"][data-col="1"] .keys,
+  [data-row="2"][data-col="1"] .keys {
+    color: #fff;
+    background: #15171d;
+  }
+  [data-row="1"] .keys {
+    gap: 0.13em;
+    min-width: 3.2em;
+    height: 2em;
+    padding-inline: 0.8em;
+    border-radius: 0.56em;
+  }
+  [data-row="1"] .keys :global(span:not(:last-child)) {
+    color: #f07800;
+  }
+  [data-row="2"] .keys {
+    gap: 0.28em;
+    min-width: 2.7em;
+    height: 1.69em;
+    padding-inline: 0.333em;
+    border-radius: 1em;
+    font-weight: 700;
+  }
+  @media (hover: none) {
+    .hint {
+      display: none;
+    }
+  }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 24px;
+    margin-top: 18px;
+  }
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    padding: 0;
+    margin-bottom: 6px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .options {
+    display: flex;
+    padding: 4px;
+    border-radius: 24px;
+    background: #dfe9ff;
+  }
+  label {
+    position: relative;
+    cursor: pointer;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  label span {
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    padding-inline: 16px;
+    border-radius: 20px;
+    color: var(--deep);
+    font-weight: 500;
+    transition: background 0.16s ease-out, color 0.16s ease-out;
+  }
+  label:hover span {
+    background: rgb(255 255 255 / 0.6);
+  }
+  input:checked + span {
+    color: #fff;
+    background: var(--deep);
+  }
+  input:focus-visible + span {
+    outline: 3px solid var(--breaker);
+    outline-offset: 2px;
+  }
+  @media (max-width: 860px) {
+    .film {
+      height: auto;
+      aspect-ratio: 3 / 2;
+    }
+    video {
+      width: 303cqw;
+    }
+    .own {
+      width: 101cqw;
+    }
+    .keys {
+      --s: 12.07cqw;
+    }
+  }
+  @media (max-width: 480px) {
+    fieldset,
+    .options {
+      width: 100%;
+    }
+    label {
+      flex: 1;
+    }
+    label span {
+      padding-inline: 8px;
+    }
+  }
+</style>
+
+<script>
+  import { one, recover, start } from "../../dom";
+  import { seen, soon, still } from "./seen";
+
+  const root = one("#keys");
+  const film = one(".film", root);
+  const video = one<HTMLVideoElement>("video", film);
+  const own = one(".own", film);
+  const keys = one(".keys", own);
+  const radios = (name: string) => [...root.querySelectorAll<HTMLInputElement>(`[name="keys-${name}"]`)];
+  const styles = radios("style");
+  const backgrounds = radios("background");
+
+  // The way through all nine designs: a new one while every second shortcut is still on screen.
+  const tour = [[0, 0], [1, 1], [2, 2], [0, 1], [1, 2], [2, 0], [0, 2], [1, 0], [2, 1]];
+  const turns = [1.8, 3.8, 5.8];
+  let stop = 0;
+  let turn = 0;
+  let touring = !still;
+  let visible = false;
+  let near = false;
+  let hide = 0;
+
+  const choose = (row: number, col: number) => {
+    styles[row].checked = true;
+    backgrounds[col].checked = true;
+    film.dataset.row = String(row);
+    film.dataset.col = String(col);
+  };
+
+  // The radios are all that can change in here.
+  root.addEventListener("change", () => {
+    touring = false;
+    choose(styles.findIndex((r) => r.checked), backgrounds.findIndex((r) => r.checked));
+  });
+
+  if (!still) {
+    const play = () => {
+      if (visible) {start(video);}
+      else {video.pause();}
+    };
+
+    video.addEventListener("playing", () => own.classList.remove("on"), { once: true });
+    video.addEventListener("timeupdate", () => {
+      const now = turns.filter((t) => video.currentTime >= t).length;
+
+      if (touring && now > turn) {
+        stop = (stop + 1) % tour.length;
+        choose(tour[stop][0], tour[stop][1]);
+      }
+
+      turn = now;
+    });
+    recover([video], () => visible && video.paused && start(video));
+    soon(film, () => (video.preload = "auto"));
+    seen(film, 0.2, (on) => {
+      visible = on;
+      play();
+    });
+  }
+
+  const names = new Map([[" ", "Space"], ["ArrowDown", "↓"], ["ArrowLeft", "←"], ["ArrowRight", "→"], ["ArrowUp", "↑"], ["Backspace", "⌫"], ["Delete", "⌦"], ["End", "↘"], ["Enter", "↩"], ["Escape", "⎋"], ["Home", "↖"], ["PageDown", "⇟"], ["PageUp", "⇞"], ["Tab", "⇥"]]);
+  const modifiers = new Set(["Alt", "AltGraph", "CapsLock", "Control", "Fn", "Meta", "Shift"]);
+
+  // Option and Shift change the character, the app shows the key itself.
+  const keyName = (e: KeyboardEvent) => names.get(e.key) ?? (/^(?:Key|Digit)/u.test(e.code) && (e.altKey || e.key.length > 1) ? e.code.replace(/^(?:Key|Digit)/u, "") : e.key.toUpperCase());
+
+  seen(film, 0.6, (on) => (near = on));
+
+  addEventListener("keydown", (e) => {
+    // Never echo what someone types into a field.
+    if (!near || e.repeat || e.isComposing || (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]"))) {return;}
+
+    const parts = [e.ctrlKey && "⌃", e.altKey && "⌥", e.shiftKey && "⇧", e.metaKey && "⌘"].filter((m): m is string => !!m);
+
+    if (!modifiers.has(e.key)) {parts.push(keyName(e));}
+
+    if (!parts.length) {return;}
+
+    keys.replaceChildren(
+      ...parts.map((part) => {
+        const key = document.createElement("span");
+
+        key.textContent = part;
+
+        return key;
+      })
+    );
+    keys.classList.toggle("long", parts.join("").length > 4 || parts.length > 3);
+    own.classList.add("on");
+    clearTimeout(hide);
+    hide = window.setTimeout(() => {
+      if (!video.paused) {own.classList.remove("on");}
+    }, 1500);
+  });
+</script>
