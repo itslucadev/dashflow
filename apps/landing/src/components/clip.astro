@@ -46,7 +46,7 @@ const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
         else {v.pause();}
       };
 
-      v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
+      v.addEventListener("loadedmetadata", () => (v.currentTime = at));
       v.addEventListener("ended", () => {
         v.currentTime = at;
         play();

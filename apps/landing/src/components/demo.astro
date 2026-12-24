@@ -8,41 +8,67 @@ const scenes = [
   { alt: "The Dashflow window switcher steps through thumbnails of four open windows.", id: "switcher", keys: [["⌥", "option"], ["⇥", "tab"]], label: "Switch to it", says: "Option Tab" },
   { alt: "The Dashflow clipboard shelf shows copied text, a link, code and an image, then a search narrows it to one note.", id: "clipboard", keys: [["⇧", "shift"], ["⌘", "command"], ["V", ""]], label: "Paste it", says: "Shift Command V" },
 ];
+
+// The front edge of the lid: a long strip and five short ones around each corner. Sizes in cqw, x to the right, u away from the hinge.
+const [half, length, radius] = [38.57, 53.22, 1.85];
+
+const edge = [
+  { turn: 0, u: length, width: 2 * (half - radius) + 0.05, x: 0 },
+  ...[-1, 1].flatMap((side) =>
+    [9, 27, 45, 63, 81].map((turn) => {
+      const angle = (turn * Math.PI) / 180;
+
+      return { turn: side * turn, u: length - radius + radius * Math.cos(angle), width: 0.74, x: side * (half - radius + radius * Math.sin(angle)) };
+    })
+  ),
+];
 ---
 
 <div class="demo" id="demo">
   <div class="mac">
   <div class="stage">
   <div class="body">
-    <div class="screen">
-      {
-        scenes.map((s, i) => (
-          <video
-            id={`scene-${s.id}`}
-            role="tabpanel"
-            aria-labelledby={`tab-${s.id}`}
-            aria-label={s.alt}
-            class:list={{ on: i === 0 }}
-            muted
-            playsinline
-            width="1600"
-            height="1000"
-            preload={i === 0 ? "auto" : "none"}
-            poster={`/media/${s.id}.jpg`}
-            src={`/media/${s.id}.mp4`}
-          />
-        ))
-      }
-      <div class="menubar" aria-hidden="true">
-        <span><b>Finder</b> <span>File</span> <span>Edit</span> <span>View</span> <span>Go</span> <span>Window</span> <span>Help</span></span>
-        <span>Tue 22 Dec 9:41</span>
-      </div>
+    <div class="deck" aria-hidden="true">
+      <img src="/media/macbook-deck.webp" alt="" width="2240" height="448" fetchpriority="high" />
     </div>
-    <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
-    <video class="lid" muted playsinline preload="auto" aria-hidden="true" tabindex="-1" width="2240" height="1632" poster="/media/macbook-closed.webp">
-      <source src="/media/macbook-open.mov" type='video/quicktime; codecs="hvc1"' />
-      <source src="/media/macbook-open.webm" type="video/webm" />
-    </video>
+    <div class="lid">
+      <div class="inside">
+        <div class="screen">
+          {
+            scenes.map((s, i) => (
+              <video
+                id={`scene-${s.id}`}
+                role="tabpanel"
+                aria-labelledby={`tab-${s.id}`}
+                aria-label={s.alt}
+                class:list={{ on: i === 0 }}
+                muted
+                playsinline
+                width="1600"
+                height="1000"
+                preload={i === 0 ? "auto" : "none"}
+                poster={`/media/${s.id}.jpg`}
+                src={`/media/${s.id}.mp4`}
+              />
+            ))
+          }
+          <div class="menubar" aria-hidden="true">
+            <span><b>Finder</b> <span>File</span> <span>Edit</span> <span>View</span> <span>Go</span> <span>Window</span> <span>Help</span></span>
+            <span>Tue 22 Dec 9:41</span>
+          </div>
+        </div>
+        <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
+      </div>
+      <div class="outside" aria-hidden="true">
+        <img src="/media/macbook-lid.webp" alt="" width="2240" height="352" fetchpriority="high" />
+      </div>
+      <i class="plate" aria-hidden="true" />
+      {edge.map((e) => <i class="edge" style={`width:${e.width.toFixed(3)}cqw;transform:translate(-50%,-50%) translate3d(${e.x.toFixed(3)}cqw,${(-e.u).toFixed(3)}cqw,-1.08cqw) rotateZ(${e.turn}deg) rotateX(90deg)`} />)}
+    </div>
+    <div class="deck front" aria-hidden="true">
+      <img src="/media/macbook-deck.webp" alt="" width="2240" height="448" />
+      <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
+    </div>
   </div>
   </div>
   <div class="caps" aria-hidden="true">
@@ -105,7 +131,10 @@ const scenes = [
     filter: blur(2.4cqw);
   }
   .shell,
-  .lid {
+  .lid,
+  .inside,
+  .outside,
+  .deck {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -119,21 +148,162 @@ const scenes = [
     width: 74.18%;
     height: 63.84%;
     overflow: hidden;
-    /* Keeps the clips' stacking inside, under the shell and the lid. */
+    /* Keeps the clips' stacking inside, under the shell. */
     isolation: isolate;
     background: var(--deep);
   }
-  /* On load the lid swings up from half open, as a video whose screen wakes on the way. Its last picture equals the still and the recording under it, so the hand-over is not seen. */
-  .lid {
-    opacity: 0;
-    transition: opacity 0.25s linear;
+  /* On load the lid is shut and swings open once: a real lid in 3D that turns around its hinge, moved by the compositor alone, so a busy page
+     can't make it stutter. Camera and hinge are measured on the render the still comes from. The inside is the still with the live screen in it:
+     fully open it needs no transform, so nothing changes when the 3D ends. */
+  .outside,
+  .plate,
+  .edge,
+  .deck {
+    display: none;
+  }
+  .closed {
+    --time: 2.4s;
+    --wait: 0.3s;
+    /* Slow start, fastest after a third, long soft landing. */
+    --swing: linear(0, 0.0013, 0.0067, 0.0169, 0.0322, 0.0526, 0.0778, 0.1074, 0.1411, 0.1783, 0.2186, 0.2614, 0.3061, 0.3522, 0.3992, 0.4466, 0.4939, 0.5405, 0.5862, 0.6304, 0.6729, 0.7133, 0.7514, 0.7869, 0.8197, 0.8496, 0.8765, 0.9005, 0.9215, 0.9395, 0.9548, 0.9673, 0.9774, 0.9852, 0.991, 0.995, 0.9976, 0.9991, 0.9998, 1, 1);
+  }
+  .closed .body {
+    perspective: 237.94cqw;
+    perspective-origin: 50% 45.478%;
+  }
+  .closed :is(.outside, .plate, .edge, .deck) {
+    display: block;
+  }
+  .closed :is(.lid, .inside, .outside) {
+    transform-origin: 50% 75.662%;
   }
   .closed .lid {
-    opacity: 1;
-    transition: none;
+    transform-style: preserve-3d;
+    transform: rotateX(-97.506deg);
+    will-change: transform;
   }
-  .closed :is(.screen, .shell) {
-    visibility: hidden;
+  /* Both pictures are photos of the lid at one angle. The matrices lay them back onto it, in the pixels of the 2240 px render. */
+  .closed :is(.inside, .outside) {
+    --k: tan(atan2(100cqw, 2240px));
+    --back: calc(1 / var(--k));
+  }
+  .closed .inside {
+    transform: scale3d(var(--k), var(--k), var(--k))
+      matrix3d(1.00312514, 0, 0, 0, 0, 1.00005687, -0.000136003426, 0.00000814001833, 0, 0, 1, 0, 0, 0.813110484, -16.708, 1)
+      scale3d(var(--back), var(--back), var(--back));
+  }
+  /* The inside keeps its back visible, under the outside: hidden, it would be drawn for the first time in the middle of the movement. */
+  .closed .outside {
+    backface-visibility: hidden;
+    transform: scale3d(var(--k), var(--k), var(--k))
+      matrix3d(0.970237476, 0, 0, 0, 0, -4.49542726, -0.0295075119, 0.000836926338, 0, 0, -1, 0, 0, -155.358026, -35.257, 1)
+      scale3d(var(--back), var(--back), var(--back));
+  }
+  :is(.outside, .deck) img:not(.shell) {
+    position: absolute;
+    left: 0;
+    top: 72.549%;
+    width: 100%;
+    height: auto;
+  }
+  /* Fills the lid between its edge and the inside. */
+  .plate {
+    position: absolute;
+    left: 11.8%;
+    top: calc(75.662% - 53.1cqw);
+    width: 76.4%;
+    height: 50cqw;
+    border-radius: 1.9cqw 1.9cqw 0 0;
+    background: #0b0b0d;
+    transform-origin: 50% 53.1cqw;
+    transform: translateZ(-0.85cqw);
+  }
+  .edge {
+    position: absolute;
+    left: 50%;
+    top: 75.662%;
+    height: 0.99cqw;
+    background: linear-gradient(#e4e5e8, #d6d7da 25%, #d0d1d5 60%, #cecfd3 86%, #0b0b0d 91%);
+    backface-visibility: hidden;
+  }
+  /* The edge looks down on the desk until the lid lifts. */
+  .edge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 20%, rgb(30 31 36 / 0.3) 60%);
+  }
+  .closed .inside .shell {
+    clip-path: polygon(0 0, 100% 0, 100% 74.2%, 0 74.2%);
+  }
+  /* The recording waits under a sleeping screen. */
+  .closed .inside::after {
+    content: "";
+    position: absolute;
+    left: 12.75%;
+    top: 5.4%;
+    width: 74.5%;
+    height: 64.3%;
+    background: #020204;
+  }
+  /* The shut lid lies on the deck. Past the first few degrees the deck hides the lid's lower end. */
+  .front {
+    /* Not quite 0 here and below: Chrome draws nothing it can't see, so the picture would cost a frame in the middle of the movement. */
+    opacity: 0.002;
+    clip-path: polygon(0 72.6%, 19.8% 72.6%, 19.8% 73.9%, 80.2% 73.9%, 80.2% 72.6%, 100% 72.6%, 100% 100%, 0 100%);
+  }
+  .front .shell {
+    opacity: 0.002;
+  }
+  .closed :is(.front, .front .shell, .inside::after, .edge::after, .stage) {
+    will-change: opacity, translate;
+  }
+  .opening .lid {
+    animation: lid-open var(--time) var(--wait) var(--swing) both;
+  }
+  .opening .edge::after {
+    animation: lid-fade calc(var(--time) * 0.3) var(--wait) ease-in both;
+  }
+  .opening .front {
+    animation: lid-show 1ms calc(var(--wait) + var(--time) * 0.199) both;
+  }
+  .opening .inside::after {
+    animation: lid-fade calc(var(--time) * 0.42) calc(var(--wait) + var(--time) * 0.4) ease-in-out both;
+  }
+  .opening .front .shell {
+    animation: lid-show calc(var(--time) * 0.42) calc(var(--wait) + var(--time) * 0.4) ease-in-out both;
+  }
+  /* In a low window the shut MacBook would lie below the fold: it starts higher and sinks to its place while it opens. */
+  @media (max-height: 840px) and (min-width: 721px) {
+    .closed .stage {
+      translate: 0 -14cqw;
+    }
+    .opening .stage {
+      animation: lid-settle var(--time) var(--wait) var(--swing) both;
+    }
+  }
+  @keyframes lid-settle {
+    to {
+      translate: 0 0;
+    }
+  }
+  @keyframes lid-open {
+    from {
+      transform: rotateX(-97.506deg);
+    }
+    to {
+      transform: rotateX(2.494deg);
+    }
+  }
+  @keyframes lid-fade {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes lid-show {
+    to {
+      opacity: 1;
+    }
   }
   .menubar,
   .caps {
@@ -334,7 +504,8 @@ const scenes = [
   let visible = true;
   let started = false;
   let opened = reduced;
-  const lid = one<HTMLVideoElement>(".lid", demo);
+  const body = one(".body", demo);
+  const lid = one(".lid", demo);
 
   const play = () => {
     if (started && visible) {playVideo(videos[current]);}
@@ -393,7 +564,7 @@ const scenes = [
 
     // Picked while the lid still opens: hurry up, the clip starts from the beginning once it can be seen.
     if (opened) {started = true;}
-    else {lid.playbackRate = 2;}
+    else {for (const a of lid.parentElement?.getAnimations({ subtree: true }) ?? []) {a.updatePlaybackRate(2);}}
   };
 
   for (const [i, t] of tabs.entries()) {
@@ -428,7 +599,7 @@ const scenes = [
       if (opened) {return;}
 
       opened = true;
-      mac.classList.remove("closed");
+      mac.classList.remove("closed", "opening");
       // Show the shortcut before the demo starts.
       setTimeout(() => {
         if (started) {return;}
@@ -439,10 +610,7 @@ const scenes = [
       }, 700);
     };
 
-    // The rest of the clip settles by less than a pixel.
-    const settle = () => (lid.currentTime >= 1.55 ? open() : opened || requestAnimationFrame(settle));
-    lid.addEventListener("playing", settle, { once: true });
-    lid.addEventListener("ended", open);
+    lid.addEventListener("animationend", (e) => e.target === lid && open());
 
     // Opens once the page has loaded, so nothing else competes with the movement, and only when it can be seen.
     // Whoever scrolls away first or starts further down sees it on the way back.
@@ -450,14 +618,22 @@ const scenes = [
       if (!e.isIntersecting || (e.intersectionRatio < 0.25 && e.boundingClientRect.top < 0)) {return;}
 
       watch.disconnect();
-      // Slow connection: skip the opening instead of leaving the lid half open.
-      setTimeout(() => lid.currentTime === 0 && open(), 3000);
+      // Every part is ready to draw before anything moves. Slow connection: skip the opening instead of waiting for it.
+      const late = setTimeout(open, 3000);
 
-      if (!(await playVideo(lid))) {open();}
+      try {
+        await Promise.all([...mac.querySelectorAll("img")].map((i) => i.decode()));
+      } catch {
+        open();
+      }
+
+      clearTimeout(late);
+
+      if (!opened) {mac.classList.add("opening");}
     }, { threshold: [0, 0.1, 0.25] });
 
     // A link to a section glides past the MacBook on load, so with one it waits until that is over.
-    const ready = () => (location.hash ? setTimeout(() => watch.observe(lid), 1500) : requestAnimationFrame(() => requestAnimationFrame(() => watch.observe(lid))));
+    const ready = () => (location.hash ? setTimeout(() => watch.observe(body), 1500) : requestAnimationFrame(() => requestAnimationFrame(() => watch.observe(body))));
 
     if (document.readyState === "complete") {ready();}
     else {
@@ -468,8 +644,6 @@ const scenes = [
       }, { once: true });
     }
   }
-
-  const body = one(".body", demo);
 
   if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches)
     {addEventListener("pointermove", (e) => {
@@ -483,9 +657,7 @@ const scenes = [
   }).observe(demo);
 
   if (!reduced)
-    {recover([lid, ...videos], () => {
-      if (!opened && lid.paused && lid.currentTime > 0) {playVideo(lid);}
-
+    {recover(videos, () => {
       if (started && visible && videos[current].paused) {playVideo(videos[current]);}
     });}
 </script>

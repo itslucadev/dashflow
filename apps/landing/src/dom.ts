@@ -14,6 +14,11 @@ export const one = <T extends Element = HTMLElement>(
 
 /** Plays a video. A browser may refuse, in Low Power Mode for example: then false, and the picture just stays. */
 export const start = async (video: HTMLVideoElement) => {
+  // Once its file couldn't be fetched, a video refuses to play until it is loaded anew.
+  if (video.error) {
+    video.load();
+  }
+
   try {
     await video.play();
 
@@ -26,6 +31,7 @@ export const start = async (video: HTMLVideoElement) => {
 /**
  * A browser stops videos on its own: when the Mac sleeps, on the way back to a page, to save power. It never starts
  * them again. `resume` is asked then, and on the next click or key, in case the browser waits for one before playing.
+ * Also when a video couldn't be fetched, after a pause that grows, and as soon as the connection is back.
  */
 export const recover = (videos: HTMLVideoElement[], resume: () => void) => {
   const visible = () => {
@@ -35,7 +41,20 @@ export const recover = (videos: HTMLVideoElement[], resume: () => void) => {
   };
 
   for (const video of videos) {
-    video.addEventListener("pause", () => setTimeout(visible, 400));
+    let wait = 1000;
+
+    video.addEventListener("pause", () => {
+      if (!video.error) {
+        setTimeout(visible, 400);
+      }
+    });
+    video.addEventListener("error", () => {
+      setTimeout(visible, wait);
+      wait = Math.min(wait * 2, 30_000);
+    });
+    video.addEventListener("playing", () => {
+      wait = 1000;
+    });
   }
 
   addEventListener("pageshow", (e) => {
@@ -49,7 +68,7 @@ export const recover = (videos: HTMLVideoElement[], resume: () => void) => {
     visible();
   });
 
-  for (const type of ["focus", "pointerdown", "keydown"]) {
+  for (const type of ["focus", "online", "pointerdown", "keydown"]) {
     addEventListener(type, visible);
   }
 
