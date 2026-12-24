@@ -44,6 +44,9 @@ export const legal: Link[] = [
   ["Imprint", "/imprint"],
   ["Cancel a subscription", "/cancel"],
   ["Withdraw from a purchase", "/withdraw"],
+  // The words German law asks for (BGB 312k, 356a).
+  ["Verträge hier kündigen", "/cancel"],
+  ["Vertrag widerrufen", "/withdraw"],
 ];
 
 /** The path of a page, however the server spells it. */
