@@ -1,10 +1,18 @@
 ---
 // PROTOTYPE, not linked anywhere: how Dashflow would offer an update. Real pictures of the launcher; only the pill, the message and
-// the dialog are drawn, after Tinycast's UpdatePill.swift (sizes, words, order). Nothing is downloaded. The app has no updater yet.
+// the dialog are drawn, after Tinycast's UpdatePill.swift (sizes, words, order). Its place at the end of the search field, small and
+// open, is Luca's choice; Tinycast moves it to the footer when open. Nothing is downloaded. The app has no updater yet.
 import { Image } from "astro:assets";
+import compactDark from "../../components/lab/assets/compact-dark.webp";
+import compactLight from "../../components/lab/assets/compact-light.webp";
 import dark from "../../components/lab/assets/launcher-dark.webp";
 import light from "../../components/lab/assets/launcher-light.webp";
 import Base from "../../layouts/base.astro";
+
+const frames = [
+  { dark: compactDark, id: "compact", light: compactLight, name: "Compact" },
+  { dark, id: "expanded", light, name: "Expanded" },
+];
 
 const steps = [["available", "Available"], ["installing", "Installing"], ["ready", "Ready"], ["updated", "Updated"], ["failed", "Failed"]];
 ---
@@ -13,10 +21,13 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
   <meta slot="head" name="robots" content="noindex" />
   <main id="main">
     <h1>When an update is out</h1>
-    <p>Dashflow never interrupts. The next time you open the launcher, a small pill waits at the bottom left. Click it through.</p>
-    <div class="mac" data-step="available" data-look="dark">
-      <Image class="dark" src={dark} alt="The Dashflow launcher" widths={[1200, 2400]} sizes="1200px" loading="eager" />
-      <Image class="light" src={light} alt="" widths={[1200, 2400]} sizes="1200px" loading="eager" />
+    <p>Dashflow never interrupts. The next time you open the launcher, a small pill waits at the end of the search field. Click it through.</p>
+    <div class="pair" data-step="available" data-look="dark">
+      {frames.map((f) => <figure>
+      <figcaption>{f.name}</figcaption>
+      <div class:list={["mac", f.id]}>
+      <Image class="dark" src={f.dark} alt={`The Dashflow launcher, ${f.name.toLowerCase()}`} widths={[1200, 2400]} sizes="1200px" loading="eager" />
+      <Image class="light" src={f.light} alt="" widths={[1200, 2400]} sizes="1200px" loading="eager" />
       <div class="slot">
         <div class="pill" aria-live="polite">
           <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
@@ -32,6 +43,8 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
           <button class="close" type="button"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2 2 6 6M8 2 2 8" /></svg></button>
         </div>
       </div>
+      </div>
+      </figure>)}
       <div class="hud" role="status"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" /><path d="m4.9 8.3 2.2 2.2 4-4.8" /></svg>Updated to Dashflow 1.1</div>
       <div class="dialog" role="alertdialog" aria-labelledby="why" hidden>
         <b id="why">Update failed</b>
@@ -62,37 +75,60 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
     color: var(--muted);
     font-size: 1.125rem;
   }
-  /* 1200 x 750 points of the real screen. --u is one point. */
-  .mac {
+  /* A window onto 1200 x 750 points of the real screen, 900 points wide. --u is one point. */
+  .pair {
     container-type: inline-size;
     position: relative;
-    overflow: hidden;
-    width: min(1200px, 100%, 118svh);
-    aspect-ratio: 1200 / 750;
+    display: grid;
+    gap: 24px;
+    width: min(1080px, 100%);
     margin: 0 auto;
-    border-radius: 28px;
-    font: 600 calc(13 * 100cqw / 1200) / 1 -apple-system, BlinkMacSystemFont, var(--font-body);
     text-align: left;
   }
-  .mac > * {
-    --u: calc(100cqw / 1200);
+  .pair > * {
+    --u: calc(100cqw / var(--wide));
+    --wide: 900;
+    --left: 150;
+    font: 600 calc(13 * var(--u)) / 1 -apple-system, BlinkMacSystemFont, var(--font-body);
+  }
+  figure {
+    margin: 0;
+  }
+  figcaption {
+    margin-bottom: 10px;
+    font: 500 1.125rem var(--font-body);
+  }
+  .mac {
+    position: relative;
+    overflow: hidden;
+    height: calc(600 * var(--u));
+    border-radius: 28px;
+  }
+  .compact {
+    height: calc(220 * var(--u));
   }
   .mac > img {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    left: calc(-1 * var(--left) * var(--u));
+    top: calc(-55 * var(--u));
+    width: calc(1200 * var(--u));
+    max-width: none;
+    height: calc(750 * var(--u));
     transition: opacity 0.3s;
   }
   [data-look="dark"] .light,
   [data-look="light"] .dark {
     opacity: 0;
   }
-  /* The menu circle ends at 269 points, then 8 points of space. */
+  /* As far from the end of the field as from its upper and lower edge. The open field ends at 975 points, the small one at --end. */
   .slot {
+    --end: 975;
     position: absolute;
-    left: calc(277 * var(--u));
-    top: calc(546 * var(--u));
+    right: calc((var(--wide) + var(--left) - var(--end) + 10) * var(--u));
+    top: calc((125 - 55) * var(--u));
+  }
+  .compact .slot {
+    --end: 783;
   }
   .pill {
     --tint: #0a84ff;
@@ -106,7 +142,7 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
     background: color-mix(in srgb, var(--tint) 16%, rgb(255 255 255 / 0.1));
     box-shadow: inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / 0.22), inset 0 calc(0.8 * var(--u)) 0 rgb(255 255 255 / 0.16);
     white-space: nowrap;
-    transform-origin: 0 50%;
+    transform-origin: 100% 50%;
     transition:
       opacity 0.2s,
       transform 0.3s cubic-bezier(0.3, 1.3, 0.5, 1);
@@ -194,6 +230,11 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
+  /* The small field has no room for both, so there the ring, the check mark and the button speak for themselves. */
+  .compact .title:has(~ .percent:not(:empty)),
+  :is([data-step="ready"], [data-step="failed"]) .compact .title {
+    display: none;
+  }
   .percent:empty,
   .act:empty {
     display: none;
@@ -235,7 +276,7 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
   .hud {
     position: absolute;
     left: 50%;
-    bottom: calc(66 * var(--u));
+    bottom: calc(36 * var(--u));
     display: flex;
     align-items: center;
     gap: calc(9 * var(--u));
@@ -265,7 +306,7 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
   .dialog {
     position: absolute;
     left: 50%;
-    top: calc(260 * var(--u));
+    top: calc(400 * var(--u));
     display: grid;
     gap: calc(8 * var(--u));
     width: calc(300 * var(--u));
@@ -334,33 +375,18 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
   .back a {
     color: var(--breaker);
   }
-  /* A phone shows the lower left of the launcher, where the pill is. */
+  /* A phone shows the end of the search field, where the pill is. */
   @media (max-width: 720px) {
-    .mac {
-      width: 100%;
-      aspect-ratio: 1;
-    }
-    .mac > * {
-      --u: calc(100cqw / 520);
-    }
-    .mac > img {
-      inset: calc(-170 * 100cqw / 520) auto auto calc(-205 * 100cqw / 520);
-      width: calc(1200 * 100cqw / 520);
-      max-width: none;
-      height: auto;
+    .pair > * {
+      --wide: 460;
+      --left: 540;
     }
     .mac {
-      font-size: calc(13 * 100vw / 560);
+      height: calc(460 * var(--u));
+      border-radius: 20px;
     }
-    .slot {
-      left: calc(72 * var(--u));
-      top: calc(376 * var(--u));
-    }
-    .hud {
-      bottom: calc(40 * var(--u));
-    }
-    .dialog {
-      top: calc(130 * var(--u));
+    .compact {
+      height: calc(200 * var(--u));
     }
   }
 </style>
@@ -368,12 +394,21 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
 <script>
   import { one } from "../../dom";
 
-  const mac = one(".mac");
-  const pill = one(".pill");
-  const title = one(".title");
-  const percent = one(".percent");
-  const act = one<HTMLButtonElement>(".act");
-  const close = one<HTMLButtonElement>(".close");
+  const mac = one(".pair");
+
+  // The launcher twice, small and open. Both show the same step.
+  const pills = [...mac.querySelectorAll<HTMLElement>(".pill")].map((pill) => ({
+    act: one<HTMLButtonElement>(".act", pill),
+    close: one<HTMLButtonElement>(".close", pill),
+    percent: one(".percent", pill),
+    pill,
+    title: one(".title", pill),
+  }));
+
+  const write = (part: "percent" | "title", text: string) => {
+    for (const p of pills) {p[part].textContent = text;}
+  };
+
   const dialog = one(".dialog");
   let run = 0;
 
@@ -393,13 +428,16 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
     delete mac.dataset.busy;
     dialog.hidden = true;
     const [says, does, closes] = words.get(step) ?? ["", "", ""];
-    title.textContent = says;
-    act.textContent = does;
-    percent.textContent = "";
-    close.setAttribute("aria-label", closes);
-    pill.classList.remove("pop");
-    void pill.offsetWidth;
-    pill.classList.add("pop");
+    write("title", says);
+    write("percent", "");
+
+    for (const { act, close, pill } of pills) {
+      act.textContent = step === "failed" && pill.closest(".compact") ? says : does;
+      close.setAttribute("aria-label", closes);
+      pill.classList.remove("pop");
+      void pill.offsetWidth;
+      pill.classList.add("pop");
+    }
 
     for (const b of document.querySelectorAll<HTMLElement>("[data-go]")) {b.setAttribute("aria-pressed", String(b.dataset.go === step));}
 
@@ -413,8 +451,8 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
       if (mine !== run) {return;}
 
       const p = Math.min(1, (now - from) / 3400);
-      pill.style.setProperty("--p", String(p));
-      percent.textContent = `${Math.round(p * 100)}%`;
+      mac.style.setProperty("--p", String(p));
+      write("percent", `${Math.round(p * 100)}%`);
 
       if (p < 1) {
         requestAnimationFrame(tick);
@@ -423,23 +461,25 @@ const steps = [["available", "Available"], ["installing", "Installing"], ["ready
       }
 
       mac.dataset.busy = "";
-      percent.textContent = "";
-      title.textContent = "Expanding…";
-      setTimeout(() => mine === run && (title.textContent = "Verifying…"), 900);
+      write("percent", "");
+      write("title", "Expanding…");
+      setTimeout(() => mine === run && write("title", "Verifying…"), 900);
       setTimeout(() => mine === run && go("ready"), 1900);
     };
 
     requestAnimationFrame(tick);
   };
 
-  act.addEventListener("click", () => {
-    const { step } = mac.dataset;
+  for (const { act, close } of pills) {
+    act.addEventListener("click", () => {
+      const { step } = mac.dataset;
 
-    if (step === "failed") {dialog.hidden = false;}
-    else {go(step === "ready" ? "updated" : "installing");}
-  });
+      if (step === "failed") {dialog.hidden = false;}
+      else {go(step === "ready" ? "updated" : "installing");}
+    });
 
-  close.addEventListener("click", () => go("none"));
+    close.addEventListener("click", () => go("none"));
+  }
 
   dialog.addEventListener("click", (e) => {
     const what = e.target instanceof HTMLElement && e.target.dataset.do;

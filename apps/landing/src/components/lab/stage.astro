@@ -21,7 +21,7 @@ const edge = [
 ];
 ---
 
-<div class="demo" id="demo" data-device="display" data-scroll="stage" data-wave="side" data-color="ocean" data-scene={scenes[0].id}>
+<div class="demo" id="demo" data-device="display" data-scroll="pull" data-wave="side" data-color="ocean" data-scene={scenes[0].id}>
   <div class="mac">
   <div class="stage">
   <div class="body">
@@ -81,6 +81,20 @@ const edge = [
     aspect-ratio: var(--ratio);
     transform: rotateX(calc(var(--lean, 0deg) + var(--y, 0) * -2deg)) rotateY(calc(var(--x, 0) * 4deg));
     transform-origin: 50% 92%;
+  }
+  [data-scroll="container"] .stage {
+    perspective: 1200px;
+  }
+  /* Leans around the lower edge of the panel, not of the foot. */
+  [data-scroll="container"][data-device="display"] .body {
+    transform-origin: 50% 71%;
+  }
+  [data-scroll="pull"] .mac {
+    will-change: transform;
+  }
+  /* Up close the screen is the wallpaper of the page. */
+  [data-scroll="pull"] .menubar {
+    opacity: calc(1 - var(--near, 0));
   }
   [data-device="macbook"] .only-display,
   [data-device="display"] .shell {
