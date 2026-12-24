@@ -31,12 +31,12 @@ The independent `/usr/bin/pbpaste` check matched the exact bytes of `DASHFLOW-E2
 
 Original Tinycast and Switchy were opened from `/Applications`. The local original Clippy Xcode project was built without source changes into `/tmp/dashflow-clippy-reference` and launched with its existing debug panel option. Only that reference build and our earlier Dashflow development processes were stopped.
 
-| Reference | Captured original | Dashflow result |
-| --- | --- | --- |
-| Tinycast expanded launcher | `reference-tinycast-launcher.png` | `dashflow-launcher.png`: 750 x 475, search header, compact result rows, floating footer actions and translucent rounded palette |
-| Tinycast settings | `reference-tinycast-settings.png` | `dashflow-settings.png`, `dashflow-navigation-settings.png`, `dashflow-clipboard-settings.png`: 900 x 700, 215-point sidebar, search, accent selection, native toolbar, grouped form cards and switches |
-| Installed Switchy title style | `reference-switchy.png` | `dashflow-switchy.png`: title list with real app icons and accent selection; optional thumbnail view in `dashflow-switchy-thumbnails.png` |
-| Original Clippy shelf | `reference-clippy.png` | `dashflow-clippy-content.png`: bottom shelf, horizontal 264 x 248 cards, 52-point card header, 32-point footer, 22-point card corners, blue 5-point selected border, board tabs |
+| Reference                     | Captured original                 | Dashflow result                                                                                                                                                                                         |
+| ----------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tinycast expanded launcher    | `reference-tinycast-launcher.png` | `dashflow-launcher.png`: 750 x 475, search header, compact result rows, floating footer actions and translucent rounded palette                                                                         |
+| Tinycast settings             | `reference-tinycast-settings.png` | `dashflow-settings.png`, `dashflow-navigation-settings.png`, `dashflow-clipboard-settings.png`: 900 x 700, 215-point sidebar, search, accent selection, native toolbar, grouped form cards and switches |
+| Installed Switchy title style | `reference-switchy.png`           | `dashflow-switchy.png`: title list with real app icons and accent selection; optional thumbnail view in `dashflow-switchy-thumbnails.png`                                                               |
+| Original Clippy shelf         | `reference-clippy.png`            | `dashflow-clippy-content.png`: bottom shelf, horizontal 264 x 248 cards, 52-point card header, 32-point footer, 22-point card corners, blue 5-point selected border, board tabs                         |
 
 All file names above are under `apps/native/.exact/artifacts/`. Window captures are local evidence and can contain private app/window names; they are ignored by Git. The original source values came from Tinycast's Theme/settings sources, Switchy's Appearance.swift and Clippy's appearance and panel/card views. These references, not a new visual direction, determine the implementation.
 
@@ -147,14 +147,14 @@ sh scripts/e2e.sh official
 
 `scripts/e2e.sh` runs the app twice: as a Self-Built Version (every scenario but the license ones, log `.exact/artifacts/e2e.log`) and as an Official Build (`license.test.contract`, `license-check.test.contract`, `license-manage.test.contract`, `history-limit.test.contract`, `text-search.test.contract`, `pinboards.test.contract` and `pro-services.test.contract`, log `.exact/artifacts/e2e-official.log`), each in its own target directory. It saves the pasteboard first and restores it afterwards, together with whatever you copy meanwhile, except passwords. It tells its own copies by the text prefix `DASHFLOW-E2E` or, for images and files, the pasteboard type `app.lucabecker.dashflow.e2e`; a scenario whose copy has neither overwrites yours. Name a new test file in the script, or it does not run. Plain `bun exact.mjs test macos` runs every file on one build and fails the other build's scenarios.
 
-| Setting | Read | Release build |
-| --- | --- | --- |
-| `DASHFLOW_LICENSE_CHECK=1`: the license check, off by default | at compile time | needs the live IDs and links, see below |
-| `DASHFLOW_TEST_OVERRIDES=1`: compiles the Polar sandbox and the four overrides below instead of live, off by default | at compile time | refuses to build |
-| `DASHFLOW_POLAR_URL`: another Polar server than the sandbox, such as the stand-in | at compile time, because Exact fixes network grants in the build | does not exist |
-| `DASHFLOW_TEST_CLOCK`: a file with the milliseconds the clock runs ahead | on every read of `clock::now_ms` | does not exist |
-| `DASHFLOW_TEST_BROWSER`: a file that gets each opened Polar link, one per line, instead of the browser | on every click | does not exist |
-| `DASHFLOW_TEST_ICLOUD`: a JSON file in place of iCloud's key-value store, which holds the synced settings | on every read and write of a synced setting | does not exist |
+| Setting                                                                                                              | Read                                                             | Release build                           |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------- |
+| `DASHFLOW_LICENSE_CHECK=1`: the license check, off by default                                                        | at compile time                                                  | needs the live IDs and links, see below |
+| `DASHFLOW_TEST_OVERRIDES=1`: compiles the Polar sandbox and the four overrides below instead of live, off by default | at compile time                                                  | refuses to build                        |
+| `DASHFLOW_POLAR_URL`: another Polar server than the sandbox, such as the stand-in                                    | at compile time, because Exact fixes network grants in the build | does not exist                          |
+| `DASHFLOW_TEST_CLOCK`: a file with the milliseconds the clock runs ahead                                             | on every read of `clock::now_ms`                                 | does not exist                          |
+| `DASHFLOW_TEST_BROWSER`: a file that gets each opened Polar link, one per line, instead of the browser               | on every click                                                   | does not exist                          |
+| `DASHFLOW_TEST_ICLOUD`: a JSON file in place of iCloud's key-value store, which holds the synced settings            | on every read and write of a synced setting                      | does not exist                          |
 
 The live and sandbox configurations are the two `POLAR` constants in `data/src/license.rs`. With the license check on and without test overrides, the build fails until the live organization ID, benefit IDs, checkout and portal links are filled in there.
 
@@ -227,18 +227,18 @@ DASHFLOW_LICENSE_CHECK=1 DASHFLOW_TEST_OVERRIDES=1 CARGO_TARGET_DIR="$PWD/target
 
 Start it with `EXACT_AGENT=live`, an `EXACT_AGENT_STORAGE` name, `DASHFLOW_DATA_DIR` and `DASHFLOW_TEST_BROWSER`. The data directory alone does not isolate a build: Exact keeps the switches (iCloud Sync too) and the License Key by bundle ID, which the installed app shares. Delete the target directory afterwards. For purchases and the portal, see `docs/POLAR.md`.
 
-| Do | Expected in the License tab |
-| --- | --- |
-| Click both Buy buttons | the two checkout links of `docs/POLAR.md` |
-| Buy Dashflow Pro with a Trial, activate | Dashflow Pro; the portal lists this Mac by name |
-| Remove the Mac in the portal, Check Now | Dashflow Free, "Polar no longer accepts this License Key..."; Activate Again returns Pro |
-| Cancel at the period's end, Check Now | still Dashflow Pro |
-| Revoke the subscription, restart | Dashflow Free, one notice in the shelf |
-| Refund a Pro order without revoking its subscription, Check Now | still Dashflow Pro: to end Pro, the subscription must be revoked too |
-| Buy and activate Lifetime over Pro | Dashflow Pro Lifetime, the reminder to cancel the subscription; Pro's Activation is released |
-| Refund Lifetime with `revoke_benefits`, Check Now | Dashflow Free |
-| Activate a fourth Mac | the message about three Activations; nothing changes |
-| Remove This Mac | Dashflow Free; Polar counts one Activation less |
+| Do                                                                                                                                            | Expected in the License tab                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Click both Buy buttons                                                                                                                        | the two checkout links of `docs/POLAR.md`                                                                                                  |
+| Buy Dashflow Pro with a Trial, activate                                                                                                       | Dashflow Pro; the portal lists this Mac by name                                                                                            |
+| Remove the Mac in the portal, Check Now                                                                                                       | Dashflow Free, "Polar no longer accepts this License Key..."; Activate Again returns Pro                                                   |
+| Cancel at the period's end, Check Now                                                                                                         | still Dashflow Pro                                                                                                                         |
+| Revoke the subscription, restart                                                                                                              | Dashflow Free, one notice in the shelf                                                                                                     |
+| Refund a Pro order without revoking its subscription, Check Now                                                                               | still Dashflow Pro: to end Pro, the subscription must be revoked too                                                                       |
+| Buy and activate Lifetime over Pro                                                                                                            | Dashflow Pro Lifetime, the reminder to cancel the subscription; Pro's Activation is released                                               |
+| Refund Lifetime with `revoke_benefits`, Check Now                                                                                             | Dashflow Free                                                                                                                              |
+| Activate a fourth Mac                                                                                                                         | the message about three Activations; nothing changes                                                                                       |
+| Remove This Mac                                                                                                                               | Dashflow Free; Polar counts one Activation less                                                                                            |
 | Pro, then Free, then Pro with a new key, on a store with old clips, a Custom Pinboard, an image and a PDF, with iCloud Sync and Keystrokes on | the stored rows never change; Free hides and locks them and stops both services, Pro shows all of them again and both run as they were set |
 
 End every test subscription and refund the orders. Compare new answers with the stand-in, and record any that differ in `fixtures/polar/sandbox-answers.json`, without keys, addresses and Mac names.

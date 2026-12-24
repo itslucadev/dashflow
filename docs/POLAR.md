@@ -2,18 +2,18 @@
 
 Set up on 2026-12-22 for DASH-2. None of these values are secrets. Access tokens never go into the repository or a ticket. The live setup does not exist yet; Lucas creates or approves it; its IDs and links then go into the live `POLAR` constant in `apps/native/data/src/license.rs`, and an Official Build does not compile before that.
 
-|  | Value |
-| --- | --- |
-| API | `https://sandbox-api.polar.sh` (live: `https://api.polar.sh`) |
-| API version | not pinned, see ADR 0003; the recorded answers are from 2026-10 |
-| Organization ID | `67705f2f-7996-4d03-bf8f-8dc7b512e50e` |
-| Customer portal | `https://sandbox.polar.sh/dashflow-inc/portal` |
+|                 | Value                                                           |
+| --------------- | --------------------------------------------------------------- |
+| API             | `https://sandbox-api.polar.sh` (live: `https://api.polar.sh`)   |
+| API version     | not pinned, see ADR 0003; the recorded answers are from 2026-10 |
+| Organization ID | `67705f2f-7996-4d03-bf8f-8dc7b512e50e`                          |
+| Customer portal | `https://sandbox.polar.sh/dashflow-inc/portal`                  |
 
-|  | Dashflow Pro | Dashflow Pro Lifetime |
-| --- | --- | --- |
-| Price | $14.99 per year, 14-day Trial | $34.99 once |
-| Product ID | `5f12ebc1-d693-461e-820d-6592f791d78a` | `498ad97f-3d0d-48c2-98f1-0ec4e60d5525` |
-| Benefit ID | `53f77c98-18b9-4f48-82cd-53a428a8bb83` | `879a8306-fac1-42c5-865f-898dfc3aa615` |
+|               | Dashflow Pro                                                                                                   | Dashflow Pro Lifetime                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Price         | $14.99 per year, 14-day Trial                                                                                  | $34.99 once                                                                                                    |
+| Product ID    | `5f12ebc1-d693-461e-820d-6592f791d78a`                                                                         | `498ad97f-3d0d-48c2-98f1-0ec4e60d5525`                                                                         |
+| Benefit ID    | `53f77c98-18b9-4f48-82cd-53a428a8bb83`                                                                         | `879a8306-fac1-42c5-865f-898dfc3aa615`                                                                         |
 | Checkout link | `https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect` | `https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect` |
 
 Each License Key allows three Activations, and customers may remove them in the portal. "Prevent trial abuse" is on, and the revocation grace period is 0 days. The organization's default currency was changed from EUR to USD to match the prices.
@@ -22,17 +22,17 @@ Each License Key allows three Activations, and customers may remove them in the 
 
 Paths: `POST /v1/customer-portal/license-keys/{activate,validate,deactivate}`. Recorded from the sandbox, with keys redacted, in `apps/native/fixtures/polar/sandbox-answers.json`.
 
-| Case | Status | `error` | `detail` |
-| --- | --- | --- | --- |
-| activate or validate, success | 200 |  | `benefit_id` is at the top level for validate, under `license_key` for activate |
-| deactivate, success | 204 |  | empty body |
-| unknown key, wrong or removed Activation | 404 | `ResourceNotFound` | `Not found` |
-| validate, revoked or disabled key | 404 | `ResourceNotFound` | `License key is no longer active.` |
-| activate, limit reached | 403 | `NotPermitted` | `License key activation limit already reached` |
-| activate, revoked or disabled key | 403 | `NotPermitted` | `License key is no longer active. This license key can not be activated.` |
-| validate, expired key | 404 | `ResourceNotFound` | `License key has expired.` |
-| activate, expired key | 403 | `NotPermitted` | `License key has expired.` |
-| Activation ID is not a UUID | 422 | `RequestValidationError` | list of field errors |
+| Case                                     | Status | `error`                  | `detail`                                                                        |
+| ---------------------------------------- | ------ | ------------------------ | ------------------------------------------------------------------------------- |
+| activate or validate, success            | 200    |                          | `benefit_id` is at the top level for validate, under `license_key` for activate |
+| deactivate, success                      | 204    |                          | empty body                                                                      |
+| unknown key, wrong or removed Activation | 404    | `ResourceNotFound`       | `Not found`                                                                     |
+| validate, revoked or disabled key        | 404    | `ResourceNotFound`       | `License key is no longer active.`                                              |
+| activate, limit reached                  | 403    | `NotPermitted`           | `License key activation limit already reached`                                  |
+| activate, revoked or disabled key        | 403    | `NotPermitted`           | `License key is no longer active. This license key can not be activated.`       |
+| validate, expired key                    | 404    | `ResourceNotFound`       | `License key has expired.`                                                      |
+| activate, expired key                    | 403    | `NotPermitted`           | `License key has expired.`                                                      |
+| Activation ID is not a UUID              | 422    | `RequestValidationError` | list of field errors                                                            |
 
 Expiry was set through the API: Dashflow's keys have no expiry date of their own. Deactivating still works on an expired or revoked key (204), so an Activation can always be released.
 
@@ -42,15 +42,15 @@ Expiry was set through the API: Dashflow's keys have no expiry date of their own
 
 Seen in the sandbox on 2026-12-22 (DASH-12). Dashflow notices at its next check.
 
-| Action | License Key |
-| --- | --- |
-| Trial or subscription cancelled at the period's end | granted until then, revoked about a second after the end |
-| Subscription revoked at once | revoked after about 3 seconds, once 26 |
-| Subscription order refunded | stays granted, and the subscription goes on: revoke the subscription too. `revoke_benefits` is refused for such an order (400) |
-| Lifetime order refunded with `revoke_benefits` | revoked after about 4 seconds; without it, the key stays granted |
-| Mac removed in the portal | granted; `validate` with that Activation answers 404 `Not found` |
-| Key rotated in the portal | the old key answers 404 `Not found`; its Activations move to the new key. A Mac that enters the new key takes another Activation, and the old one counts until it is removed in the portal |
-| Lifetime bought beside Dashflow Pro | a second key; the subscription goes on until the customer cancels it |
+| Action                                              | License Key                                                                                                                                                                                |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Trial or subscription cancelled at the period's end | granted until then, revoked about a second after the end                                                                                                                                   |
+| Subscription revoked at once                        | revoked after about 3 seconds, once 26                                                                                                                                                     |
+| Subscription order refunded                         | stays granted, and the subscription goes on: revoke the subscription too. `revoke_benefits` is refused for such an order (400)                                                             |
+| Lifetime order refunded with `revoke_benefits`      | revoked after about 4 seconds; without it, the key stays granted                                                                                                                           |
+| Mac removed in the portal                           | granted; `validate` with that Activation answers 404 `Not found`                                                                                                                           |
+| Key rotated in the portal                           | the old key answers 404 `Not found`; its Activations move to the new key. A Mac that enters the new key takes another Activation, and the old one counts until it is removed in the portal |
+| Lifetime bought beside Dashflow Pro                 | a second key; the subscription goes on until the customer cancels it                                                                                                                       |
 
 ## Test purchases
 

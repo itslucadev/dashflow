@@ -8,19 +8,27 @@ import { tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
 const dir = path.resolve(native, ".exact/artifacts/tools");
+
 mkdirSync(dir, { recursive: true });
+
 const fixture = path.join(tmp, `e2e-${Date.now()}`);
+
 mkdirSync(path.join(fixture, "project", "node_modules"), { recursive: true });
+
 mkdirSync(path.join(fixture, "notes"), { recursive: true });
+
 writeFileSync(
   path.join(fixture, "project", "DASHFLOW-FILE-74291.rs"),
   "// Local file search fixture\n"
 );
+
 writeFileSync(
   path.join(fixture, "project", "node_modules", "DASHFLOW-IGNORED-74291.rs"),
   "ignored"
 );
+
 writeFileSync(path.join(fixture, "project", ".hidden-fixture"), "hidden");
+
 const options = {
   app: native,
   bind: ["global-shortcuts"],
@@ -30,7 +38,9 @@ const options = {
   size: [758, 64],
   storage: `tools-${Date.now()}`,
 };
+
 const clipboardBackup = path.join(tmp, "tools-clipboard-backup.json");
+
 if (!existsSync(clipboardBackup)) {
   execFileSync("swift", [
     path.resolve(native, "tools/preserve-clipboard.swift"),
@@ -38,28 +48,34 @@ if (!existsSync(clipboardBackup)) {
     clipboardBackup,
   ]);
 }
+
 let s = await open(options);
 let passed = false;
 let snap;
 const checks = [];
 let noteId = "";
+
 const settle = async () => {
   await s.clock("data");
   await s.clock("+250 real");
   await s.clock("data");
 };
+
 const tray = async (id) => {
   await s.tap("tray");
   await s.tap(id);
   await settle();
 };
+
 const state = () => s.state();
+
 const chooseCategory = async (id) => {
   await s.tap("character-category");
   await settle();
   await s.tap(`category-${id}`);
   await settle();
 };
+
 try {
   await settle();
   await tray("tray-settings");
@@ -131,8 +147,10 @@ try {
   snap = await state();
   ({ noteId } = snap.slots);
   assert.ok(noteId.endsWith(".md"));
+
   const note =
     "# Dashflow E2E Note 74291\n\nA local Markdown note with **formatting** and ünicode.";
+
   await s.type("note-editor", note);
   await settle();
   assert.equal(
@@ -224,6 +242,7 @@ try {
   await settle();
   snap = await state();
   assert.equal(snap.slots.toolOperated.ok, true);
+
   const front = execFileSync(
     "/usr/bin/osascript",
     [
@@ -232,6 +251,7 @@ try {
     ],
     { encoding: "utf-8" }
   ).trim();
+
   assert.equal(front, "com.apple.systempreferences");
   checks.push(
     "System Settings catalog comes from installed macOS extensions and opens its actual Accessibility pane"
@@ -267,9 +287,11 @@ try {
   await s.screenshot(path.join(dir, "permissions.png"), true);
   snap = await state();
   const permissions = snap.resources.permissionState;
-  assert.equal(typeof permissions.accessibility, "boolean");
-  assert.equal(typeof permissions.screen, "boolean");
-  assert.equal(typeof permissions.disk, "boolean");
+
+  for (const name of ["accessibility", "screen", "disk"]) {
+    assert.ok([true, false].includes(permissions[name]), name);
+  }
+
   checks.push(
     "Permission screen reads actual Accessibility, Screen Recording and Full Disk Access status"
   );
@@ -294,8 +316,10 @@ try {
   writeFileSync(path.join(dir, "journal.json"), JSON.stringify(await s.logs()));
   await s.close();
   const backup = clipboardBackup;
+
   if (existsSync(backup)) {
     const current = execFileSync("/usr/bin/pbpaste", { encoding: "utf-8" });
+
     if (current === "😀" || current === "DASHFLOW-E2E-CLIPBOARD-74291") {
       execFileSync("swift", [
         path.resolve(native, "tools/preserve-clipboard.swift"),
@@ -305,4 +329,5 @@ try {
     }
   }
 }
+
 console.log(JSON.stringify({ checks, result: "passed" }));

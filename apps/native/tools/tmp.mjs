@@ -6,6 +6,7 @@ import path from "node:path";
 // so other local users cannot pre-create files or apps here (unlike shared /tmp).
 // The path is stable so scripts share the parity pad and crash-recovery clipboard backups.
 export const tmp = path.join(os.tmpdir(), "dashflow-tools");
+
 mkdirSync(tmp, { mode: 0o700, recursive: true });
 
 export const padApp = path.join(tmp, "DashflowParityPad.app");

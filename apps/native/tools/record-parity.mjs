@@ -10,24 +10,30 @@ import { padApp, padBinary, padPattern, tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
 const dir = path.resolve(native, "../../captures/parity/2026-11-14-emoji");
+
 mkdirSync(dir, { recursive: true });
+
 const part = process.argv[2] ?? "emoji";
+
 const eachSeries = async (items, fn, i = 0) => {
   if (i < items.length) {
     await fn(items[i]);
     await eachSeries(items, fn, i + 1);
   }
 };
+
 const apple = (...lines) =>
   execFileSync(
     "/usr/bin/osascript",
     lines.flatMap((s) => ["-e", s]),
     { stdio: "ignore" }
   );
+
 const key = (code, mods = "") =>
   apple(
     `tell application "System Events" to key code ${code}${mods ? ` using {${mods}}` : ""}`
   );
+
 const type = async (text) => {
   await eachSeries([...text], async (char) => {
     apple(
@@ -36,6 +42,7 @@ const type = async (text) => {
     await wait(45);
   });
 };
+
 const bounds = (name, width) =>
   JSON.parse(
     execFileSync(
@@ -47,6 +54,7 @@ const bounds = (name, width) =>
       { encoding: "utf-8" }
     )
   );
+
 try {
   execFileSync("pkill", ["-TERM", "-f", padPattern], { stdio: "ignore" });
 } catch (error) {
@@ -54,25 +62,33 @@ try {
     throw error;
   }
 }
+
 const pad = spawn(padBinary, [path.join(tmp, "parity-video-pad.txt")], {
   stdio: "ignore",
 });
+
 await wait(400);
+
 let recorder;
 let session;
 const events = [];
+
 const waitForExit = async (proc) => {
   const [code] = await once(proc, "exit");
+
   if (code !== 0) {
     throw new Error(`screencapture ${code}`);
   }
 };
+
 const record = async (name, rect, seconds, actions) => {
   const file = path.join(dir, `${name}.mov`);
   const start = performance.now();
+
   if (existsSync(file)) {
     renameSync(file, path.join(dir, `${name}-previous-${Date.now()}.mov`));
   }
+
   recorder = spawn(
     "/usr/sbin/screencapture",
     [
@@ -98,8 +114,10 @@ const record = async (name, rect, seconds, actions) => {
   await completion;
   recorder = undefined;
 };
+
 const beginOwn = async () => {
   const storage = `parity-video-${part}-${Date.now()}`;
+
   // Match the reference's one existing frequent glyph without changing Tinycast.
   if (part.startsWith("emoji")) {
     execFileSync("python3", [
@@ -107,6 +125,7 @@ const beginOwn = async () => {
       `import sqlite3,pathlib,time,tempfile\np=pathlib.Path(tempfile.gettempdir())/'dashflow-tools-tests'/'${storage}'\np.mkdir(parents=True,exist_ok=True)\nc=sqlite3.connect(p/'characters.sqlite')\nc.execute('CREATE TABLE characters(glyph TEXT PRIMARY KEY,pinned INTEGER NOT NULL DEFAULT 0,uses INTEGER NOT NULL DEFAULT 0,pin_order INTEGER NOT NULL DEFAULT 0,last_used INTEGER NOT NULL DEFAULT 0)')\nc.execute('INSERT INTO characters VALUES(?,0,1,0,?)',('😂',int(time.time()*1000000)))\nc.commit()`,
     ]);
   }
+
   session = await open({
     app: native,
     bind: ["global-shortcuts"],
@@ -119,11 +138,13 @@ const beginOwn = async () => {
   });
   await wait(400);
 };
+
 const tray = async (id) => {
   await session.tap("tray");
   await session.tap(id);
   await wait(400);
 };
+
 const emojiActions = () => [
   [2, "Move down by visual row", () => key(125)],
   [3, "Search grinning face", () => type("grinning face")],
@@ -144,6 +165,7 @@ const emojiActions = () => [
   [20, "Find Zoom Out action", () => type("Zoom Out")],
   [23, "Run Zoom Out action", () => key(36)],
 ];
+
 try {
   if (part === "emoji" || part === "emoji-dashflow") {
     if (part === "emoji") {
@@ -161,12 +183,14 @@ try {
       key(53);
       await wait(200);
     }
+
     if (existsSync(path.join(dir, "dashflow-emoji.mov"))) {
       renameSync(
         path.join(dir, "dashflow-emoji.mov"),
         path.join(dir, `dashflow-emoji-previous-${Date.now()}.mov`)
       );
     }
+
     await beginOwn();
     execFileSync("/usr/bin/open", ["-a", padApp]);
     await wait(200);
@@ -179,23 +203,28 @@ try {
     );
     key(43, "command down");
     await wait(500);
+
     const pid = execFileSync("pgrep", ["-x", "Tinycast"], {
       encoding: "utf-8",
     }).trim();
+
     const press = (label) =>
       execFileSync("swift", [
         path.resolve(native, "tools/reference-control.swift"),
         pid,
         label,
       ]);
+
     press("Emoji & Symbols");
     await wait(400);
+
     if (existsSync(path.join(dir, "tinycast-settings-emoji.mov"))) {
       renameSync(
         path.join(dir, "tinycast-settings-emoji.mov"),
         path.join(dir, `tinycast-settings-emoji-previous-${Date.now()}.mov`)
       );
     }
+
     try {
       await record("tinycast-settings-emoji", bounds("Tinycast", 900), 8, [
         [2, "Choose six columns", () => press("6 columns")],
@@ -207,16 +236,19 @@ try {
       press("Default");
       press("8 columns");
     }
+
     await beginOwn();
     await tray("tray-settings");
     await session.tap("settings-Emoji & Symbols");
     await wait(500);
+
     if (existsSync(path.join(dir, "dashflow-settings-emoji.mov"))) {
       renameSync(
         path.join(dir, "dashflow-settings-emoji.mov"),
         path.join(dir, `dashflow-settings-emoji-previous-${Date.now()}.mov`)
       );
     }
+
     await record("dashflow-settings-emoji", bounds("Dashflow", 900), 8, [
       [2, "Choose six columns", () => session.tap("emoji-columns-6")],
       [3, "Choose Medium skin tone", () => session.type("emoji-tone", "3")],
@@ -230,17 +262,21 @@ try {
     );
     key(43, "command down");
     await wait(500);
+
     const pid = execFileSync("pgrep", ["-x", "Tinycast"], {
       encoding: "utf-8",
     }).trim();
+
     const press = (label) =>
       execFileSync("swift", [
         path.resolve(native, "tools/reference-control.swift"),
         pid,
         label,
       ]);
+
     press("File Search");
     await wait(400);
+
     const names = [
       "Notes",
       "Emoji & Symbols",
@@ -248,6 +284,7 @@ try {
       "System Actions",
       "Permissions",
     ];
+
     await record(
       "tinycast-settings-all",
       bounds("Tinycast", 900),
@@ -275,6 +312,7 @@ try {
   } else {
     throw new Error("Use emoji, settings or settings-all");
   }
+
   writeFileSync(
     path.join(dir, `${part}-timeline.json`),
     JSON.stringify(
@@ -292,6 +330,7 @@ try {
   if (recorder) {
     recorder.kill("SIGINT");
   }
+
   if (session) {
     writeFileSync(
       path.join(dir, `${part}-recording-journal.json`),
@@ -299,5 +338,6 @@ try {
     );
     await session.close();
   }
+
   pad.kill("SIGTERM");
 }

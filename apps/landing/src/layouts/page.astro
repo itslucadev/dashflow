@@ -5,13 +5,16 @@ import GetButton from "../components/get-button.astro";
 import Header from "../components/header.astro";
 import Base from "./base.astro";
 
-interface Props {
-  title?: string;
-  description?: string;
-  lead?: string;
-  frontmatter?: { title: string; description: string; lead: string };
+interface Copy {
+  title: string;
+  description: string;
+  lead: string;
 }
-const { title, description, lead } = { ...Astro.props, ...Astro.props.frontmatter } as { title: string; description: string; lead: string };
+
+// Markdown pages hand their frontmatter over as one prop.
+type Props = Copy | { frontmatter: Copy };
+
+const { title, description, lead } = "frontmatter" in Astro.props ? Astro.props.frontmatter : Astro.props;
 ---
 
 <Base title={`${title} - Dashflow`} description={description}>

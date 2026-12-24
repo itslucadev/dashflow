@@ -1,8 +1,8 @@
 import { defineConfig } from "oxfmt";
-import ultracite from "ultracite/oxfmt";
+
+import standards from "./tooling/code-standards/oxfmt.ts";
 
 export default defineConfig({
-  ...ultracite,
-  // Skills are vendored; skills-lock.json records their hashes.
-  ignorePatterns: [...(ultracite.ignorePatterns ?? []), ".agents/**"],
+  ...standards,
+  ignorePatterns: [...standards.ignorePatterns, "references/**"],
 });

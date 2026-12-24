@@ -10,6 +10,13 @@ Native build and E2E commands: `docs/VERIFICATION.md`. Source locations and pinn
 
 Reference app sources (Tinycast, Switchy, before/after captures) live in `references/` (gitignored, local only).
 
+## Code Standards
+
+Follow `tooling/code-standards/code-standards.md` (Ultracite on Oxlint + Oxfmt, synced from the Home Repo; do not edit it here).
+
+- Fix lint + format: `bun run fix`
+- Full check: `bun run check`
+
 ## Agent skills
 
 ### Issue tracker

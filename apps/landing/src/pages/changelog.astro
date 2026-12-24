@@ -13,6 +13,7 @@ const count = (k: Kind) => all.filter(([x]) => x === k).length;
 const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
 const long = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", timeZone: "UTC" });
 const short = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
+
 const swells = days.map((d, i) => ({
   counts: { better: 0, fixed: 0, new: 0, ...Object.fromEntries(kindOrder.map((k) => [k, d.changes.filter(([x]) => x === k).length])) },
   id: d.date,
@@ -278,6 +279,7 @@ const swells = days.map((d, i) => ({
   import { one } from "../dom";
 
   type Counts = Record<"new" | "better" | "fixed", number>;
+
   const sea = one(".sea");
   const swells: { id: string; x: number; counts: Counts }[] = JSON.parse(sea.dataset.swells ?? "[]");
   const water = one(".water", sea);
@@ -290,7 +292,10 @@ const swells = days.map((d, i) => ({
   const most = Math.max(...swells.map((s) => s.counts.new + s.counts.better + s.counts.fixed));
 
   let kind = "all";
+
+  // SAFETY: `kind` is "all" or the data-kind of a filter button, and those are the keys of Counts.
   const goal = (s: (typeof swells)[number]) => (kind === "all" ? s.counts.new + s.counts.better + s.counts.fixed : s.counts[kind as keyof Counts]) / most;
+
   // Each swell rises to its goal, oldest first on load.
   const height = swells.map((s) => (still ? goal(s) : 0));
   const at = (id?: string) => swells.find((s) => s.id === id)?.x ?? 1;
@@ -302,79 +307,111 @@ const swells = days.map((d, i) => ({
   // The surface at x (0 to 1), as a share of the water's height from the top.
   const surface = (x: number, t: number, layer: number) => {
     let up = 0;
+
     for (const [i, s] of swells.entries()) {up += height[i] * Math.exp(-(((x - s.x - layer * 0.016) / (0.036 + layer * 0.006)) ** 2));}
+
     const ripple = Math.sin(x * 17 + t * (1.1 - layer * 0.2) + layer * 2) * 0.012 + Math.sin(x * 41 - t * 1.6 + layer) * 0.005;
+
     return 0.74 - layer * 0.035 - Math.min(up, 1.3) * 0.52 * (1 - layer * 0.1) + ripple;
   };
+
   const draw = (t: number) => {
     const n = Math.max(80, Math.round(w / 8));
+
     for (const [i, p] of paths.entries()) {
       const layer = 2 - i;
       let d = `M0 ${h}`;
+
       for (let k = 0; k <= n; k += 1) {d += `L${((k / n) * w).toFixed(1)} ${(surface(k / n, t, layer) * h).toFixed(1)}`;}
+
       p.setAttribute("d", `${d}L${w} ${h}Z`);
     }
+
     for (const b of buoys) {b.style.transform = `translateY(${surface(at(b.dataset.id), t, 0) * h - 8}px)`;}
+
     const size = surfer.offsetWidth; const y = surface(surf, t, 0) * h; const tilt = Math.atan2((surface(surf + 0.006, t, 0) - surface(surf - 0.006, t, 0)) * h, 0.012 * w);
     surfer.style.transform = `translate(${Math.max(4, Math.min(w - size - 4, surf * w - size / 2))}px, ${y - size - 12}px) rotate(${Math.max(-0.5, Math.min(0.5, tilt))}rad)`;
   };
 
   let began = 0; let frame = 0; let last = 0; let visible = true;
+
   const step = (now: number) => {
     began ||= now;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+
     for (const [i, s] of swells.entries()) {
       const wait = 250 + (swells.length - 1 - i) * 90;
+
       if (now - began > wait) {height[i] += (goal(s) - height[i]) * (1 - Math.exp(-dt * 5));}
     }
+
     surf += (here - surf) * (1 - Math.exp(-dt * 4));
     draw(now / 1000);
+
     if (visible) {frame = requestAnimationFrame(step);}
   };
+
   const settle = () => {
     for (const [i, s] of swells.entries()) {height[i] = goal(s);}
+
     surf = here;
     draw(0);
   };
+
   new ResizeObserver(() => {
     w = water.clientWidth;
     h = water.clientHeight;
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     draw(still ? 0 : last / 1000);
   }).observe(water);
+
   if (!still)
     {new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       cancelAnimationFrame(frame);
+
       if (visible) {frame = requestAnimationFrame(step);}
     }).observe(water);}
 
   const ride = (id?: string) => {
     here = at(id);
+
     for (const b of buoys) {b.classList.toggle("on", b.dataset.id === id);}
+
     if (still) {settle();}
   };
+
   ride(swells[0].id);
+
   for (const b of buoys) {
     for (const e of ["pointerenter", "focus"]) {b.addEventListener(e, () => ride(b.dataset.id));}
   }
 
   const filter = (next: string) => {
     kind = next;
+
     for (const d of days) {
       const rows = [...d.querySelectorAll<HTMLElement>("li[data-kind]")];
+
       for (const r of rows) {r.hidden = next !== "all" && r.dataset.kind !== next;}
+
       d.hidden = rows.every((r) => r.hidden);
     }
+
     for (const b of buoys) {b.hidden = days.some((d) => d.dataset.day === b.dataset.id && d.hidden);}
+
     const first = days.find((d) => !d.hidden);
+
     if (first) {ride(first.dataset.day);}
   };
+
   const filters = [...sea.querySelectorAll<HTMLButtonElement>(".filter button")];
+
   for (const button of filters) {
     button.addEventListener("click", () => {
       for (const f of filters) {f.setAttribute("aria-pressed", String(f === button));}
+
       filter(button.dataset.kind ?? "all");
     });
   }

@@ -16,20 +16,25 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const argEntries = [];
 const argv = process.argv.slice(2);
+
 for (const [i, v] of argv.entries()) {
   if (v.startsWith("--")) {
     argEntries.push([v.slice(2), argv[i + 1]]);
   }
 }
+
 const args = Object.fromEntries(argEntries);
 const here = import.meta.dirname;
+
 const out = path.resolve(
   args.out ??
     path.join(here, "../../../captures/parity/2026-11-20-shelf-icloud")
 );
+
 const tools = path.join(out, "tools");
 const { app } = args;
 const pid = Number(args.pid);
+
 if (!["clippy", "dashflow"].includes(app) || !pid) {
   throw new Error("usage: --app clippy|dashflow --pid <pid>");
 }
@@ -49,13 +54,17 @@ const G = {
     winName: "Dashflow",
   },
 }[app];
+
 const abs = ([dx, dy]) => [G.panel.x + dx, G.panel.y + dy];
 
 const sh = (cmd, a) => spawnSync(cmd, a, { encoding: "utf-8" });
+
 const key = (script) =>
   sh("osascript", ["-e", `tell application "System Events" to ${script}`]);
+
 const shelfOpen = () => {
   const r = sh(path.join(tools, "winfo"), [G.winName]);
+
   try {
     return JSON.parse(r.stdout).some((w) => w.pid === pid && w.w === G.panel.w);
   } catch {
@@ -106,47 +115,62 @@ const steps = [
     t: 17.5,
   },
 ];
+
 const DURATION = 20;
 
 mkdirSync(path.join(out, "video"), { recursive: true });
+
 const mov = path.join(out, "video", `${app}-shelf.mov`);
+
 if (!shelfOpen()) {
   console.error("shelf not open for pid", pid);
   process.exit(2);
 }
 
 const { x, y, w, h } = G.panel;
+
 const rec = spawn(
   "screencapture",
   ["-x", "-C", "-k", "-v", `-V${DURATION}`, `-R${x},${y},${w},${h}`, mov],
   { stdio: "ignore" }
 );
+
 const t0 = Date.now();
 const timeline = [];
+
 const runStep = async (i) => {
   const s = steps[i];
+
   if (!s) {
     return;
   }
+
   const wait = s.t * 1000 - (Date.now() - t0);
+
   if (wait > 0) {
     await sleep(wait);
   }
+
   if (!shelfOpen()) {
     timeline.push({
       label: s.label,
       skipped: "shelf not visible, aborted",
       t: s.t,
     });
+
     return;
   }
+
   const at = (Date.now() - t0) / 1000;
   s.run();
   timeline.push({ actual: Number(at.toFixed(2)), label: s.label, t: s.t });
   await runStep(i + 1);
 };
+
 await runStep(0);
+
 await once(rec, "exit");
+
 writeFileSync(
   path.join(out, "video", `${app}-timeline.json`),
   JSON.stringify(
@@ -155,4 +179,5 @@ writeFileSync(
     2
   )
 );
+
 console.log(JSON.stringify(timeline, null, 1));

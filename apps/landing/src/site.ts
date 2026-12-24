@@ -2,6 +2,7 @@ export const site = {
   description:
     "One dash away: Dashflow is an open-source launcher, window switcher and clipboard history for your Mac.",
   /** Set at the first release. Until then every download button leads to #get. */
+  // SAFETY: only widens null to the type it has from the first release on.
   downloadUrl: null as string | null,
   github: "https://github.com/itslucadev/dashflow",
   name: "Dashflow",

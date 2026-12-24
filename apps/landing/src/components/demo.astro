@@ -327,6 +327,7 @@ const scenes = [
   const tabs = [...demo.querySelectorAll<HTMLButtonElement>("[role=tab]")];
   const videos = [...demo.querySelectorAll<HTMLVideoElement>(".screen video")];
   const combos = [...demo.querySelectorAll(".combo")];
+
   // With reduced motion nothing plays on its own. A click on a tab plays that clip once.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let current = 0;
@@ -339,29 +340,39 @@ const scenes = [
     if (started && visible) {playVideo(videos[current]);}
     else {videos[current].pause();}
   };
+
   // The bar under the tab follows the clip on every frame.
   const progress = () => {
     const v = videos[current];
     tabs[current].style.setProperty("--p", String(v.currentTime / (v.duration || 1)));
+
     if (!v.paused) {requestAnimationFrame(progress);}
   };
+
   let release = 0;
+
   const press = () => {
     clearTimeout(release);
+
     for (const c of combos) {c.classList.remove("hit");}
+
     void demo.offsetWidth;
     combos[current].classList.add("hit");
     release = window.setTimeout(() => combos[current].classList.remove("hit"), 520);
   };
+
   const show = (next: number, focus = false) => {
     const last = current;
     current = (next + tabs.length) % tabs.length;
+
     if (last !== current) {
       videos[last].pause();
       // Rewind the last clip once it is covered, so it is ready for its next turn.
       setTimeout(() => last !== current && (videos[last].currentTime = 0), 450);
     }
+
     videos[current].currentTime = 0;
+
     for (const [i, t] of tabs.entries()) {
       videos[i].classList.toggle("on", i === current);
       combos[i].classList.toggle("on", i === current);
@@ -369,12 +380,17 @@ const scenes = [
       t.tabIndex = i === current ? 0 : -1;
       t.style.setProperty("--p", "0");
     }
+
     press();
+
     if (focus) {tabs[current].focus();}
+
     play();
   };
+
   const start = () => {
     for (const v of videos) {v.preload = "auto";}
+
     // Picked while the lid still opens: hurry up, the clip starts from the beginning once it can be seen.
     if (opened) {started = true;}
     else {lid.playbackRate = 2;}
@@ -386,13 +402,17 @@ const scenes = [
       show(i);
     });
   }
+
   one("[role=tablist]", demo).addEventListener("keydown", (e) => {
     const step = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+
     if (!step) {return;}
+
     e.preventDefault();
     start();
     show(current + step, true);
   });
+
   for (const [i, v] of videos.entries()) {
     v.addEventListener("play", () => requestAnimationFrame(progress));
     v.addEventListener("ended", () => !reduced && show(i + 1));
@@ -403,33 +423,42 @@ const scenes = [
     const mac = one(".mac", demo);
     // Its poster is a later frame, so the screen would jump when the clip starts.
     videos[0].removeAttribute("poster");
+
     const open = () => {
       if (opened) {return;}
+
       opened = true;
       mac.classList.remove("closed");
       // Show the shortcut before the demo starts.
       setTimeout(() => {
         if (started) {return;}
+
         start();
         press();
         play();
       }, 700);
     };
+
     // The rest of the clip settles by less than a pixel.
     const settle = () => (lid.currentTime >= 1.55 ? open() : opened || requestAnimationFrame(settle));
     lid.addEventListener("playing", settle, { once: true });
     lid.addEventListener("ended", open);
+
     // Opens once the page has loaded, so nothing else competes with the movement, and only when it can be seen.
     // Whoever scrolls away first or starts further down sees it on the way back.
     const watch = new IntersectionObserver(async ([e]) => {
       if (!e.isIntersecting || (e.intersectionRatio < 0.25 && e.boundingClientRect.top < 0)) {return;}
+
       watch.disconnect();
       // Slow connection: skip the opening instead of leaving the lid half open.
       setTimeout(() => lid.currentTime === 0 && open(), 3000);
+
       if (!(await playVideo(lid))) {open();}
     }, { threshold: [0, 0.1, 0.25] });
+
     // A link to a section glides past the MacBook on load, so with one it waits until that is over.
     const ready = () => (location.hash ? setTimeout(() => watch.observe(lid), 1500) : requestAnimationFrame(() => requestAnimationFrame(() => watch.observe(lid))));
+
     if (document.readyState === "complete") {ready();}
     else {
       const late = setTimeout(ready, 4000);
@@ -439,19 +468,24 @@ const scenes = [
       }, { once: true });
     }
   }
+
   const body = one(".body", demo);
+
   if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches)
     {addEventListener("pointermove", (e) => {
       body.style.setProperty("--x", String((e.clientX / innerWidth) * 2 - 1));
       body.style.setProperty("--y", String((e.clientY / innerHeight) * 2 - 1));
     });}
+
   new IntersectionObserver((entries) => {
     visible = entries.at(-1)?.isIntersecting ?? visible;
     play();
   }).observe(demo);
+
   if (!reduced)
     {recover([lid, ...videos], () => {
       if (!opened && lid.paused && lid.currentTime > 0) {playVideo(lid);}
+
       if (started && visible && videos[current].paused) {playVideo(videos[current]);}
     });}
 </script>

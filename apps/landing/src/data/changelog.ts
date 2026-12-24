@@ -1,5 +1,6 @@
 /** What changed, taken from the repository's history and written for people who use the app. Newest day first. */
 export type Kind = "new" | "better" | "fixed";
+
 export type Area =
   | "Launcher"
   | "Switcher"
@@ -7,6 +8,7 @@ export type Area =
   | "Sync"
   | "Settings"
   | "App";
+
 export interface Day {
   date: string;
   title: string;
@@ -25,6 +27,7 @@ export const kinds: Record<Kind, string> = {
   fixed: "Fixed",
   new: "New",
 };
+
 /** The order they are shown in. */
 export const kindOrder: Kind[] = ["new", "better", "fixed"];
 

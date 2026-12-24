@@ -11,21 +11,26 @@ import { setTimeout as wait } from "node:timers/promises";
 import { open } from "../../../../exact/scripts/agent-session.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
+
 const dir = path.resolve(
   native,
   "../../captures/parity/2026-11-22-sync-backup/video"
 );
+
 mkdirSync(dir, { recursive: true });
+
 const scrollTool = path.resolve(
   native,
   "../../captures/parity/2026-11-20-shelf-icloud/tools/scroll"
 );
+
 const apple = (...lines) =>
   execFileSync(
     "/usr/bin/osascript",
     lines.flatMap((s) => ["-e", s]),
     { stdio: "ignore" }
   );
+
 const bounds = (name, width) =>
   JSON.parse(
     execFileSync(
@@ -37,14 +42,17 @@ const bounds = (name, width) =>
       { encoding: "utf-8" }
     )
   );
+
 const scroll = (rect, lines) =>
   execFileSync(scrollTool, [
     String(rect.X + rect.Width * 0.62),
     String(rect.Y + rect.Height * 0.55),
     String(lines),
   ]);
+
 const events = [];
 let recorder;
+
 const record = async (name, rect, seconds, actions) => {
   // screencapture keeps an existing file, so a rerun would leave the old clip.
   rmSync(path.join(dir, `${name}.mov`), { force: true });
@@ -61,11 +69,13 @@ const record = async (name, rect, seconds, actions) => {
     { stdio: "ignore" }
   );
   const done = once(recorder, "exit");
+
   // Each input waits for the one before: they are timed against the clip, not run together.
   const play = async ([step, ...rest]) => {
     if (!step) {
       return;
     }
+
     const [at, label, action] = step;
     await wait(Math.max(0, start + at * 1000 - performance.now()));
     await action();
@@ -77,10 +87,12 @@ const record = async (name, rect, seconds, actions) => {
     });
     await play(rest);
   };
+
   await play(actions);
   await done;
   recorder = undefined;
 };
+
 // The same inputs in both apps: Backup pane, untick and re-tick two export items, scroll to
 // Settings File and back.
 const inputs = (go, tick, rect) => [
@@ -92,7 +104,9 @@ const inputs = (go, tick, rect) => [
   [10, "Scroll down to Settings File", () => scroll(rect, -80)],
   [13, "Scroll back up", () => scroll(rect, 80)],
 ];
+
 let session;
+
 try {
   apple(
     'tell application "System Events" to tell process "Tinycast" to set visible to true',
@@ -100,9 +114,11 @@ try {
     'tell application "System Events" to key code 43 using {command down}'
   );
   await wait(600);
+
   const pid = execFileSync("pgrep", ["-x", "Tinycast"], {
     encoding: "utf-8",
   }).trim();
+
   const press = (label, role) =>
     execFileSync("swift", [
       path.resolve(native, "tools/reference-control.swift"),
@@ -110,10 +126,12 @@ try {
       label,
       ...(role ? [role] : []),
     ]);
+
   press("General", "AXStaticText");
   await wait(400);
   const label = { learning: "Launcher Learning", notes: "Notes" };
   const tinycast = bounds("Tinycast", 900);
+
   try {
     await record(
       "tinycast-backup",
@@ -175,11 +193,13 @@ try {
     storage,
     "config/settings.json"
   );
+
   const edit = (change) => {
     const json = JSON.parse(readFileSync(file, "utf-8"));
     change(json);
     writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
   };
+
   await record("dashflow-settings-file", dashflow, 16, [
     [1, "Scroll down to Settings File", () => scroll(dashflow, -80)],
     [
@@ -224,6 +244,7 @@ try {
   if (recorder) {
     recorder.kill("SIGINT");
   }
+
   if (session) {
     writeFileSync(
       path.join(dir, "backup-recording-journal.json"),
