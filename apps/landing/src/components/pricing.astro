@@ -1,32 +1,92 @@
 ---
+// The four plans side by side: a section of the start page, and the top of /pricing.
 import { Picture } from "astro:assets";
 import waveDeep from "../assets/wave-deep.jpg";
 import { site } from "../site";
+
+interface Props {
+  /** On /pricing: the page's own headline, up under the header. */
+  page?: boolean;
+}
+
+const { page = false } = Astro.props;
+const Heading = page ? "h1" : "h2";
+const { checkout, price } = site;
+
+const plans = [
+  {
+    action: site.downloadUrl ? { href: site.downloadUrl, label: "Download for Mac" } : null,
+    cost: "$0",
+    id: "free",
+    name: "Free",
+    note: "No account and no time limit.",
+    per: "",
+    points: ["Launcher, file search and notes", "Window switcher", "Clipboard history of the last 24 hours", "Four starter boards"],
+    test: false,
+  },
+  {
+    action: { href: checkout.pro, label: "Start 14-day trial" },
+    cost: price.yearly,
+    id: "pro",
+    name: "Pro",
+    note: `You need a payment method to start. After 14 days it becomes ${price.yearly} a year, unless you cancel before.`,
+    per: "a year",
+    points: ["Everything in Free", "Clipboard history for up to a year", "Your own boards", "Search inside images and PDFs", "iCloud sync between your Macs", "Keystrokes on screen", "Up to three Macs"],
+    test: checkout.test,
+  },
+  {
+    action: { href: checkout.lifetime, label: "Buy Lifetime" },
+    cost: price.lifetime,
+    id: "lifetime",
+    name: "Pro Lifetime",
+    note: "Pay one time. No trial, nothing to renew.",
+    per: "once",
+    points: ["Everything in Pro", "Every future version", "Stays unlocked offline, without a limit", "Up to three Macs"],
+    test: checkout.test,
+  },
+  {
+    action: checkout.team ? { href: checkout.team, label: "Buy for your team" } : { href: "/teams#contact", label: "Ask about Team" },
+    cost: price.team,
+    id: "team",
+    name: "Team",
+    note: checkout.team ? `From ${site.teamMinimum} people, billed yearly.` : `From ${site.teamMinimum} people, billed yearly. Not open yet, so the price may still change.`,
+    per: "per person a year",
+    points: ["Everything in Pro for each person", "One payment and one invoice", "A License Key per person, for up to three Macs each", "Pass a seat on when someone leaves"],
+    test: checkout.test && checkout.team !== null,
+  },
+];
 ---
 
-<section class="get on-wave" id="get">
-  <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[900, 1600, 2880]} sizes="100vw" alt="" />
+<section class:list={["get on-wave", { page }]} id="get">
+  <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[900, 1600, 2880]} sizes="100vw" alt="" loading={page ? "eager" : "lazy"} />
   <div class="wrap">
-    <h2>Start free, go Pro when you need more</h2>
-    <div class="ways">
-      <div class="way">
-        <h3>Dashflow Free</h3>
-        <p class="cost">$0</p>
-        <p>Launcher, window switcher and a clipboard that remembers the last 24 hours. No time limit, no account.</p>
-      </div>
-      <div class="way ready">
-        <h3>Dashflow Pro</h3>
-        <p class="cost">{site.price.yearly} <span>a year</span></p>
-        <p>Older clipboard history, your own boards, search inside images and PDFs, iCloud sync and Keystrokes. On up to three Macs, with a 14-day trial.</p>
-      </div>
-      <div class="way life">
-        <h3>Pro Lifetime</h3>
-        <p class="cost">{site.price.lifetime} <span>once</span></p>
-        <p>Everything in Pro, in every future version. Pay one time and keep it.</p>
-      </div>
-    </div>
+    <Heading class="title">Start free, go Pro when you need more</Heading>
+    {
+      checkout.test && (
+        <p class="test" id="test-checkout"><b>Test checkout.</b> Dashflow isn’t on sale yet. The buttons for Pro and Lifetime open Polar’s test area, where nothing is sold. Please don’t enter a real card.</p>
+      )
+    }
+    <ul class="plans">
+      {
+        plans.map((plan) => (
+          <li class:list={["plan", { best: plan.id === "pro" }]}>
+            <h3>{plan.name}{plan.id === "pro" && <span class="tag">Recommended</span>}</h3>
+            <p class="cost">{plan.cost} <span>{plan.per}</span></p>
+            {
+              plan.action ? (
+                <a class:list={["btn", plan.id === "pro" ? "solid" : "light"]} href={plan.action.href} aria-describedby={plan.test ? `note-${plan.id} test-checkout` : `note-${plan.id}`}>{plan.action.label}</a>
+              ) : (
+                <p class="soon">Download not out yet</p>
+              )
+            }
+            <p class="note" id={`note-${plan.id}`}>{plan.note}</p>
+            <ul class="points">{plan.points.map((point) => <li>{point}</li>)}</ul>
+          </li>
+        ))
+      }
+    </ul>
     <div class="ship">
-      {site.downloadUrl ? <a class="btn light" href={site.downloadUrl}>Download for Mac</a> : <p><b>Not released yet.</b> The download will appear here. Prices are in US dollars, and taxes may be added.</p>}
+      <p>Prices are in US dollars and include tax, except in the US, Canada and India, where the checkout adds it. Polar sells the licenses and handles the payment. {!page && <a href="/pricing">Compare all plans</a>}</p>
       <p>Rather build it yourself? The full code is on GitHub under AGPL-3.0, with everything unlocked. <a href={site.github}>Open on GitHub</a></p>
     </div>
   </div>
@@ -38,75 +98,157 @@ import { site } from "../site";
     isolation: isolate;
     overflow: hidden;
     margin-inline: var(--gutter);
+    padding-block: clamp(80px, 10vw, 136px);
     border-radius: var(--panel);
     color: #fff;
     background: var(--deep);
   }
+  .get.page {
+    margin-top: calc(-1 * (var(--bar) + var(--bar-gap)));
+    padding-block: calc(var(--bar) + clamp(56px, 6vw, 88px)) clamp(56px, 7vw, 96px);
+  }
   .get :global(.bg) {
     position: absolute;
     inset: 0;
+    z-index: -2;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    z-index: -2;
   }
-  .get {
-    padding-block: clamp(80px, 10vw, 136px);
-  }
-  .get h2 {
+  .title {
     max-width: 20ch;
   }
-  .ways {
+  h1.title {
+    font-size: clamp(2.5rem, 5.4vw, 4.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
+  .test {
+    width: fit-content;
+    max-width: 78ch;
+    margin-top: 28px;
+    padding: 12px 18px;
+    border-radius: 16px;
+    color: #4d3200;
+    background: #ffe9bf;
+    line-height: 1.45;
+  }
+  ul {
+    list-style: none;
+  }
+  /* The rows of all four cards line up: name, price, button, note, contents. */
+  .plans {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-    margin-top: clamp(40px, 5vw, 64px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(5, auto);
+    column-gap: 14px;
+    margin-top: clamp(32px, 4vw, 48px);
   }
-  .way {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: clamp(24px, 3vw, 40px);
+  .plan {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    align-content: start;
+    padding: 24px 22px;
     border-radius: 28px;
-    background: rgb(5 12 78 / 0.72);
+    background: rgb(5 12 78 / 0.82);
   }
-  .way.ready {
-    background: #fff;
+  .plan.best {
     color: var(--ink);
+    background: #fff;
+    box-shadow: 0 0 0 5px #ffc04d;
+  }
+  .plan h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .tag {
+    padding: 4px 11px;
+    border-radius: 999px;
+    color: var(--ink);
+    background: #ffc04d;
+    font: 600 0.875rem/1.3 var(--font-body);
+    letter-spacing: 0;
   }
   .cost {
-    margin: 20px 0 12px;
-    font: 500 clamp(2.25rem, 4vw, 3rem) / 1 var(--font-display);
+    margin: 18px 0 22px;
+    font: 500 clamp(2.25rem, 3.2vw, 2.75rem) / 1 var(--font-display);
     letter-spacing: -0.03em;
   }
-  .way.life {
-    background: #ffc04d;
-    color: var(--ink);
-  }
   .cost span {
-    font-size: 1.125rem;
+    display: block;
+    min-height: 1.4em;
+    margin-top: 8px;
+    font: 400 1.0625rem/1.4 var(--font-body);
     letter-spacing: 0;
+  }
+  .plan .btn {
+    padding-inline: 12px;
+  }
+  .best :focus-visible {
+    outline-color: var(--breaker);
+  }
+  .soon {
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px rgb(169 195 255 / 0.5);
+    color: #dbe6ff;
+    font-weight: 500;
+  }
+  .note {
+    margin-top: 14px;
+    color: #dbe6ff;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  .best .note {
+    color: var(--muted);
+  }
+  .points {
+    margin-top: 20px;
+  }
+  .points li {
+    padding: 10px 0;
+    border-top: 1px solid rgb(169 195 255 / 0.24);
+    line-height: 1.4;
+  }
+  .best .points li {
+    border-color: var(--line);
   }
   .ship {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px 48px;
-    align-items: center;
-    margin-top: 28px;
+    margin-top: 32px;
   }
   .ship p {
-    max-width: 52ch;
+    max-width: 56ch;
   }
-  .ship a:not(.btn) {
+  .ship a {
     font-weight: 600;
   }
-  .way > p:not(.cost) {
-    max-width: 44ch;
+  @media (max-width: 1100px) {
+    .plans {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: none;
+      gap: 14px;
+    }
+    .plan {
+      grid-row: auto;
+      grid-template-rows: none;
+    }
   }
-  @media (max-width: 960px) {
-    .ways,
+  @media (max-width: 680px) {
+    .plans,
     .ship {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .cost span {
+      display: inline;
     }
   }
 </style>

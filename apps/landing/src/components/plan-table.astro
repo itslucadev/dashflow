@@ -1,0 +1,205 @@
+---
+// Everything that is and isn't in each plan. Facts: GLOSSARY.md "Licensing", apps/native/data/src (license.rs, clipboard.rs).
+import { site } from "../site";
+
+/** true = included, false = not included, text = included with a limit, or a plain fact. */
+type Cell = boolean | string;
+
+const plans = ["Free", "Pro", "Lifetime", "Team"];
+const { price } = site;
+
+const all: Cell[] = [true, true, true, true];
+const paid: Cell[] = [false, true, true, true];
+
+const groups: { name: string; rows: { cells: Cell[]; hint?: string; label: string }[] }[] = [
+  {
+    name: "Find and switch",
+    rows: [
+      { cells: all, label: "Apps, commands and system settings" },
+      { cells: all, label: "Window switcher" },
+      { cells: all, label: "File search" },
+      { cells: all, label: "Notes" },
+      { cells: all, label: "Emoji and symbols" },
+    ],
+  },
+  {
+    name: "Clipboard",
+    rows: [
+      { cells: ["Last 24 hours", "Up to a year", "Up to a year", "Up to a year"], hint: "The newest 2,000 clips, plus those you pinned", label: "History" },
+      { cells: ["Four", "Four", "Four", "Four"], label: "Starter boards" },
+      { cells: paid, label: "Your own boards" },
+      { cells: paid, label: "Search inside images and PDFs" },
+      { cells: paid, hint: "Through your own iCloud, off until you turn it on", label: "Sync between Macs" },
+    ],
+  },
+  {
+    name: "More",
+    rows: [
+      { cells: paid, hint: "Shows the keys you press while you present", label: "Keystrokes" },
+      { cells: all, label: "Backup to one file" },
+      { cells: all, label: "Import from Raycast" },
+    ],
+  },
+  {
+    name: "License",
+    rows: [
+      { cells: ["$0", `${price.yearly} a year`, `${price.lifetime} once`, `${price.team} per person a year`], label: "Price" },
+      { cells: ["Any number", "Three", "Three", "Three per person"], label: "Macs" },
+      { cells: ["Not needed", "14 days", false, false], label: "Trial" },
+      { cells: ["All", "While it runs", "All, forever", "While it runs"], label: "New versions" },
+      { cells: ["No limit", "30 days", "No limit", "30 days"], hint: "How long it stays unlocked without a license check", label: "Offline" },
+      { cells: ["Not needed", true, true, true], label: "30-day refund" },
+    ],
+  },
+];
+---
+
+{/* The roles keep it a table for screen readers where phones lay the rows out as a grid. */}
+<table role="table">
+  <caption>All plans compared</caption>
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader"><span class="sr">Feature</span></th>
+      {plans.map((plan) => <th scope="col" role="columnheader">{plan}</th>)}
+    </tr>
+  </thead>
+  {
+    groups.map((group) => (
+      <tbody role="rowgroup">
+        <tr class="group" role="row"><th scope="rowgroup" role="rowheader" colspan={5}>{group.name}</th></tr>
+        {group.rows.map(({ cells, hint, label }) => (
+          <tr role="row">
+            <th scope="row" role="rowheader">{label}{hint && <small>{hint}</small>}</th>
+            {cells.map((cell) => (
+              <td role="cell">
+                {cell === true && <svg viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="Yes"><circle cx="12" cy="12" r="12" /><path d="M7 12.5l3.4 3.4L17 9" /></svg>}
+                {cell === false && <><span class="none" aria-hidden="true">–</span><span class="sr">No</span></>}
+                {typeof cell === "string" && cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    ))
+  }
+</table>
+
+<style>
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    line-height: 1.4;
+  }
+  caption,
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  th,
+  td {
+    padding: 14px 16px;
+    font-weight: 400;
+    text-align: left;
+    vertical-align: middle;
+  }
+  tr > :first-child {
+    width: 32%;
+    padding-left: 0;
+  }
+  /* The plan names stay in view right below the floating header. */
+  thead th {
+    position: sticky;
+    top: calc(12px + var(--bar));
+    z-index: 1;
+    padding-top: 20px;
+    background: var(--foam);
+    box-shadow: 0 1px var(--line);
+    font: 500 1.25rem var(--font-display);
+  }
+  tbody tr:not(.group) > * {
+    border-top: 1px solid var(--line);
+  }
+  .group th {
+    padding-top: 40px;
+    font: 500 1.5rem/1.2 var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  /* Pro, the recommended plan */
+  tr:not(.group) > :nth-child(3) {
+    background: #e3ecff;
+  }
+  thead tr > :nth-child(3) {
+    border-radius: 18px 18px 0 0;
+  }
+  svg {
+    display: block;
+    fill: #0c8f58;
+  }
+  path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .none {
+    color: var(--muted);
+  }
+  /* Phones: the label gets a line of its own above the four plans. */
+  @media (max-width: 760px) {
+    table,
+    thead,
+    tbody {
+      display: block;
+    }
+    tr {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    tr > :first-child {
+      grid-column: 1 / -1;
+      width: auto;
+      padding: 14px 0 6px;
+    }
+    thead {
+      position: sticky;
+      top: calc(12px + var(--bar));
+      z-index: 1;
+      background: var(--foam);
+      box-shadow: 0 1px var(--line);
+    }
+    thead th:first-child {
+      display: none;
+    }
+    thead th {
+      position: static;
+      box-shadow: none;
+      padding: 18px 8px 10px;
+      font-size: 1.0625rem;
+    }
+    td {
+      padding: 8px 8px 14px;
+      font-size: 0.9375rem;
+      line-height: 1.3;
+    }
+    tbody tr:not(.group) > td {
+      border-top: 0;
+    }
+    tr:not(.group) > td:nth-child(3) {
+      border-radius: 10px;
+    }
+    .group > th:first-child {
+      padding-top: 36px;
+    }
+  }
+</style>

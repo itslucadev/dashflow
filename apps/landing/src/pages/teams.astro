@@ -1,0 +1,261 @@
+---
+import { Picture } from "astro:assets";
+import waveDeep from "../assets/wave-deep.jpg";
+import Contact from "../components/contact.astro";
+import Footer from "../components/footer.astro";
+import Header from "../components/header.astro";
+import Base from "../layouts/base.astro";
+import { site } from "../site";
+
+const { checkout, price, teamMinimum } = site;
+const example = 5;
+const total = (Number(price.team.slice(1)) * example).toFixed(2);
+
+const steps = [
+  ["Buy the seats", "One seat is one person. You pay for all of them together, once a year."],
+  ["Send the invitations", "Enter each person’s work email in Polar’s customer portal. Polar handles our payments and sends the invitation."],
+  ["Everyone gets a License Key", "Each person pastes their own key into Dashflow, on up to three Macs."],
+];
+
+const changes = [
+  ["Someone joins", "Add a seat in the portal. You pay for the rest of the year only."],
+  ["Someone leaves", "Take back their seat. Their key stops working, Dashflow returns to Free on their Macs, and the seat is ready for the next person."],
+  ["You need fewer seats", "Lower the number in the portal. It counts from the next renewal."],
+  ["You cancel", "Pro stays active for everyone until the end of the year you paid for. Nobody’s clips are deleted by that."],
+];
+---
+
+<Base title="Dashflow for teams" description={`Dashflow Pro for your whole team: ${price.team} per person a year, one invoice, and a License Key for each person.`}>
+  <Header />
+  <main id="main">
+    <section class="hero on-wave">
+      <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[900, 1600, 2880]} sizes="100vw" alt="" loading="eager" />
+      <div class="wrap">
+        <div>
+          <h1>Dashflow Pro for everyone on your team</h1>
+          <p class="say">One payment, one invoice, and a License Key for each person.</p>
+        </div>
+        <div class="offer">
+          <h2>Team</h2>
+          <p class="cost">{price.team} <span>per person a year</span></p>
+          <p>From {teamMinimum} people. A team of {example} pays ${total} a year. In the US, Canada and India, tax is added.</p>
+          <a class="btn solid" href={checkout.team ?? "#contact"}>{checkout.team ? "Buy for your team" : "Ask about Team"}</a>
+          {!checkout.team && <p class="planned">You can’t buy this yet. We plan to offer it like this, and the price may still change.</p>}
+          {checkout.team && checkout.test && <p class="planned">This opens Polar’s test area, where nothing is sold. Please don’t enter a real card.</p>}
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap steps">
+      <h2>How it works</h2>
+      <ol>{steps.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ol>
+    </section>
+
+    <section class="wrap split">
+      <h2>When your team changes</h2>
+      <dl>{changes.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
+    </section>
+
+    <section class="wrap">
+      <div class="own">
+        <h2>Everyone’s clipboard stays their own</h2>
+        <div>
+          <p>You see who has a seat, not what they copy. Clips stay on each person’s Macs, and in their own iCloud if they turn on sync.</p>
+          <p>That also means there are no shared boards, no central settings and no single sign-on. Team is Dashflow Pro for several people, paid in one go. <a href="/pricing#compare">See what Pro includes</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap split contact" id="contact">
+      <h2>Talk to us about your team</h2>
+      <div>
+        <p>Write to <Contact subject="Dashflow for our team" /> and tell us:</p>
+        <ul>
+          <li>how many people would use Dashflow</li>
+          <li>the country your company is in</li>
+          <li>anything you need before you can buy, such as a certain kind of invoice</li>
+        </ul>
+        <p>Want to try it first? <a href="/pricing">Dashflow Free</a> has no time limit, and one of you can start a Pro trial.</p>
+      </div>
+    </section>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin: calc(-1 * (var(--bar) + var(--bar-gap))) var(--gutter) 0;
+    padding: calc(var(--bar) + clamp(64px, 8vw, 120px)) 0 clamp(48px, 7vw, 104px);
+    border-radius: var(--panel);
+    color: #fff;
+    background: var(--deep);
+  }
+  .hero :global(.bg) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.6;
+  }
+  .hero .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    align-items: center;
+    gap: 48px clamp(48px, 8vw, 120px);
+  }
+  h1 {
+    font-size: clamp(2.5rem, 5.4vw, 4.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
+  .say {
+    margin-top: 24px;
+    max-width: 36ch;
+    color: #dbe6ff;
+    font-size: clamp(1.125rem, 1.6vw, 1.3125rem);
+  }
+  .offer {
+    display: grid;
+    padding: clamp(28px, 3vw, 40px);
+    border-radius: 32px;
+    color: var(--ink);
+    background: #fff;
+    box-shadow: 0 40px 80px -20px rgb(2 6 50 / 0.6);
+  }
+  .offer h2 {
+    font-size: 1.5rem;
+    letter-spacing: -0.015em;
+  }
+  .offer .cost {
+    margin: 16px 0;
+    color: var(--ink);
+    font: 500 3rem/1 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+  .cost span {
+    display: block;
+    margin-top: 10px;
+    font: 400 1.0625rem/1.4 var(--font-body);
+    letter-spacing: 0;
+  }
+  .offer p {
+    color: var(--muted);
+  }
+  .offer .btn {
+    margin-top: 24px;
+  }
+  .offer :focus-visible {
+    outline-color: var(--breaker);
+  }
+  .offer .planned {
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    color: #4d3200;
+    background: #ffe9bf;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  main > .wrap {
+    padding-top: clamp(72px, 9vw, 128px);
+  }
+  .steps ol {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: clamp(32px, 4vw, 48px);
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+  .steps li {
+    padding: clamp(24px, 2.6vw, 36px);
+    border-radius: 36px;
+    background: #bcd3ff;
+    counter-increment: step;
+  }
+  .steps li:nth-child(2) {
+    background: #ffd766;
+  }
+  .steps li:nth-child(3) {
+    background: #b5edcf;
+  }
+  .steps li::before {
+    content: counter(step);
+    display: block;
+    margin-bottom: clamp(24px, 4vw, 56px);
+    font: 500 3.5rem/1 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+  .steps li p {
+    margin-top: 10px;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 32px 64px;
+  }
+  dl div {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  dl div:first-child {
+    padding-top: 0;
+  }
+  dt {
+    font-weight: 600;
+    font-size: 1.125rem;
+  }
+  dd {
+    color: var(--muted);
+  }
+  .own {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 64px;
+    padding: clamp(28px, 4vw, 56px);
+    border-radius: 44px;
+    background: #ffcfa3;
+  }
+  .own p,
+  .contact p {
+    font-size: 1.125rem;
+  }
+  .own p + p {
+    margin-top: 16px;
+  }
+  .own a,
+  .contact p a {
+    font-weight: 600;
+  }
+  .contact {
+    padding-bottom: clamp(80px, 11vw, 152px);
+    scroll-margin-top: 0;
+  }
+  .contact ul {
+    margin: 14px 0 24px;
+    padding-left: 1.3em;
+  }
+  .contact li + li {
+    margin-top: 6px;
+  }
+  @media (max-width: 860px) {
+    .hero .wrap,
+    .steps ol,
+    .split,
+    .own {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .steps li {
+      border-radius: 28px;
+    }
+    .own {
+      border-radius: 32px;
+    }
+  }
+</style>

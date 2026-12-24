@@ -1,27 +1,54 @@
 ---
 import { site } from "../site";
+import Contact from "./contact.astro";
 
-const faq = [
-  ["Does anything leave my Mac?", "Search, history and text recognition run on your Mac, and Dashflow Free needs no account. The app uses the network for previews of links you copy, which load from the linked site, for updates, and with Pro for the license check and iCloud sync. Clips, notes and searches never reach us."],
-  ["Which permissions does it need?", "Accessibility, to bring windows forward and paste for you. Screen Recording, only if you want window thumbnails. The launcher works without both."],
-  ["Will it record my passwords?", "Copies that an app marks as confidential can be skipped, and you can exclude whole apps. Excluded apps are filtered out before anything is saved."],
-  ["Which Macs does it run on?", "Macs with Apple silicon on macOS 26 or later."],
-  ["What does Pro add?", "Clipboard history older than 24 hours, your own boards, search inside images and PDFs, iCloud sync and Keystrokes. Pro costs $14.99 a year after a 14-day trial, or $34.99 once. If Pro ends, nothing is deleted by that."],
-  ["Is it really open source?", "Yes, under AGPL-3.0. Dashflow builds on Tinycast, Switchy and AltTab, which are open source too. You can read the code, change it and build it yourself."],
+interface Props {
+  /** `buying`: only the questions /pricing doesn't already answer itself. */
+  only?: "buying";
+}
+
+/** Plain text, a link, or our address with a subject line. */
+type Part = string | { href: string; label: string } | { subject: string };
+
+interface Question {
+  q: string;
+  a: Part[];
+  buying?: true;
+}
+
+const { only } = Astro.props;
+const { price } = site;
+
+const questions: Question[] = [
+  { a: ["Clips, notes and searches never reach us, and the app has no analytics. It uses the network for four things. When you copy a link, your Mac loads its preview from that website; you can turn this off. Updates come from GitHub. If you enter a License Key, your Mac checks it with Polar, our payment provider. And if you turn on iCloud sync, your clipboard history goes to your own iCloud. More in the ", { href: "/privacy", label: "privacy policy" }, "."], q: "Does anything leave my Mac?" },
+  { a: ["Accessibility, to bring windows forward and paste for you. Screen Recording, only if you want window thumbnails. The launcher works without both."], q: "Which permissions does it need?" },
+  { a: ["Copies that an app marks as confidential are skipped by default, and you can exclude whole apps. Excluded apps are filtered out before anything is saved. An app that doesn’t mark its passwords can still end up in your history, so exclude it."], q: "Will it record my passwords?" },
+  { a: ["Macs with Apple silicon on macOS 26 or later."], q: "Which Macs does it run on?" },
+  { a: ["Yes, under AGPL-3.0. Dashflow builds on Tinycast, Switchy and AltTab, which are open source too. You can read the code, change it and build it yourself."], q: "Is it really open source?" },
+  { a: [`Nothing for 14 days. You need a payment method to start, and if you don’t cancel in time, Polar charges ${price.yearly} for your first year. In the US, Canada and India, tax is added. Each customer gets one trial.`], buying: true, q: "What does the trial cost?" },
+  { a: ["Three at a time with one License Key. To swap one, remove the old Mac in Dashflow or on ", { href: "/account", label: "your account page" }, ". Dashflow Free needs no key, so you can use it on any number of Macs."], buying: true, q: "How many Macs can I use it on?" },
+  { a: ["Sign in through ", { href: "/account", label: "My account" }, " and cancel there, at any time. Pro stays active until the end of the trial or the year you paid for. Lifetime has nothing to cancel, but it doesn’t end a Pro subscription you already have, so cancel that one yourself."], buying: true, q: "How do I cancel?" },
+  { a: ["You go back to Dashflow Free, and that step deletes nothing. Clips older than 24 hours are hidden and still expire by your own setting. Your own boards stay usable, but you can’t change them. Sync stops, and each Mac keeps its data."], buying: true, q: "What happens to my clips when Pro ends?" },
+  { a: ["Yes, within 30 days of your first payment, for Pro and Lifetime, and without a reason. Write to ", { subject: "Refund" }, ". Pro ends with the refund. Later renewals are refunded as goodwill only."], q: "Can I get my money back?" },
+  { a: ["Students and educators get 30% off the first year of the annual plan. Contact us to claim it, before you buy: write to ", { subject: "Education discount" }, " from your school or university address. If you don’t have one, attach something current that shows you study or teach there."], q: "Do you offer discounts?" },
+  { a: [`A team subscription for ${site.teamMinimum} people or more is ${site.checkout.team ? "available" : "planned"}: one payment, and a License Key for each person. `, { href: "/teams", label: "How Dashflow for teams works" }, "."], buying: true, q: "Can I buy it for my team?" },
+  { a: ["Yes. Polar sells the license, takes care of the tax and makes the invoice. You can add your company’s name, address and tax ID and download it through ", { href: "/account", label: "My account" }, "."], buying: true, q: "Do I get an invoice for my company?" },
 ];
+
+const shown = only ? questions.filter((question) => question.buying) : questions;
 ---
 
 <section class="wrap faq" id="faq">
   <div>
-    <h2>Questions, answered</h2>
+    <h2>{only ? "Questions about buying" : "Frequently Asked Questions"}</h2>
     <p>Missing something? <a href={`${site.github}/issues`}>Open an issue on GitHub</a></p>
   </div>
   <div>
     {
-      faq.map(([q, a]) => (
+      shown.map(({ a, q }) => (
         <details name="faq">
           <summary>{q}</summary>
-          <p>{a}</p>
+          <p>{a.map((part) => (typeof part === "string" ? part : "subject" in part ? <Contact subject={part.subject} /> : <a href={part.href}>{part.label}</a>))}</p>
         </details>
       ))
     }
