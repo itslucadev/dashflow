@@ -1,4 +1,20 @@
 export const site = {
+  /**
+   * Polar's checkout links. At the first release: the live links, and test: false.
+   * Keep Polar's default tax behavior, "Location based": the pages say where tax is included.
+   * `team` stays null until Luca has created the product in Polar (docs/adr/0004); its buttons then ask people to write.
+   */
+  checkout: {
+    lifetime:
+      "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect",
+    pro: "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect",
+    // SAFETY: only widens null to the type it has once the product exists.
+    team: null as string | null,
+    test: true,
+  },
+  /** The public support address. There is none yet: pages show [CONTACT EMAIL] until it is set. Never a private address. */
+  // SAFETY: only widens null to the type it has once the address exists.
+  contact: null as string | null,
   description:
     "One dash away: Dashflow is an open-source launcher, window switcher and clipboard history for your Mac.",
   /** Set at the first release. Until then every download button leads to #get. */
@@ -8,7 +24,9 @@ export const site = {
   name: "Dashflow",
   /** Polar's hosted customer portal. At the first release: the live organization's URL, and test: false. */
   portal: { test: true, url: "https://sandbox.polar.sh/dashflow-inc/portal" },
-  /** Decided in docs/adr/0002. */
-  price: { lifetime: "$34.99", yearly: "$14.99" },
+  /** In US dollars. Pro and Lifetime: decided in docs/adr/0002. `team`, per person and year: a PROPOSAL (docs/adr/0004) for Luca to confirm. */
+  price: { lifetime: "$34.99", team: "$12.99", yearly: "$14.99" },
+  /** The smallest Dashflow Team. A PROPOSAL like its price. */
+  teamMinimum: 3,
   title: "Dashflow: launcher, window switcher and clipboard for Mac",
 };

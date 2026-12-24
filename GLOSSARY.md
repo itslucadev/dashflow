@@ -40,6 +40,12 @@ A macOS launcher and utility suite ported from Tinycast, with Switchy and Clippy
 
 **Dashflow Pro Lifetime**: The one-time purchase that unlocks the Pro Features in every version, forever. _Avoid_: Perpetual license, one-time Pro
 
+**Dashflow Team**: The yearly subscription in which one customer pays for the Seats of at least three people, each with everything in Dashflow Pro. Proposed in ADR 0004, not on sale. _Avoid_: Business plan, volume license, family plan
+
+**Seat**: One person's place in a Dashflow Team subscription, which gives that person a License Key of their own. It can be taken back and given to someone else. _Avoid_: Activation, user, license
+
+**Team Owner**: The customer who bought Dashflow Team, pays for it and assigns its Seats. _Avoid_: Admin, administrator, team manager
+
 **Trial**: The first 14 days of a customer's first Dashflow Pro subscription, free of charge, which becomes paid unless cancelled. _Avoid_: Demo, evaluation period
 
 **Offline Grace**: The 30 days Dashflow Pro stays unlocked without a successful license check. Dashflow Pro Lifetime needs none. _Avoid_: Offline mode, timeout

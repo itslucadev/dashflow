@@ -1,5 +1,5 @@
 ---
-import { Image, Picture } from "astro:assets";
+import { Picture } from "astro:assets";
 import Demo from "../components/demo.astro";
 import Faq from "../components/faq.astro";
 import Features from "../components/features.astro";
@@ -9,16 +9,7 @@ import Header from "../components/header.astro";
 import Pricing from "../components/pricing.astro";
 import Toys from "../components/toys.astro";
 import Base from "../layouts/base.astro";
-import settings from "../assets/settings.png";
 import waveDeep from "../assets/wave-deep.jpg";
-
-const modules = [
-  ["File search", "Look only in the folders you pick."],
-  ["Notes", "Plain Markdown files in a floating editor."],
-  ["System settings & actions", "Open a settings pane, lock or restart from the launcher."],
-  ["Backup", "Save everything to one file, or bring your settings from Raycast."],
-];
-
 ---
 
 <Base>
@@ -38,27 +29,6 @@ const modules = [
     <Features />
     <Toys />
 
-    <section class="wrap modules" id="modules">
-      <div class="modules-text">
-        <h2>Turn on only what you need</h2>
-        <p class="lead">Each part of Dashflow has its own switch. Switched off, it does no work in the background.</p>
-        <dl>
-          {
-            modules.map(([name, text]) => (
-              <div>
-                <dt>{name}</dt>
-                <dd>{text}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </div>
-      <div class="shot">
-        <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[800, 1600]} sizes="(max-width: 960px) 100vw, 640px" alt="" />
-        <Image class="window" src={settings} alt="Dashflow settings with a sidebar listing Applications, Navigation, Clipboard, File Search, Notes and more." widths={[900, 1800]} sizes="(max-width: 960px) 90vw, 760px" />
-      </div>
-    </section>
-
     <Pricing />
 
     <Faq />
@@ -77,8 +47,7 @@ const modules = [
     color: #fff;
     background: var(--deep);
   }
-  .hero :global(.bg),
-  .shot :global(.bg) {
+  .hero :global(.bg) {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -141,64 +110,6 @@ const modules = [
       margin-top: 24px;
       /* The rest of the window under the intro, at the MacBook's own proportions. */
       max-width: clamp(540px, calc((100svh - var(--bar) - clamp(32px, 6svh, 72px) - clamp(3.5rem, 10svh, 7rem) - 190px) * 1340 / 976), 1200px);
-    }
-  }
-
-  .modules {
-    display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-    gap: 64px;
-    align-items: stretch;
-    padding-bottom: clamp(80px, 11vw, 152px);
-  }
-  .modules .lead {
-    margin-top: 20px;
-  }
-  .modules dl {
-    margin-top: 32px;
-  }
-  .modules dl div {
-    padding: 14px 0;
-    border-top: 1px solid var(--line);
-  }
-  .modules dt {
-    font-weight: 600;
-  }
-  .modules dd {
-    color: var(--muted);
-    line-height: 1.5;
-  }
-  .shot {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border-radius: 36px;
-    min-height: 480px;
-    display: flex;
-    align-items: center;
-  }
-  .shot :global(.window) {
-    width: calc(100% - 48px);
-    margin-inline: auto;
-    border-radius: 18px;
-    box-shadow: 0 30px 70px rgb(2 6 50 / 0.55);
-  }
-
-
-
-  @media (max-width: 960px) {
-    .modules {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 40px;
-    }
-    .shot {
-      min-height: 0;
-      border-radius: 24px;
-      padding: 28px 0;
-    }
-    .shot :global(.window) {
-      width: calc(100% - 24px);
-      border-radius: 10px;
     }
   }
 </style>
