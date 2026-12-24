@@ -1,18 +1,40 @@
 ---
-// A real recording that plays while it is on screen. `at` starts a loop later in the clip, `focus` zooms into a part of it.
-interface Props {
-  name: "launcher" | "switcher" | "clipboard";
-  label: string;
-  at?: number;
+// A real recording that plays while it is on screen. `at` and `until` pick a part of it, `focus` zooms into a part of the picture.
+interface Look {
   zoom?: number;
   focus?: string;
 }
 
-const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
+interface Props extends Look {
+  name:
+    | "launcher"
+    | "switcher"
+    | "clipboard"
+    | "emoji"
+    | "files"
+    | "notes"
+    | "system"
+    /** Cut from the boards and textsearch recordings, without the link cards that show other companies' logos. */
+    | "pinboards"
+    | "image-search"
+    | `keycaster-${"keycaps" | "native" | "pill"}-${"white" | "black" | "glass"}`
+    | "keycaster-typing-white";
+  label: string;
+  at?: number;
+  until?: number;
+  /** A closer crop for phones, where the whole recording would be too small to read. */
+  phone?: Look;
+  loading?: "lazy" | "eager";
+}
+
+const { name, label, at = 0, until, zoom = 1, focus = "50% 50%", loading = "lazy" } = Astro.props;
+const { phone = { focus, zoom } } = Astro.props;
 ---
 
-<div class="clip" style={`--zoom:${zoom};--focus:${focus}`}>
-  <video data-clip data-at={at} muted playsinline preload="none" width="1600" height="1000" aria-label={label} poster={`/media/${name}.jpg`} src={`/media/${name}.mp4`}></video>
+<div class="clip" style={`--zoom:${zoom};--focus:${focus};--phone-zoom:${phone.zoom ?? zoom};--phone-focus:${phone.focus ?? focus}`}>
+  {/* The picture stays under the video: it shows until the first frame is there, and with reduced motion. */}
+  <img src={`/media/${name}.jpg`} alt="" width="1600" height="1000" loading={loading} />
+  <video data-clip data-at={at} data-until={until} muted playsinline preload="none" width="1600" height="1000" role="img" aria-label={label} src={`/media/${name}.mp4`}></video>
 </div>
 
 <style>
@@ -22,13 +44,25 @@ const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
     aspect-ratio: 16 / 10;
     background: var(--deep);
   }
+  img,
   video {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
     scale: var(--zoom);
+    object-position: var(--focus);
     transform-origin: var(--focus);
+  }
+  @media (max-width: 860px) {
+    img,
+    video {
+      scale: var(--phone-zoom);
+      object-position: var(--phone-focus);
+      transform-origin: var(--phone-focus);
+    }
   }
 </style>
 
@@ -39,6 +73,7 @@ const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
     {for (const v of document.querySelectorAll<HTMLVideoElement>("video[data-clip]")) {
       const at = Number(v.dataset.at);
+      const until = Number(v.dataset.until ?? Number.POSITIVE_INFINITY);
       let seen = false;
 
       const play = () => {
@@ -50,6 +85,9 @@ const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
       v.addEventListener("ended", () => {
         v.currentTime = at;
         play();
+      });
+      v.addEventListener("timeupdate", () => {
+        if (v.currentTime >= until) {v.currentTime = at;}
       });
       recover([v], () => seen && v.paused && start(v));
       // Loads a little ahead, so it moves as soon as it scrolls in.

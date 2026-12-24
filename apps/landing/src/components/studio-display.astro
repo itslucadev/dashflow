@@ -1,0 +1,49 @@
+---
+// A 27-inch display on its stand, drawn. Seen from the height of its centre; the picture is left open for a recording.
+interface Props {
+  class?: string;
+}
+
+const foot = "M471.8 908Q472.4 908 473.8 908H772.2Q773.6 908 774.2 908.3L790.7 967.9Q789 972.6 768.8 972.6H477.2Q457 972.6 455.3 967.9L471.8 908.3Z";
+const edge = "M455.3 967.9L455.3 984.6Q457 989.5 477.2 989.5H768.8Q789 989.5 790.7 984.6V967.9Z";
+const arm = "M471.9 700H774.1V909H471.9Z";
+---
+
+<svg class={Astro.props.class} viewBox="0 0 1246 1010" aria-hidden="true">
+  <defs>
+    <linearGradient id="sd-arm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3f52" />
+      <stop offset=".22" stop-color="#737a8e" />
+      <stop offset=".7" stop-color="#a7adbd" />
+      <stop offset=".9" stop-color="#b9bfcc" />
+      <stop offset="1" stop-color="#e6e9f1" />
+    </linearGradient>
+    <linearGradient id="sd-side">
+      <stop offset="0" stop-color="#0b1340" stop-opacity=".42" />
+      <stop offset=".025" stop-color="#fff" stop-opacity=".3" />
+      <stop offset=".07" stop-color="#fff" stop-opacity="0" />
+      <stop offset=".6" stop-color="#0b1340" stop-opacity="0" />
+      <stop offset="1" stop-color="#0b1340" stop-opacity=".4" />
+    </linearGradient>
+    <linearGradient id="sd-foot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eef1f8" />
+      <stop offset=".25" stop-color="#cdd2df" />
+      <stop offset="1" stop-color="#dfe3ee" />
+    </linearGradient>
+    <linearGradient id="sd-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3f5fa" />
+      <stop offset=".04" stop-color="#b4bac8" />
+      <stop offset=".96" stop-color="#8d94a6" />
+      <stop offset="1" stop-color="#5d6377" />
+    </linearGradient>
+    <filter id="sd-soft" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="14" /></filter>
+  </defs>
+  <ellipse cx="623" cy="978" rx="230" ry="18" fill="#08146e" opacity=".45" filter="url(#sd-soft)" />
+  <path d={edge} fill="#7b8296" />
+  <path d={foot} fill="url(#sd-foot)" stroke="#fff" stroke-opacity=".75" stroke-width="1.2" />
+  <path d={arm} fill="url(#sd-arm)" />
+  <path d={arm} fill="url(#sd-side)" />
+  <path fill="url(#sd-rim)" fill-rule="evenodd" d="M20 0H1226A20 20 0 0 1 1246 20V704A20 20 0 0 1 1226 724H20A20 20 0 0 1 0 704V20A20 20 0 0 1 20 0ZM26 26V698H1220V26Z" />
+  <path fill="#0a0b0f" fill-rule="evenodd" d="M20 3H1226A17 17 0 0 1 1243 20V704A17 17 0 0 1 1226 721H20A17 17 0 0 1 3 704V20A17 17 0 0 1 20 3ZM26.5 26.5V697.5H1219.5V26.5Z" />
+  <circle cx="623" cy="14.5" r="4" fill="#1d2747" />
+</svg>
