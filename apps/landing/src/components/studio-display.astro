@@ -4,8 +4,8 @@ interface Props {
   class?: string;
 }
 
-const foot = "M471.8 908Q472.4 908 473.8 908H772.2Q773.6 908 774.2 908.3L790.7 967.9Q789 972.6 768.8 972.6H477.2Q457 972.6 455.3 967.9L471.8 908.3Z";
-const edge = "M455.3 967.9L455.3 984.6Q457 989.5 477.2 989.5H768.8Q789 989.5 790.7 984.6V967.9Z";
+const foot = "M471.8 908.3L471.8 908.2L472.0 908.2L472.1 908.1L472.4 908.1L472.7 908.0L473.0 908.0L473.4 908.0L473.8 908.0L772.2 908.0L772.6 908.0L773.0 908.0L773.3 908.0L773.6 908.1L773.9 908.1L774.0 908.2L774.2 908.2L774.2 908.3L790.7 967.9L790.5 968.8L789.4 969.7L787.5 970.5L784.8 971.2L781.5 971.8L777.6 972.2L773.3 972.5L768.8 972.6L477.2 972.6L472.7 972.5L468.4 972.2L464.5 971.8L461.2 971.2L458.5 970.5L456.6 969.7L455.5 968.8L455.3 967.9Z";
+const base = "M471.8 923.4L471.8 923.4L472.0 923.3L472.1 923.2L472.4 923.2L472.7 923.1L473.0 923.1L473.4 923.1L473.8 923.1L772.2 923.1L772.6 923.1L773.0 923.1L773.3 923.1L773.6 923.2L773.9 923.2L774.0 923.3L774.2 923.4L774.2 923.4L790.7 984.6L790.5 985.6L789.4 986.5L787.5 987.3L784.8 988.0L781.5 988.6L777.6 989.1L773.3 989.4L768.8 989.5L477.2 989.5L472.7 989.4L468.4 989.1L464.5 988.6L461.2 988.0L458.5 987.3L456.6 986.5L455.5 985.6L455.3 984.6Z";
 const arm = "M471.9 700H774.1V909H471.9Z";
 ---
 
@@ -30,6 +30,16 @@ const arm = "M471.9 700H774.1V909H471.9Z";
       <stop offset=".25" stop-color="#cdd2df" />
       <stop offset="1" stop-color="#dfe3ee" />
     </linearGradient>
+    <linearGradient id="sd-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".7" stop-color="#9aa1b4" />
+      <stop offset=".84" stop-color="#777e92" />
+      <stop offset="1" stop-color="#434960" />
+    </linearGradient>
+    <linearGradient id="sd-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1d24" />
+      <stop offset=".35" stop-color="#08090c" />
+      <stop offset="1" stop-color="#030304" />
+    </linearGradient>
     <linearGradient id="sd-rim" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#f3f5fa" />
       <stop offset=".04" stop-color="#b4bac8" />
@@ -39,11 +49,11 @@ const arm = "M471.9 700H774.1V909H471.9Z";
     <filter id="sd-soft" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="14" /></filter>
   </defs>
   <ellipse cx="623" cy="978" rx="230" ry="18" fill="#08146e" opacity=".45" filter="url(#sd-soft)" />
-  <path d={edge} fill="#7b8296" />
+  <path d={base} fill="url(#sd-edge)" />
   <path d={foot} fill="url(#sd-foot)" stroke="#fff" stroke-opacity=".75" stroke-width="1.2" />
   <path d={arm} fill="url(#sd-arm)" />
   <path d={arm} fill="url(#sd-side)" />
   <path fill="url(#sd-rim)" fill-rule="evenodd" d="M20 0H1226A20 20 0 0 1 1246 20V704A20 20 0 0 1 1226 724H20A20 20 0 0 1 0 704V20A20 20 0 0 1 20 0ZM26 26V698H1220V26Z" />
-  <path fill="#0a0b0f" fill-rule="evenodd" d="M20 3H1226A17 17 0 0 1 1243 20V704A17 17 0 0 1 1226 721H20A17 17 0 0 1 3 704V20A17 17 0 0 1 20 3ZM26.5 26.5V697.5H1219.5V26.5Z" />
+  <path fill="url(#sd-glass)" fill-rule="evenodd" d="M20 3H1226A17 17 0 0 1 1243 20V704A17 17 0 0 1 1226 721H20A17 17 0 0 1 3 704V20A17 17 0 0 1 20 3ZM26.5 26.5V697.5H1219.5V26.5Z" />
   <circle cx="623" cy="14.5" r="4" fill="#1d2747" />
 </svg>

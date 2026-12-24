@@ -1,108 +1,41 @@
 ---
-import { Image } from "astro:assets";
-import macbook from "../assets/macbook.webp";
+// The hero demo: three real recordings on a Studio Display. Each option shows the shortcut that opens it and fills up with water while its
+// recording runs. `opens`: the second of the recording in which the panel appears, so the keys go down just before it.
+import StudioDisplay from "./studio-display.astro";
 
-// The hero demo: three real recordings on a MacBook, each with the shortcut that opens it.
 const scenes = [
-  { alt: "The Dashflow launcher opens, finds Calculator, then opens emoji search and looks for wave.", id: "launcher", keys: [["⌘", "command"], ["", "space"]], label: "Find it", says: "Command Space" },
-  { alt: "The Dashflow window switcher steps through thumbnails of four open windows.", id: "switcher", keys: [["⌥", "option"], ["⇥", "tab"]], label: "Switch to it", says: "Option Tab" },
-  { alt: "The Dashflow clipboard shelf shows copied text, a link, code and an image, then a search narrows it to one note.", id: "clipboard", keys: [["⇧", "shift"], ["⌘", "command"], ["V", ""]], label: "Paste it", says: "Shift Command V" },
-];
-
-// The front edge of the lid: a long strip and five short ones around each corner. Sizes in cqw, x to the right, u away from the hinge.
-const [half, length, radius] = [38.57, 53.22, 1.85];
-
-const edge = [
-  { turn: 0, u: length, width: 2 * (half - radius) + 0.05, x: 0 },
-  ...[-1, 1].flatMap((side) =>
-    [9, 27, 45, 63, 81].map((turn) => {
-      const angle = (turn * Math.PI) / 180;
-
-      return { turn: side * turn, u: length - radius + radius * Math.cos(angle), width: 0.74, x: side * (half - radius + radius * Math.sin(angle)) };
-    })
-  ),
+  { alt: "The Dashflow launcher opens, finds Calculator, then opens emoji search and looks for wave.", id: "launcher", keys: ["⌘", "space"], label: "Find it", opens: 0.8, says: "Command Space" },
+  { alt: "The Dashflow window switcher steps through thumbnails of four open windows.", id: "switcher", keys: ["⌥", "⇥"], label: "Switch to it", opens: 1, says: "Option Tab" },
+  { alt: "The Dashflow clipboard shelf shows copied text, a link, code and an image, then a search narrows it to one note.", id: "clipboard", keys: ["⇧", "⌘", "V"], label: "Paste it", opens: 0.8, says: "Shift Command V" },
 ];
 ---
 
 <div class="demo" id="demo">
   <div class="mac">
-  <div class="stage">
-  <div class="body">
-    <div class="deck" aria-hidden="true">
-      <img src="/media/macbook-deck.webp" alt="" width="2240" height="448" fetchpriority="high" />
-    </div>
-    <div class="lid">
-      <div class="inside">
-        <div class="screen">
-          {
-            scenes.map((s, i) => (
-              <video
-                id={`scene-${s.id}`}
-                role="tabpanel"
-                aria-labelledby={`tab-${s.id}`}
-                aria-label={s.alt}
-                class:list={{ on: i === 0 }}
-                muted
-                playsinline
-                width="1600"
-                height="1000"
-                preload={i === 0 ? "auto" : "none"}
-                poster={`/media/${s.id}.jpg`}
-                src={`/media/${s.id}.mp4`}
-              />
-            ))
-          }
-          <div class="menubar" aria-hidden="true">
-            <span><b>Finder</b> <span>File</span> <span>Edit</span> <span>View</span> <span>Go</span> <span>Window</span> <span>Help</span></span>
-            <span>Tue 22 Dec 9:41</span>
-          </div>
+    <div class="body">
+      <StudioDisplay class="display" />
+      <div class="screen">
+        {
+          scenes.map((s, i) => (
+            <video id={`scene-${s.id}`} data-opens={s.opens} role="tabpanel" aria-labelledby={`tab-${s.id}`} aria-label={s.alt} class:list={{ on: i === 0 }} muted playsinline width="1600" height="1000" preload={i === 0 ? "auto" : "none"} poster={`/media/${s.id}.jpg`} src={`/media/${s.id}.mp4`} />
+          ))
+        }
+        <div class="menubar" aria-hidden="true">
+          <span><b>Finder</b> <span>File</span> <span>Edit</span> <span>View</span> <span>Go</span> <span>Window</span> <span>Help</span></span>
+          <span>Tue 22 Dec 9:41</span>
         </div>
-        <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
       </div>
-      <div class="outside" aria-hidden="true">
-        <img src="/media/macbook-lid.webp" alt="" width="2240" height="352" fetchpriority="high" />
-      </div>
-      <i class="plate" aria-hidden="true" />
-      {edge.map((e) => <i class="edge" style={`width:${e.width.toFixed(3)}cqw;transform:translate(-50%,-50%) translate3d(${e.x.toFixed(3)}cqw,${(-e.u).toFixed(3)}cqw,-1.08cqw) rotateZ(${e.turn}deg) rotateX(90deg)`} />)}
-    </div>
-    <div class="deck front" aria-hidden="true">
-      <img src="/media/macbook-deck.webp" alt="" width="2240" height="448" />
-      <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
     </div>
   </div>
-  </div>
-  <div class="caps" aria-hidden="true">
-    {
-      scenes.map((s, i) => (
-        <div class:list={["combo", { on: i === 0 }]}>
-          {s.keys.map(([symbol, name]) => (
-            <span class:list={["cap", { wide: name === "space", letter: !name }]}>
-              <span class="symbol">{symbol}</span>
-              <span class="name">{name}</span>
-            </span>
-          ))}
-        </div>
-      ))
-    }
-  </div>
-  </div>
-  <script is:inline>
-    // Runs before the first paint, so the open MacBook never flashes.
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {document.querySelector(".mac").classList.add("closed");}
-  </script>
   <div class="tabs" role="tablist" aria-label="Demo">
     {
       scenes.map((s, i) => (
-        <button
-          type="button"
-          role="tab"
-          id={`tab-${s.id}`}
-          aria-label={`${s.label}, ${s.says}`}
-          aria-controls={`scene-${s.id}`}
-          aria-selected={i === 0 ? "true" : "false"}
-          tabindex={i === 0 ? 0 : -1}
-        >
-          {s.label}
+        <button type="button" role="tab" id={`tab-${s.id}`} aria-label={`${s.label}, ${s.says}`} aria-controls={`scene-${s.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>
+          <canvas aria-hidden="true" />
+          <span class="mini" aria-hidden="true">
+            {s.keys.map((key) => <span class:list={{ wide: key === "space" }}>{key}</span>)}
+          </span>
+          <span>{s.label}</span>
         </button>
       ))
     }
@@ -110,212 +43,51 @@ const edge = [
 </div>
 
 <style>
-  /* An Ultramock render with the screen cut out. The recordings play behind it. Sizes are in cqw, so it scales as one object. */
+  /* Sizes are in cqw, so the display scales as one object. */
+  .demo {
+    --ratio: calc(1246 / 1010);
+  }
   .mac {
     position: relative;
     container-type: inline-size;
+    perspective: 1800px;
   }
-  /* Leans a few degrees towards the pointer. */
+  /* Leans a few degrees towards the pointer, but not while its screen fills the window. */
   .body {
+    --lean: calc(1 - var(--near, 0));
     position: relative;
-    aspect-ratio: 1340 / 976;
-    transform: rotateX(calc(var(--y, 0) * -2deg)) rotateY(calc(var(--x, 0) * 4deg));
-    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+    aspect-ratio: var(--ratio);
+    transform: rotateX(calc(var(--y, 0) * var(--lean) * -2deg)) rotateY(calc(var(--x, 0) * var(--lean) * 4deg));
+    transform-origin: 50% 92%;
   }
+  .display {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  /* The display hangs above the desk: what lies behind it is only the shadow around its screen. */
   .body::before {
     content: "";
     position: absolute;
-    inset: 88% 3% -1.5%;
+    inset: 49.5% 6% auto;
+    height: 33.7%;
     border-radius: 50%;
-    background: rgb(1 4 40 / 0.75);
-    filter: blur(2.4cqw);
-  }
-  .shell,
-  .lid,
-  .inside,
-  .outside,
-  .deck {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
+    background: rgb(1 4 40 / 0.55);
+    filter: blur(5cqw);
   }
   .screen {
     position: absolute;
-    left: 12.91%;
-    top: 5.63%;
-    width: 74.18%;
-    height: 63.84%;
+    left: calc(100% * 26 / 1246);
+    top: calc(100% * 26 / 1010);
+    width: calc(100% * 1194 / 1246);
+    height: calc(100% * 672 / 1010);
     overflow: hidden;
-    /* Keeps the clips' stacking inside, under the shell. */
+    /* Keeps the recordings' stacking inside. */
     isolation: isolate;
     background: var(--deep);
-  }
-  /* On load the lid is shut and swings open once: a real lid in 3D that turns around its hinge, moved by the compositor alone, so a busy page
-     can't make it stutter. Camera and hinge are measured on the render the still comes from. The inside is the still with the live screen in it:
-     fully open it needs no transform, so nothing changes when the 3D ends. */
-  .outside,
-  .plate,
-  .edge,
-  .deck {
-    display: none;
-  }
-  .closed {
-    --time: 2.4s;
-    --wait: 0.3s;
-    /* Slow start, fastest after a third, long soft landing. */
-    --swing: linear(0, 0.0013, 0.0067, 0.0169, 0.0322, 0.0526, 0.0778, 0.1074, 0.1411, 0.1783, 0.2186, 0.2614, 0.3061, 0.3522, 0.3992, 0.4466, 0.4939, 0.5405, 0.5862, 0.6304, 0.6729, 0.7133, 0.7514, 0.7869, 0.8197, 0.8496, 0.8765, 0.9005, 0.9215, 0.9395, 0.9548, 0.9673, 0.9774, 0.9852, 0.991, 0.995, 0.9976, 0.9991, 0.9998, 1, 1);
-  }
-  .closed .body {
-    perspective: 237.94cqw;
-    perspective-origin: 50% 45.478%;
-  }
-  .closed :is(.outside, .plate, .edge, .deck) {
-    display: block;
-  }
-  .closed :is(.lid, .inside, .outside) {
-    transform-origin: 50% 75.662%;
-  }
-  .closed .lid {
-    transform-style: preserve-3d;
-    transform: rotateX(-97.506deg);
-    will-change: transform;
-  }
-  /* Both pictures are photos of the lid at one angle. The matrices lay them back onto it, in the pixels of the 2240 px render. */
-  .closed :is(.inside, .outside) {
-    --k: tan(atan2(100cqw, 2240px));
-    --back: calc(1 / var(--k));
-  }
-  .closed .inside {
-    transform: scale3d(var(--k), var(--k), var(--k))
-      matrix3d(1.00312514, 0, 0, 0, 0, 1.00005687, -0.000136003426, 0.00000814001833, 0, 0, 1, 0, 0, 0.813110484, -16.708, 1)
-      scale3d(var(--back), var(--back), var(--back));
-  }
-  /* The inside keeps its back visible, under the outside: hidden, it would be drawn for the first time in the middle of the movement. */
-  .closed .outside {
-    backface-visibility: hidden;
-    transform: scale3d(var(--k), var(--k), var(--k))
-      matrix3d(0.970237476, 0, 0, 0, 0, -4.49542726, -0.0295075119, 0.000836926338, 0, 0, -1, 0, 0, -155.358026, -35.257, 1)
-      scale3d(var(--back), var(--back), var(--back));
-  }
-  :is(.outside, .deck) img:not(.shell) {
-    position: absolute;
-    left: 0;
-    top: 72.549%;
-    width: 100%;
-    height: auto;
-  }
-  /* Fills the lid between its edge and the inside. */
-  .plate {
-    position: absolute;
-    left: 11.8%;
-    top: calc(75.662% - 53.1cqw);
-    width: 76.4%;
-    height: 50cqw;
-    border-radius: 1.9cqw 1.9cqw 0 0;
-    background: #0b0b0d;
-    transform-origin: 50% 53.1cqw;
-    transform: translateZ(-0.85cqw);
-  }
-  .edge {
-    position: absolute;
-    left: 50%;
-    top: 75.662%;
-    height: 0.99cqw;
-    background: linear-gradient(#e4e5e8, #d6d7da 25%, #d0d1d5 60%, #cecfd3 86%, #0b0b0d 91%);
-    backface-visibility: hidden;
-  }
-  /* The edge looks down on the desk until the lid lifts. */
-  .edge::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(transparent 20%, rgb(30 31 36 / 0.3) 60%);
-  }
-  .closed .inside .shell {
-    clip-path: polygon(0 0, 100% 0, 100% 74.2%, 0 74.2%);
-  }
-  /* The recording waits under a sleeping screen. */
-  .closed .inside::after {
-    content: "";
-    position: absolute;
-    left: 12.75%;
-    top: 5.4%;
-    width: 74.5%;
-    height: 64.3%;
-    background: #020204;
-  }
-  /* The shut lid lies on the deck. Past the first few degrees the deck hides the lid's lower end. */
-  .front {
-    /* Not quite 0 here and below: Chrome draws nothing it can't see, so the picture would cost a frame in the middle of the movement. */
-    opacity: 0.002;
-    clip-path: polygon(0 72.6%, 19.8% 72.6%, 19.8% 73.9%, 80.2% 73.9%, 80.2% 72.6%, 100% 72.6%, 100% 100%, 0 100%);
-  }
-  .front .shell {
-    opacity: 0.002;
-  }
-  .closed :is(.front, .front .shell, .inside::after, .edge::after, .stage) {
-    will-change: opacity, translate;
-  }
-  .opening .lid {
-    animation: lid-open var(--time) var(--wait) var(--swing) both;
-  }
-  .opening .edge::after {
-    animation: lid-fade calc(var(--time) * 0.3) var(--wait) ease-in both;
-  }
-  .opening .front {
-    animation: lid-show 1ms calc(var(--wait) + var(--time) * 0.199) both;
-  }
-  .opening .inside::after {
-    animation: lid-fade calc(var(--time) * 0.42) calc(var(--wait) + var(--time) * 0.4) ease-in-out both;
-  }
-  .opening .front .shell {
-    animation: lid-show calc(var(--time) * 0.42) calc(var(--wait) + var(--time) * 0.4) ease-in-out both;
-  }
-  /* In a low window the shut MacBook would lie below the fold: it starts higher and sinks to its place while it opens. */
-  @media (max-height: 840px) and (min-width: 721px) {
-    .closed .stage {
-      translate: 0 -14cqw;
-    }
-    .opening .stage {
-      animation: lid-settle var(--time) var(--wait) var(--swing) both;
-    }
-  }
-  @keyframes lid-settle {
-    to {
-      translate: 0 0;
-    }
-  }
-  @keyframes lid-open {
-    from {
-      transform: rotateX(-97.506deg);
-    }
-    to {
-      transform: rotateX(2.494deg);
-    }
-  }
-  @keyframes lid-fade {
-    to {
-      opacity: 0;
-    }
-  }
-  @keyframes lid-show {
-    to {
-      opacity: 1;
-    }
-  }
-  .menubar,
-  .caps {
-    transition: opacity 0.5s 0.1s ease-out;
-  }
-  .closed .menubar,
-  .closed .caps {
-    opacity: 0;
-    transition: none;
-  }
-  .stage {
-    perspective: 1800px;
   }
   .menubar {
     z-index: 2;
@@ -329,87 +101,14 @@ const edge = [
     color: #fff;
     background: rgb(4 10 70 / 0.22);
     font: 500 0.92cqw/1 -apple-system, var(--font-body);
+    /* Up close the screen is the wallpaper of the page. */
+    opacity: calc(1 - var(--near, 0));
   }
   .menubar > span {
     display: flex;
     gap: 1.3cqw;
   }
-  /* The shortcut, as the keys on a Mac keyboard. They float over the middle of the keyboard deck. */
-  .caps {
-    position: absolute;
-    inset: 86.5% 0 auto;
-    translate: 0 -50%;
-    display: grid;
-    justify-items: center;
-    pointer-events: none;
-  }
-  .combo {
-    grid-area: 1 / 1;
-    display: flex;
-    align-items: center;
-    gap: clamp(8px, 1.2cqw, 14px);
-    visibility: hidden;
-  }
-  .combo.on {
-    visibility: visible;
-  }
-  .cap {
-    --s: clamp(58px, 9cqw, 100px);
-    position: relative;
-    width: calc(var(--s) * 1.24);
-    height: var(--s);
-    border-radius: calc(var(--s) * 0.17);
-    color: #10131f;
-    background: linear-gradient(#fff, #e9edf5);
-    box-shadow:
-      inset 0 0 0 1px #fff,
-      0 calc(var(--s) * 0.07) 0 #a7b0c4,
-      0 calc(var(--s) * 0.2) calc(var(--s) * 0.34) rgb(2 6 50 / 0.55);
-    font: 500 calc(var(--s) * 0.175) / 1 -apple-system, var(--font-body);
-    transition:
-      transform 0.16s ease-out,
-      box-shadow 0.16s ease-out;
-  }
-  .cap.wide {
-    width: calc(var(--s) * 2.7);
-  }
-  .cap.letter {
-    width: var(--s);
-  }
-  .symbol {
-    position: absolute;
-    top: 14%;
-    right: 12%;
-    font-size: calc(var(--s) * 0.24);
-  }
-  .name {
-    position: absolute;
-    bottom: 14%;
-    left: 12%;
-  }
-  .wide .name {
-    left: 0;
-    right: 0;
-    text-align: center;
-  }
-  .letter .symbol {
-    inset: 0;
-    display: grid;
-    place-items: center;
-    font-size: calc(var(--s) * 0.38);
-  }
-  .combo.hit .cap {
-    transform: translateY(calc(var(--s) * 0.06));
-    box-shadow:
-      inset 0 0 0 1px #fff,
-      0 calc(var(--s) * 0.01) 0 #a7b0c4,
-      0 calc(var(--s) * 0.08) calc(var(--s) * 0.16) rgb(2 6 50 / 0.55);
-  }
-  /* Modifier first, then the key. */
-  .combo.hit .cap:nth-child(n + 2) {
-    transition-delay: 0.14s;
-  }
-  /* The next clip fades in over the last one, which stays until it is covered. */
+  /* The next recording fades in over the last one, which stays until it is covered. */
   .screen video {
     position: absolute;
     inset: 0;
@@ -425,24 +124,37 @@ const edge = [
     transition: none;
     animation: clip-in 0.4s ease-out;
   }
+  /* 16:10 recordings on a 16:9 screen: the picture keeps its width and loses a tenth of the wallpaper, on the side where no panel is. */
+  #scene-launcher {
+    object-position: 50% 35%;
+  }
+  #scene-clipboard {
+    object-position: 50% 100%;
+  }
   @keyframes clip-in {
     from {
       opacity: 0;
     }
   }
   .tabs {
+    position: relative;
+    z-index: 3;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
-    margin-top: 28px;
+    width: min(820px, 100vw - 40px);
+    margin: 28px 50% 0;
+    translate: -50% 0;
   }
   .tabs button {
-    --p: 0;
     position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 14px;
+    gap: 12px;
+    min-width: 0;
     min-height: 60px;
     padding: 10px 16px;
     border: 0;
@@ -450,6 +162,7 @@ const edge = [
     background: transparent;
     color: #fff;
     font: 500 1.0625rem var(--font-body);
+    white-space: nowrap;
     cursor: pointer;
   }
   .tabs button:hover {
@@ -458,16 +171,54 @@ const edge = [
   .tabs button[aria-selected="true"] {
     background: rgb(255 255 255 / 0.16);
   }
-  .tabs button[aria-selected="true"]::after {
-    content: "";
+  .tabs canvas {
     position: absolute;
-    left: 18px;
-    right: 18px;
-    bottom: 0;
-    height: 2px;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+  }
+  .mini {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+  .mini > span {
+    display: grid;
+    place-items: center;
+    min-width: 32px;
+    height: 32px;
+    padding-inline: 7px;
+    border-radius: 8px;
+    color: var(--deep);
     background: #fff;
-    transform: scaleX(var(--p));
-    transform-origin: left;
+    box-shadow: 0 4px 0 #8fa3d8;
+    font: 500 0.9375rem/1 -apple-system, var(--font-body);
+    transform: translateY(-2px);
+    transition:
+      transform 0.14s ease-out,
+      box-shadow 0.14s ease-out;
+  }
+  .mini > .wide {
+    min-width: 62px;
+    font-size: 0.8125rem;
+  }
+  .tabs button[aria-selected="false"] .mini {
+    opacity: 0.72;
+  }
+  .hit [aria-selected="true"] .mini > span {
+    box-shadow: 0 0 0 #8fa3d8;
+    transform: translateY(2px);
+  }
+  /* Until the camera has its place (camera.ts), the page's own wallpaper stands in for the screen. */
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .mac {
+      will-change: transform;
+    }
+    .mac:not([style]),
+    .tabs:not([style]) {
+      visibility: hidden;
+    }
   }
   @media (max-width: 720px) {
     .menubar {
@@ -480,65 +231,75 @@ const edge = [
     }
     .tabs {
       gap: 4px;
+      width: min(100%, 100vw - 32px);
       margin-top: 16px;
     }
     .tabs button {
-      min-height: 56px;
-      padding: 12px 2px;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 72px;
+      padding: 10px 2px;
       font-size: 0.9375rem;
+    }
+    .mini > span {
+      min-width: 26px;
+      height: 26px;
+      padding-inline: 5px;
+      border-radius: 7px;
+      font-size: 0.8125rem;
+    }
+    .mini > .wide {
+      min-width: 46px;
+      font-size: 0.75rem;
     }
   }
 </style>
 
 <script>
-  import { one, recover, start as playVideo } from "../dom";
+  import { one, recover, start } from "../dom";
+  import { backOff } from "./camera";
+  import { pour } from "./water";
 
   const demo = one("#demo");
   const tabs = [...demo.querySelectorAll<HTMLButtonElement>("[role=tab]")];
   const videos = [...demo.querySelectorAll<HTMLVideoElement>(".screen video")];
-  const combos = [...demo.querySelectorAll(".combo")];
+  const waters = [...demo.querySelectorAll<HTMLCanvasElement>(".tabs canvas")];
 
-  // With reduced motion nothing plays on its own. A click on a tab plays that clip once.
+  // With reduced motion nothing plays on its own. A click on an option plays that recording once.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let current = 0;
   let visible = true;
-  let started = false;
-  let opened = reduced;
-  const body = one(".body", demo);
-  const lid = one(".lid", demo);
+  let awake = reduced;
+  let started = !reduced;
+
+  // Keys and water read the recording's own clock, so they stand still when it does.
+  const draw = () => {
+    const { currentTime: at, dataset, duration } = videos[current];
+    const opens = Number(dataset.opens);
+
+    for (const [i, water] of waters.entries()) {pour(water, started && i === current ? Math.min(1, at / (duration || 1)) : 0, at);}
+
+    demo.classList.toggle("hit", started && at > opens - 0.28 && at < opens + 0.22);
+  };
+
+  const tick = () => {
+    draw();
+
+    if (!videos[current].paused) {requestAnimationFrame(tick);}
+  };
 
   const play = () => {
-    if (started && visible) {playVideo(videos[current]);}
+    if (started && visible && awake) {start(videos[current]);}
     else {videos[current].pause();}
   };
 
-  // The bar under the tab follows the clip on every frame.
-  const progress = () => {
-    const v = videos[current];
-    tabs[current].style.setProperty("--p", String(v.currentTime / (v.duration || 1)));
-
-    if (!v.paused) {requestAnimationFrame(progress);}
-  };
-
-  let release = 0;
-
-  const press = () => {
-    clearTimeout(release);
-
-    for (const c of combos) {c.classList.remove("hit");}
-
-    void demo.offsetWidth;
-    combos[current].classList.add("hit");
-    release = window.setTimeout(() => combos[current].classList.remove("hit"), 520);
-  };
-
-  const show = (next: number, focus = false) => {
+  const show = (index: number) => {
     const last = current;
-    current = (next + tabs.length) % tabs.length;
+    current = (index + tabs.length) % tabs.length;
 
     if (last !== current) {
       videos[last].pause();
-      // Rewind the last clip once it is covered, so it is ready for its next turn.
+      // Rewind the last one once it is covered, so it is ready for its next turn.
       setTimeout(() => last !== current && (videos[last].currentTime = 0), 450);
     }
 
@@ -546,33 +307,20 @@ const edge = [
 
     for (const [i, t] of tabs.entries()) {
       videos[i].classList.toggle("on", i === current);
-      combos[i].classList.toggle("on", i === current);
       t.setAttribute("aria-selected", String(i === current));
       t.tabIndex = i === current ? 0 : -1;
-      t.style.setProperty("--p", "0");
     }
 
-    press();
-
-    if (focus) {tabs[current].focus();}
-
+    draw();
     play();
   };
 
-  const start = () => {
-    for (const v of videos) {v.preload = "auto";}
-
-    // Picked while the lid still opens: hurry up, the clip starts from the beginning once it can be seen.
-    if (opened) {started = true;}
-    else {for (const a of lid.parentElement?.getAnimations({ subtree: true }) ?? []) {a.updatePlaybackRate(2);}}
+  const choose = (index: number) => {
+    started = true;
+    show(index);
   };
 
-  for (const [i, t] of tabs.entries()) {
-    t.addEventListener("click", () => {
-      start();
-      show(i);
-    });
-  }
+  for (const [i, t] of tabs.entries()) {t.addEventListener("click", () => choose(i));}
 
   one("[role=tablist]", demo).addEventListener("keydown", (e) => {
     const step = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
@@ -580,84 +328,46 @@ const edge = [
     if (!step) {return;}
 
     e.preventDefault();
-    start();
-    show(current + step, true);
+    choose(current + step);
+    tabs[current].focus();
   });
 
-  for (const [i, v] of videos.entries()) {
-    v.addEventListener("play", () => requestAnimationFrame(progress));
-    v.addEventListener("ended", () => !reduced && show(i + 1));
+  const follow = () => requestAnimationFrame(tick);
+  const next = () => !reduced && show(current + 1);
+
+  for (const v of videos) {
+    v.addEventListener("play", follow);
+    v.addEventListener("ended", next);
   }
-
-  // The first clip waits until the lid is open.
-  if (!reduced) {
-    const mac = one(".mac", demo);
-    // Its poster is a later frame, so the screen would jump when the clip starts.
-    videos[0].removeAttribute("poster");
-
-    const open = () => {
-      if (opened) {return;}
-
-      opened = true;
-      mac.classList.remove("closed", "opening");
-      // Show the shortcut before the demo starts.
-      setTimeout(() => {
-        if (started) {return;}
-
-        start();
-        press();
-        play();
-      }, 700);
-    };
-
-    lid.addEventListener("animationend", (e) => e.target === lid && open());
-
-    // Opens once the page has loaded, so nothing else competes with the movement, and only when it can be seen.
-    // Whoever scrolls away first or starts further down sees it on the way back.
-    const watch = new IntersectionObserver(async ([e]) => {
-      if (!e.isIntersecting || (e.intersectionRatio < 0.25 && e.boundingClientRect.top < 0)) {return;}
-
-      watch.disconnect();
-      // Every part is ready to draw before anything moves. Slow connection: skip the opening instead of waiting for it.
-      const late = setTimeout(open, 3000);
-
-      try {
-        await Promise.all([...mac.querySelectorAll("img")].map((i) => i.decode()));
-      } catch {
-        open();
-      }
-
-      clearTimeout(late);
-
-      if (!opened) {mac.classList.add("opening");}
-    }, { threshold: [0, 0.1, 0.25] });
-
-    // A link to a section glides past the MacBook on load, so with one it waits until that is over.
-    const ready = () => (location.hash ? setTimeout(() => watch.observe(body), 1500) : requestAnimationFrame(() => requestAnimationFrame(() => watch.observe(body))));
-
-    if (document.readyState === "complete") {ready();}
-    else {
-      const late = setTimeout(ready, 4000);
-      addEventListener("load", () => {
-        clearTimeout(late);
-        ready();
-      }, { once: true });
-    }
-  }
-
-  if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches)
-    {addEventListener("pointermove", (e) => {
-      body.style.setProperty("--x", String((e.clientX / innerWidth) * 2 - 1));
-      body.style.setProperty("--y", String((e.clientY / innerHeight) * 2 - 1));
-    });}
 
   new IntersectionObserver((entries) => {
     visible = entries.at(-1)?.isIntersecting ?? visible;
     play();
   }).observe(demo);
 
-  if (!reduced)
-    {recover(videos, () => {
-      if (started && visible && videos[current].paused) {playVideo(videos[current]);}
-    });}
+  if (!reduced) {
+    // Its poster is a later moment. Here the empty wallpaper comes first.
+    videos[0].poster = "/media/launcher-start.jpg";
+
+    backOff((now) => {
+      awake = now;
+
+      // The other recordings load once the display is in sight.
+      if (awake) {for (const v of videos) {v.preload = "auto";}}
+
+      play();
+    });
+    recover(videos, () => {
+      if (visible && awake && videos[current].paused) {play();}
+    });
+
+    if (matchMedia("(hover: hover)").matches) {
+      const body = one(".body", demo);
+
+      addEventListener("pointermove", (e) => {
+        body.style.setProperty("--x", String((e.clientX / innerWidth) * 2 - 1));
+        body.style.setProperty("--y", String((e.clientY / innerHeight) * 2 - 1));
+      });
+    }
+  }
 </script>
