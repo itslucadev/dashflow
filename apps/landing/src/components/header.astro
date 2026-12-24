@@ -1,21 +1,45 @@
 ---
 import { Image } from "astro:assets";
 import icon from "../assets/icon.png";
+import { features } from "../data/features";
+import { main, pathOf } from "../data/links";
 import GetButton from "./get-button.astro";
+
+const here = pathOf(Astro.url);
+const current = (href: string) => (here === href ? "page" : undefined);
 ---
 
 <header class="nav">
   <div class="nav-in">
     <a class="brand" href="/"><Image src={icon} alt="" width={36} height={36} loading="eager" />Dashflow</a>
-    <nav aria-label="Main">
-      <a href="/#features">Features</a>
-      <a href="/#get">Get it</a>
-      <a href="/changelog">Changelog</a>
-      <a href="/#faq">FAQ</a>
+    <nav class="wide" aria-label="Main">
+      {/* A native disclosure: it opens without JavaScript, the script below only adds the ways to close it. */}
+      <details data-menu>
+        <summary class:list={{ here: here.startsWith("/features") }}>Features <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+        <div class="drop">
+          <ul>
+            {features.map((f) => <li><a href={`/features/${f.slug}`} aria-current={current(`/features/${f.slug}`)}><b>{f.name}</b><span>{f.line}</span></a></li>)}
+          </ul>
+          <a class="all" href="/features" aria-current={current("/features")}>All features</a>
+        </div>
+      </details>
+      {main.map(([label, href]) => <a href={href} aria-current={current(href)}>{label}</a>)}
     </nav>
     <div class="nav-cta">
-      <a class="btn outline gh" href="/account">Account</a>
+      <a class="btn outline account" href="/account">Account</a>
       <GetButton />
+      <details class="phone" data-menu>
+        <summary aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path class="a" d="M4 8.5h16" /><path class="b" d="M4 15.5h16" /></svg></summary>
+        <nav class="drop" aria-label="Main">
+          <ul>
+            {[...main, ["My account", "/account"]].map(([label, href]) => <li><a href={href} aria-current={current(href)}>{label}</a></li>)}
+          </ul>
+          <a class="all" href="/features" aria-current={current("/features")}>All features</a>
+          <ul class="sub">
+            {features.map((f) => <li><a href={`/features/${f.slug}`} aria-current={current(`/features/${f.slug}`)}>{f.name}</a></li>)}
+          </ul>
+        </nav>
+      </details>
     </div>
   </div>
 </header>
@@ -42,17 +66,104 @@ import GetButton from "./get-button.astro";
   .brand {
     justify-self: start;
   }
-  nav {
+  .wide {
     display: flex;
+    align-items: center;
     gap: 28px;
   }
-  nav a {
+  .wide > a,
+  .wide summary {
+    padding: 10px 0;
     font-weight: 500;
     text-decoration: none;
-    padding: 10px 0;
+    cursor: pointer;
   }
-  nav a:hover {
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+  }
+  .wide summary,
+  .wide > a {
+    border-radius: 8px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  summary svg {
+    transition: rotate 0.2s ease-out;
+  }
+  .wide [open] summary svg {
+    rotate: 180deg;
+  }
+  .wide > a:hover,
+  .wide summary:hover,
+  .wide .here,
+  a[aria-current] {
     color: var(--breaker);
+  }
+  .drop {
+    position: absolute;
+    z-index: 1;
+    border-radius: 28px;
+    background: #fff;
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 24px 60px -16px rgb(8 20 110 / 0.45);
+  }
+  .drop ul {
+    list-style: none;
+  }
+  .drop a {
+    display: block;
+    border-radius: 16px;
+    text-decoration: none;
+  }
+  .drop a:hover {
+    background: #eaf1ff;
+  }
+  .wide .drop {
+    top: calc(100% + 10px);
+    left: 50%;
+    width: min(660px, 100vw - 80px);
+    padding: 12px;
+    translate: -50% 0;
+  }
+  .wide .drop ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+  .wide li a {
+    padding: 11px 16px 12px;
+    line-height: 1.35;
+  }
+  .drop b {
+    display: block;
+    font-weight: 600;
+  }
+  .drop span {
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .all {
+    font-weight: 600;
+  }
+  .wide .all {
+    margin-top: 6px;
+    padding: 13px 16px;
+    background: #eaf1ff;
+  }
+  .wide .all:hover {
+    background: #dce8ff;
   }
   .nav-cta {
     display: flex;
@@ -63,20 +174,103 @@ import GetButton from "./get-button.astro";
     min-height: 44px;
     padding-inline: 20px;
   }
-  @media (max-width: 960px) {
+  .phone {
+    display: none;
+  }
+  @media (max-width: 1020px) {
     .nav-in {
       grid-template-columns: 1fr auto;
       padding-inline: 14px 8px;
     }
-    nav,
-    .gh {
+    .wide,
+    .account {
       display: none;
     }
+    .phone {
+      display: block;
+    }
+    .phone summary {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 22px;
+      background: #eaf1ff;
+      cursor: pointer;
+    }
+    .phone path {
+      transform-origin: 12px 12px;
+      transition: transform 0.2s ease-out;
+    }
+    .phone[open] .a {
+      transform: rotate(45deg) translateY(3.5px);
+    }
+    .phone[open] .b {
+      transform: rotate(-45deg) translateY(-3.5px);
+    }
+    .phone .drop {
+      inset: calc(100% + 8px) 0 auto;
+      max-height: calc(100dvh - var(--bar) - 40px);
+      padding: 12px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .phone .drop a {
+      padding: 10px 14px;
+      font-size: 1.125rem;
+      font-weight: 500;
+    }
+    .phone .drop ul {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .phone .drop .all {
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      border-radius: 0 0 16px 16px;
+      font-weight: 600;
+    }
+    .phone .drop .sub a {
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .phone .drop .sub a[aria-current] {
+      color: var(--breaker);
+    }
   }
-  @media (max-width: 360px) {
+  @media (max-width: 400px) {
     .nav-cta :global(.btn) {
       padding-inline: 14px;
-      font-size: 0.875rem;
+      font-size: 0.9375rem;
+    }
+  }
+  @media (max-width: 350px) {
+    .brand {
+      font-size: 0;
+      gap: 0;
     }
   }
 </style>
+
+<script>
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>("details[data-menu]")) {
+    // Escape closes it and gives the focus back to its button.
+    menu.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !menu.open) {return;}
+
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    });
+    // So do a click outside, a tab past its last link, and a link to a place on this page.
+    menu.addEventListener("focusout", (e) => {
+      if (e.relatedTarget instanceof Node && !menu.contains(e.relatedTarget)) {menu.open = false;}
+    });
+    menu.addEventListener("click", (e) => {
+      if (e.target instanceof Element && e.target.closest("a")) {menu.open = false;}
+    });
+    addEventListener("pointerdown", (e) => {
+      if (e.target instanceof Node && !menu.contains(e.target)) {menu.open = false;}
+    });
+  }
+</script>

@@ -1,16 +1,18 @@
 ---
 import { Image } from "astro:assets";
 import icon from "../assets/icon.png";
-import { compare, guides, help, product } from "../data/links";
+import { compare, featurePages, guides, legal, pathOf, product } from "../data/links";
+import type { Link } from "../data/links";
 
-const groups: [string, [string, string][]][] = [
+const groups: [string, Link[]][] = [
   ["Dashflow", product],
-  ["Help", help],
-  ["Guides", guides],
+  ["Features", [["All features", "/features"], ...featurePages]],
   ["Compare", compare],
+  ["Guides", guides],
+  ["Legal", legal],
 ];
 
-const here = Astro.url.pathname.replace(/(?:\.html|\/)$/u, "");
+const here = pathOf(Astro.url);
 ---
 
 <footer>
@@ -21,7 +23,7 @@ const here = Astro.url.pathname.replace(/(?:\.html|\/)$/u, "");
     </div>
     {
       groups.map(([name, links]) => (
-        <nav aria-label={name} class:list={{ two: links.length > 6 }}>
+        <nav aria-label={name}>
           <h2>{name}</h2>
           <ul>
             {links.map(([label, href]) => (
@@ -33,6 +35,7 @@ const here = Astro.url.pathname.replace(/(?:\.html|\/)$/u, "");
         </nav>
       ))
     }
+    <p class="marks">Apple, Mac, MacBook, macOS, iCloud and Studio Display are trademarks of Apple Inc. Dashflow is not affiliated with Apple.</p>
     <a class="up" href="#top">Top <span aria-hidden="true">↑</span></a>
   </div>
 </footer>
@@ -44,7 +47,7 @@ const here = Astro.url.pathname.replace(/(?:\.html|\/)$/u, "");
   }
   .wrap {
     display: grid;
-    grid-template-columns: repeat(4, auto);
+    grid-template-columns: repeat(5, auto);
     justify-content: space-between;
     gap: 48px 32px;
   }
@@ -71,13 +74,6 @@ const here = Astro.url.pathname.replace(/(?:\.html|\/)$/u, "");
   ul {
     list-style: none;
   }
-  .two ul {
-    display: grid;
-    grid-template-columns: auto auto;
-    grid-template-rows: repeat(5, auto);
-    grid-auto-flow: column;
-    column-gap: 40px;
-  }
   li a {
     display: block;
     padding: 6px 0;
@@ -88,8 +84,14 @@ const here = Astro.url.pathname.replace(/(?:\.html|\/)$/u, "");
   li a[aria-current] {
     color: var(--breaker);
   }
+  .marks {
+    grid-column: 1 / span 4;
+    align-self: center;
+    max-width: 78ch;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
   .up {
-    grid-column: 1 / -1;
     justify-self: end;
     padding: 10px 0;
     font-weight: 600;
@@ -98,18 +100,22 @@ const here = Astro.url.pathname.replace(/(?:\.html|\/)$/u, "");
   .up:hover {
     color: var(--breaker);
   }
-  @media (max-width: 1100px) {
+  @media (max-width: 1000px) {
     .wrap {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 40px 24px;
+      grid-template-columns: repeat(3, auto);
     }
-    .two {
-      grid-column: 1 / -1;
+    .marks {
+      grid-column: span 2;
     }
   }
-  @media (max-width: 480px) {
-    .two ul {
-      display: block;
+  @media (max-width: 640px) {
+    .wrap {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 40px 20px;
+    }
+    .marks,
+    .up {
+      grid-column: 1 / -1;
     }
   }
 </style>
