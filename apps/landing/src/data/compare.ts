@@ -18,7 +18,7 @@ export interface App {
   sources: [string, string][];
 }
 
-export const checked = "22 December 2026";
+export const checked = "24 December 2026";
 
 export const rows = {
   clipboard: [
@@ -89,7 +89,8 @@ export const apps: App[] = [
       launcher: false,
       minimized: true,
       open: "GPL-3.0",
-      price: "Free, Pro $9.99 once",
+      price:
+        "Free, Pro $9.99 once for the current major version, Lifetime $24.99",
       search: "Pro",
       shortcuts: "One, up to nine with Pro",
       spaces: true,
@@ -98,9 +99,9 @@ export const apps: App[] = [
       titles: "Pro",
     },
     intro:
-      "AltTab does one job, and has done it for years: it shows every window and lets you switch. Dashflow’s switcher comes from the same family, since it builds on Switchy, a fork of AltTab. Dashflow adds a launcher and a clipboard history around it.",
+      "AltTab does one job, and has done it for years: it shows every window and lets you switch. Dashflow’s switcher is based on Switchy, a fork of AltTab’s open-source code. AltTab’s developers are not involved in Dashflow. Dashflow adds a launcher and a clipboard history.",
     kind: "switcher",
-    line: "Keep the switcher you love. Gain a launcher and a clipboard.",
+    line: "A window switcher, with a launcher and a clipboard history.",
     name: "AltTab",
     pickThem: [
       "You only want a window switcher.",
@@ -112,7 +113,7 @@ export const apps: App[] = [
       "You would rather set up one app than three.",
     ],
     slug: "alttab",
-    sources: [["AltTab Pro pricing", "https://alt-tab.app/pro"], matrix],
+    sources: [["AltTab Pro pricing", "https://alt-tab.app/pricing"], matrix],
     tint: "#b7a2ff",
     view: "grid",
   },
@@ -123,11 +124,11 @@ export const apps: App[] = [
       launcher: true,
       minimized: "Not documented",
       open: false,
-      price: "Free, Pro from $8 a month",
+      price: "Free, Pro $10 a month or $96 a year",
       search: true,
       shortcuts: "One",
       spaces: "Not documented",
-      tabs: false,
+      tabs: "With extensions",
       thumbs: false,
       titles: true,
     },
@@ -155,6 +156,10 @@ export const apps: App[] = [
       [
         "Raycast manual: Clipboard History",
         "https://manual.raycast.com/clipboard-history",
+      ],
+      [
+        "Raycast Store: Google Chrome extension",
+        "https://www.raycast.com/Codely/google-chrome",
       ],
       matrix,
     ],
@@ -190,7 +195,11 @@ export const apps: App[] = [
       "You want open source, plus a launcher and a clipboard history.",
     ],
     slug: "contexts",
-    sources: [["Contexts website", "https://contexts.co/"], matrix],
+    sources: [
+      ["Contexts website", "https://contexts.co/"],
+      ["AltTab’s comparison with Contexts", "https://alt-tab.app/vs/contexts"],
+      matrix,
+    ],
     tint: "#ffc04d",
     view: "list",
   },
@@ -206,7 +215,7 @@ export const apps: App[] = [
       shortcuts: "As many as you like",
       spaces: true,
       tabs: true,
-      thumbs: "Small previews",
+      thumbs: "Small previews, larger for the selected window",
       titles: true,
     },
     intro:
@@ -224,27 +233,31 @@ export const apps: App[] = [
       "You want open source, plus a launcher and a clipboard history.",
     ],
     slug: "witch",
-    sources: [["Witch website", "https://manytricks.com/witch/"], matrix],
+    sources: [
+      ["Witch website", "https://manytricks.com/witch/"],
+      ["AltTab’s comparison with Witch", "https://alt-tab.app/vs/witch"],
+      matrix,
+    ],
     tint: "#6fdc9a",
     view: "rows",
   },
   {
     cells: {
-      clipboard: "Spotlight, for a limited time",
+      clipboard: "Spotlight, up to 7 days",
       icons: "With Command-Tab",
       launcher: "Spotlight",
       minimized: false,
       open: false,
       price: "Included with macOS",
       search: false,
-      shortcuts: "Fixed set",
+      shortcuts: "Some can be changed",
       spaces: "One Space at a time",
       tabs: false,
       thumbs: "In Mission Control",
       titles: false,
     },
     intro:
-      "macOS splits switching into parts. Command-Tab switches apps, Command-` switches windows of one app, and Mission Control spreads the windows of a Space out for the mouse. Dashflow puts every window behind one shortcut.",
+      "macOS splits switching into parts. Command-Tab switches apps, Command-` switches windows of one app, Control-Down shows all windows of that app, and Mission Control spreads the windows of a Space out. Dashflow puts every window behind one shortcut.",
     kind: "switcher",
     line: "No more hunting for the window you just had.",
     name: "Mission Control",
@@ -264,6 +277,10 @@ export const apps: App[] = [
         "Apple: Mac keyboard shortcuts",
         "https://support.apple.com/en-us/102650",
       ],
+      [
+        "Apple: Spotlight settings",
+        "https://support.apple.com/guide/mac-help/spotlight-settings-on-mac-mchl54d95e8a/mac",
+      ],
       matrix,
     ],
     tint: "#ff9f5f",
@@ -276,9 +293,9 @@ export const apps: App[] = [
       launcher: false,
       minimized: "Not documented",
       open: false,
-      price: "$4.99 a month or $34.99 a year",
+      price: "$4.99 a month, $34.99 a year or $89.99 once",
       search: true,
-      shortcuts: "One",
+      shortcuts: "Your own hotkeys",
       spaces: true,
       tabs: true,
       thumbs: false,
@@ -309,20 +326,20 @@ export const apps: App[] = [
   {
     cells: {
       clipboard: false,
-      icons: false,
+      icons: "Not documented",
       launcher: false,
       minimized: false,
       open: false,
       price: "Free",
-      search: false,
-      shortcuts: "One",
-      spaces: false,
+      search: "Not documented",
+      shortcuts: "Not documented",
+      spaces: "Not documented",
       tabs: false,
       thumbs: true,
-      titles: false,
+      titles: "Not documented",
     },
     intro:
-      "HyperSwitch is a small, free thumbnail switcher that is still offered as a beta. According to AltTab’s comparison, its last release came out in early 2024. Dashflow covers the same idea and adds search, minimized windows and other views.",
+      "HyperSwitch is a small, free thumbnail switcher that is still offered as a beta. According to AltTab’s comparison, its last release came out in early 2024. Dashflow covers the same idea, with search, minimized windows and other views.",
     kind: "switcher",
     line: "The same quick glance, with room to grow.",
     name: "HyperSwitch",
@@ -332,7 +349,7 @@ export const apps: App[] = [
     ],
     pickUs: [
       "You need minimized windows in the switcher.",
-      "You want an app that is still being worked on.",
+      "You want search and other views as well.",
     ],
     slug: "hyperswitch",
     sources: [
@@ -358,7 +375,7 @@ export const apps: App[] = [
       sync: true,
     },
     intro:
-      "Paste is a polished clipboard manager for Mac, iPhone and iPad, with shared boards for teams. Dashflow’s clipboard opens as a similar shelf of cards, but stays on the Mac and comes with a launcher and a window switcher.",
+      "Paste is a polished clipboard manager for Mac, iPhone and iPad, with shared boards for teams. Dashflow keeps your clips on your Macs and adds a launcher and a window switcher.",
     kind: "clipboard",
     line: "Great clips deserve a whole toolbox.",
     name: "Paste",
@@ -382,12 +399,12 @@ export const apps: App[] = [
   },
   {
     cells: {
-      boards: false,
-      keep: "Not documented",
+      boards: "Pins, no boards",
+      keep: "By number, 200 clips by default",
       launcher: false,
       open: "MIT",
       phone: false,
-      price: "Free",
+      price: "Free, $9.99 in the App Store",
       search: true,
       switcher: false,
       sync: false,
@@ -395,7 +412,7 @@ export const apps: App[] = [
     intro:
       "Maccy is a small, fast list of what you copied, and it is deliberately nothing more. Dashflow shows clips as cards, sorts them onto boards and can sync them between your Macs.",
     kind: "clipboard",
-    line: "Some things you copy deserve a picture.",
+    line: "Your clips as cards, sorted onto boards.",
     name: "Maccy",
     pickThem: [
       "You want the lightest tool that does the job.",
@@ -403,7 +420,7 @@ export const apps: App[] = [
       "You want something you can install today.",
     ],
     pickUs: [
-      "You copy images, colors and files and want to see them.",
+      "You prefer large cards to a compact list.",
       "You reuse clips and want them on boards.",
       "You also want a launcher and a window switcher.",
     ],
@@ -411,6 +428,10 @@ export const apps: App[] = [
     sources: [
       ["Maccy website", "https://maccy.app/"],
       ["Maccy on GitHub", "https://github.com/p0deje/Maccy"],
+      [
+        "Maccy in the App Store",
+        "https://apps.apple.com/us/app/maccy/id1527619437",
+      ],
     ],
     tint: "#c9e64f",
     view: "menu",

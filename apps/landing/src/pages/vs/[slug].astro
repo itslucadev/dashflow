@@ -58,7 +58,10 @@ const mine = extras.find((e) => e.name === own) ?? extras[0];
       <p>{app.intro}</p>
     </section>
 
-    <div class="wrap"><CompareTable kind={own} apps={[app]} /></div>
+    <div class="wrap">
+      <CompareTable kind={own} apps={[app]} />
+      <p class="asof">{app.name} as of {checked}. Dashflow as planned for its first release.</p>
+    </div>
 
     <section class="wrap picks">
       <div class="pick them">
@@ -89,8 +92,9 @@ const mine = extras.find((e) => e.name === own) ?? extras[0];
     <section class="wrap sources">
       <h2>Where this comes from</h2>
       <p>
-        Dashflow is our app, and it is not released yet. We checked the other column on {checked} against the pages below. Prices are in US dollars and can change.
+        Dashflow is our app, and it is not released yet. We checked the other column on {checked} against the pages below. Prices are in US dollars, without temporary discounts, and can change.{own === "switcher" && " Where a maker’s own pages don’t cover something, we rely on AltTab’s comparisons. AltTab competes with the other apps, and with us."}
       </p>
+      <p>Product names belong to their owners. We are not affiliated with them, and they have not reviewed this page.</p>
       <ul>{app.sources.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
     </section>
   </main>
@@ -153,6 +157,11 @@ const mine = extras.find((e) => e.name === own) ?? extras[0];
   .story p {
     font-size: clamp(1.1875rem, 1.8vw, 1.4375rem);
     line-height: 1.5;
+  }
+  .asof {
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 0.9375rem;
   }
   .picks {
     display: grid;
@@ -231,6 +240,9 @@ const mine = extras.find((e) => e.name === own) ?? extras[0];
   }
   .sources :is(p, ul) {
     max-width: 68ch;
+  }
+  .sources p + p {
+    margin-top: 10px;
   }
   .sources ul {
     margin-top: 14px;

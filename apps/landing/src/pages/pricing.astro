@@ -11,7 +11,7 @@ import { site } from "../site";
 const { price } = site;
 ---
 
-<Base title="Pricing - Dashflow" description={`Dashflow is free. Pro costs ${price.yearly} a year after a 14-day trial, or ${price.lifetime} once. Compare all plans.`}>
+<Base title="Pricing - Dashflow" description={`Dashflow is free. Pro costs ${price.yearly} a year after a 14-day trial and renews until you cancel, or ${price.lifetime} once. Compare all plans.`}>
   <Header />
   <main id="main">
     <Pricing page />
@@ -25,12 +25,13 @@ const { price } = site;
       <div class="refund" id="refund">
         <h2>30 days to change your mind</h2>
         <p>Write to <Contact subject="Refund" /> within 30 days of your first payment and you get your money back, for Pro and Lifetime. You don’t need a reason.</p>
-        <p>Pro ends with the refund. Later renewals are refunded as goodwill only. The <a href="/terms">terms</a> have the details, and your legal rights stay as they are.</p>
+        <!-- PROPOSAL: leaving with one month's notice after the first year. Luca and the lawyer have to confirm it. -->
+        <p>Pro ends with the refund. After the first paid year, you can also leave with one month’s notice and get back the money for the unused time. The <a href="/terms">terms</a> have the details, and your legal rights stay as they are.</p>
       </div>
       <div class="students" id="students">
         <h2>30% off for students and educators</h2>
-        <p>The discount covers your first year of the annual plan. After that, Pro renews at {price.yearly} a year.</p>
-        <p>To claim it, write to <Contact subject="Education discount" /> before you buy, from your school or university address. If you don’t have one, attach something current that shows you study or teach there. You can black out everything but your name, the school and the date.</p>
+        <p>If you study or teach, your first year of Dashflow Pro costs 30% less than {price.yearly}. After that, it renews at {price.yearly} a year until you cancel.</p>
+        <p>Before you buy, write to <Contact subject="Education discount" /> from your school or university address, and we’ll send you a code that works once. No such address? Tell us, and we’ll find another way. Please don’t send ID cards.</p>
       </div>
     </section>
 

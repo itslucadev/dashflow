@@ -24,14 +24,13 @@ const jobs = [
           <h1>Your license, in your hands</h1>
           <ul>{jobs.map(([name, text]) => <li><b>{name}</b>{text}</li>)}</ul>
         </div>
-        <form action={site.portal.url} method="get">
+        <div class="card">
           <h2>Sign in</h2>
-          <p>Use the email you bought Dashflow with. Polar, who handles our payments, sends you a 6-digit code. There is no password.</p>
-          <label for="email">Email</label>
-          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required />
-          <button class="btn solid" type="submit">Continue to Polar</button>
+          <p>Our reseller Polar runs the customer portal. Enter the email you bought Dashflow with there, and Polar sends you a 6-digit code. There is no password.</p>
+          <a class="btn solid" href={site.portal.url}>Open the customer portal</a>
           {site.portal.test && <p class="test">Dashflow isn’t on sale yet. This opens Polar’s test area, where no real purchases exist.</p>}
-        </form>
+          <p>You don’t need to sign in to <a href="/cancel">cancel a contract</a> or <a href="/withdraw">withdraw from a contract</a>.</p>
+        </div>
       </div>
     </section>
     <section class="wrap free">
@@ -86,7 +85,7 @@ const jobs = [
     font-weight: 600;
     font-size: 1.125rem;
   }
-  form {
+  .card {
     display: grid;
     padding: clamp(28px, 3vw, 40px);
     border-radius: 32px;
@@ -94,38 +93,21 @@ const jobs = [
     background: #fff;
     box-shadow: 0 40px 80px -20px rgb(2 6 50 / 0.6);
   }
-  form h2 {
+  .card h2 {
     font-size: 2rem;
   }
-  form p {
+  .card p {
     margin-top: 12px;
     color: var(--muted);
   }
-  label {
-    margin-top: 24px;
-    font-weight: 600;
-  }
-  input {
-    min-height: 52px;
-    margin-top: 8px;
-    padding: 0 16px;
-    border: 1.5px solid #7f8bbd;
-    border-radius: 14px;
-    color: var(--ink);
-    background: #fff;
-    font: 400 1.0625rem var(--font-body);
-  }
-  form :focus-visible {
+  .card :focus-visible {
     outline-color: var(--breaker);
   }
-  button {
+  .card .btn {
     min-height: 52px;
-    margin-top: 14px;
-    border: 0;
-    font: 600 1.0625rem var(--font-body);
-    cursor: pointer;
+    margin-top: 24px;
   }
-  .test {
+  .card .test {
     padding: 12px 16px;
     border-radius: 14px;
     color: #4d3200;

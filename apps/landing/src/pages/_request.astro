@@ -1,0 +1,128 @@
+---
+// /cancel and /withdraw. The law wants these pages free of advertising, so they have no menu and no Get button.
+import { Image } from "astro:assets";
+import icon from "../assets/icon.png";
+import Contact from "../components/contact.astro";
+import Footer from "../components/footer.astro";
+import Base from "../layouts/base.astro";
+import { site } from "../site";
+
+interface Copy {
+  /** The email people send, ready to fill in. */
+  body: string;
+  button: string;
+  copyUs: string;
+  how: string;
+  howTitle: string;
+  lang: "de" | "en";
+  /** What to do when no answer comes. Our address follows. */
+  missing: string;
+  notes: string[];
+  notesTitle: string;
+  notOnSale: string;
+  portal?: { button: string; text: string; title: string };
+  subject: string;
+  title: string;
+}
+
+interface Props {
+  copies: Copy[];
+  description: string;
+  title: string;
+}
+
+const { copies, description, title } = Astro.props;
+const seller = "support@polar.sh";
+const mail = ({ body, subject }: Copy) => `mailto:${seller}?${site.contact ? `cc=${encodeURIComponent(site.contact)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replaceAll("\n", "\r\n"))}`;
+---
+
+<Base title={`${title} - Dashflow`} description={description}>
+  <header class="wrap"><a class="brand" href="/"><Image src={icon} alt="" width={36} height={36} loading="eager" />Dashflow</a></header>
+  <main id="main" class="wrap">
+    {
+      copies.map((copy, i) => {
+        const Title = i === 0 ? "h1" : "h2";
+
+        return (
+          <section lang={copy.lang}>
+            <Title class="title">{copy.title}</Title>
+            {site.checkout.test && <p class="test">{copy.notOnSale}</p>}
+            <h3>{copy.howTitle}</h3>
+            <p>{copy.how}</p>
+            <pre>{copy.body}</pre>
+            <a class="btn solid" href={mail(copy)}>{copy.button}</a>
+            <p>{copy.copyUs} <Contact subject={copy.subject} />. {copy.missing}</p>
+            {copy.portal && (
+              <>
+                <h3>{copy.portal.title}</h3>
+                <p>{copy.portal.text}</p>
+                <a class="btn outline" href={site.portal.url}>{copy.portal.button}</a>
+              </>
+            )}
+            <h3>{copy.notesTitle}</h3>
+            <ul>{copy.notes.map((note) => <li>{note}</li>)}</ul>
+          </section>
+        );
+      })
+    }
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  header {
+    padding-top: 28px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 72px clamp(32px, 6vw, 88px);
+    padding-block: clamp(40px, 5vw, 72px) clamp(72px, 9vw, 120px);
+  }
+  .title {
+    font-size: clamp(2.25rem, 4.2vw, 3.25rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+  h3 {
+    margin-top: 40px;
+  }
+  section > p,
+  ul {
+    margin-top: 12px;
+  }
+  section > .test {
+    margin-top: 24px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    color: #4d3200;
+    background: #ffe9bf;
+    line-height: 1.45;
+  }
+  pre {
+    margin: 18px 0;
+    padding: 20px 22px;
+    border-radius: 20px;
+    background: #e3ecff;
+    font: 400 1rem/1.7 var(--font-body);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .outline {
+    margin-top: 18px;
+  }
+  .outline:hover {
+    background: #dfe9ff;
+  }
+  ul {
+    padding-left: 1.3em;
+  }
+  li + li {
+    margin-top: 8px;
+  }
+  @media (max-width: 860px) {
+    main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

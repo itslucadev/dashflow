@@ -29,7 +29,7 @@ const plans = [
     cost: price.yearly,
     id: "pro",
     name: "Pro",
-    note: `You need a payment method to start. After 14 days it becomes ${price.yearly} a year, unless you cancel before.`,
+    note: `14 days free, then ${price.yearly} a year. It renews every year until you cancel, online at any time. You need a payment method to start. 30-day refund on your first payment.`,
     per: "a year",
     points: ["Everything in Free", "Clipboard history for up to a year", "Your own boards", "Search inside images and PDFs", "iCloud sync between your Macs", "Keystrokes on screen", "Up to three Macs"],
     test: checkout.test,
@@ -39,9 +39,9 @@ const plans = [
     cost: price.lifetime,
     id: "lifetime",
     name: "Pro Lifetime",
-    note: "Pay one time. No trial, nothing to renew.",
+    note: "Pay one time. No trial, nothing to renew. 30-day refund.",
     per: "once",
-    points: ["Everything in Pro", "Every future version", "Stays unlocked offline, without a limit", "Up to three Macs"],
+    points: ["Everything in Pro", "Every version of Dashflow we release", "Stays unlocked offline, without a limit", "Up to three Macs"],
     test: checkout.test,
   },
   {
@@ -49,7 +49,7 @@ const plans = [
     cost: price.team,
     id: "team",
     name: "Team",
-    note: checkout.team ? `From ${site.teamMinimum} people, billed yearly.` : `From ${site.teamMinimum} people, billed yearly. Not open yet, so the price may still change.`,
+    note: `From ${site.teamMinimum} people. Renews every year until you cancel.${checkout.team ? "" : " Not open yet, so the price may still change."}`,
     per: "per person a year",
     points: ["Everything in Pro for each person", "One payment and one invoice", "A License Key per person, for up to three Macs each", "Pass a seat on when someone leaves"],
     test: checkout.test && checkout.team !== null,
@@ -86,8 +86,9 @@ const plans = [
       }
     </ul>
     <div class="ship">
-      <p>Prices are in US dollars and include tax, except in the US, Canada and India, where the checkout adds it. Polar sells the licenses and handles the payment. {!page && <a href="/pricing">Compare all plans</a>}</p>
-      <p>Rather build it yourself? The full code is on GitHub under AGPL-3.0, with everything unlocked. <a href={site.github}>Open on GitHub</a></p>
+      <p>Prices are in US dollars. They include VAT, except in the USA, Canada and India, where the checkout adds tax. Polar, our reseller, sells the License Keys. You can pay with <mark>[PAYMENT METHODS]</mark>. {!page && <a href="/pricing">Compare all plans</a>}</p>
+      <p>You need a Mac with Apple silicon and macOS 26 or later. The <a href="/terms">terms</a> apply. You can <a href="/cancel">cancel</a> or <a href="/withdraw">withdraw</a> without signing in.</p>
+      <p>Rather build it yourself? The full code is on GitHub under open-source licenses, with everything unlocked. <a href={site.github}>Open on GitHub</a></p>
     </div>
   </div>
 </section>
@@ -221,14 +222,21 @@ const plans = [
   }
   .ship {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px 48px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 40px;
     margin-top: 32px;
   }
   .ship p {
     max-width: 56ch;
   }
   .ship a {
+    font-weight: 600;
+  }
+  .ship mark {
+    padding: 1px 6px;
+    border-radius: 6px;
+    color: #4d3200;
+    background: #fff6e0;
     font-weight: 600;
   }
   @media (max-width: 1100px) {

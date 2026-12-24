@@ -1,0 +1,49 @@
+---
+import Request from "./_request.astro";
+---
+
+<!-- PROPOSAL: leaving with one month's notice after the first year. Luca and the lawyer have to confirm it. -->
+<Request
+  title="Cancel a contract"
+  description="Cancel Dashflow Pro by email, without signing in, or in Polar’s customer portal. Verträge hier kündigen."
+  copies={[
+    {
+      body: "I cancel this contract.\n\nName: \nEmail I bought it with: \nContract: Dashflow Pro\nOrder number, if you have it: \nType: normal cancellation (or: for cause, because ...)\nEnd: as soon as possible (or: on this date ...)\nSend the confirmation to: ",
+      button: "Write this email",
+      copyUs: "Please send us a copy at",
+      how: "Send this to support@polar.sh. Polar sells the License Keys and is your contract partner. The button opens the email in your mail app, and you can also copy the text.",
+      howTitle: "By email, without signing in",
+      lang: "en",
+      missing: "This page can’t confirm your cancellation by itself. Keep the email you sent, and write to us if no confirmation arrives.",
+      notOnSale: "Dashflow isn’t on sale yet, so there is no contract to cancel. This is how it will work.",
+      notes: [
+        "In the trial or the first paid year, Pro stays active until the end of that period. Then it stops, and you pay nothing more.",
+        "After the first paid year, you can also leave with one month’s notice and get back the money for the unused time. Write that in the email.",
+        "Lifetime doesn’t renew, so you don’t need to cancel it.",
+      ],
+      notesTitle: "What happens then",
+      portal: { button: "Open the portal", text: "Enter the email you bought Dashflow with. Polar sends you a 6-digit code. You can cancel your subscription there at any time.", title: "In Polar’s customer portal" },
+      subject: "Cancellation of my Dashflow contract",
+      title: "Cancel a contract",
+    },
+    {
+      body: "Ich kündige diesen Vertrag.\n\nName: \nE-Mail-Adresse beim Kauf: \nVertrag: Dashflow Pro\nBestellnummer, falls vorhanden: \nArt: ordentliche Kündigung (oder: außerordentlich, weil ...)\nEnde: so früh wie möglich (oder: zu diesem Datum ...)\nBestätigung bitte an: ",
+      button: "Diese E-Mail schreiben",
+      copyUs: "Bitte schick uns eine Kopie an",
+      how: "Schick das an support@polar.sh. Polar verkauft die License Keys und ist dein Vertragspartner. Der Knopf öffnet die E-Mail in deinem Mailprogramm. Du kannst den Text auch kopieren.",
+      howTitle: "Per E-Mail, ohne Anmeldung",
+      lang: "de",
+      missing: "Diese Seite kann deine Kündigung nicht selbst bestätigen. Heb die gesendete E-Mail auf und schreib uns, wenn keine Bestätigung kommt.",
+      notOnSale: "Dashflow wird noch nicht verkauft. Es gibt also noch keinen Vertrag, den du kündigen kannst. So wird es ablaufen.",
+      notes: [
+        "In der Testphase und im ersten bezahlten Jahr bleibt Pro bis zum Ende dieser Zeit aktiv. Danach endet es, und du zahlst nichts mehr.",
+        "Nach dem ersten bezahlten Jahr kannst du auch mit einem Monat Frist kündigen. Das Geld für die restliche Zeit bekommst du zurück. Schreib das in die E-Mail.",
+        "Lifetime verlängert sich nicht. Du musst es nicht kündigen.",
+      ],
+      notesTitle: "Was dann passiert",
+      portal: { button: "Kundenportal öffnen", text: "Gib die E-Mail-Adresse ein, mit der du Dashflow gekauft hast. Polar schickt dir einen Code mit 6 Ziffern. Dort kannst du dein Abo jederzeit kündigen.", title: "Im Kundenportal von Polar" },
+      subject: "Kündigung meines Dashflow-Vertrags",
+      title: "Verträge hier kündigen",
+    },
+  ]}
+/>

@@ -11,16 +11,18 @@ lead: Copy something new, and the last thing you copied is gone. Since macOS 26,
 2. Press <kbd>⌘</kbd> <kbd>4</kbd> to see what you copied.
 3. Choose an entry to use it again.
 
-The first time, Spotlight asks whether you want to turn the history on. It is meant for the last hours or days: older entries are removed automatically.
+The first time, Spotlight may ask whether to allow results from the clipboard. In the Spotlight settings, you choose whether it shows the last 30 minutes, 8 hours or 7 days.
+
+Checked against [Apple's Spotlight guide](https://support.apple.com/guide/mac-help/spotlight-settings-on-mac-mchl54d95e8a/mac) on 24 December 2026.
 
 ## With a clipboard manager
 
-A separate app is worth it if you want to find something from last week, or if you paste the same things again and again. Dashflow opens its history with <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>V</kbd>:
+A separate app is worth it if you want to find something from last week, or if you paste the same things again and again. Dashflow opens its history with <span style="white-space: nowrap"><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>V</kbd>:</span>
 
 - Text, links, code, images and files each get their own card.
-- Search also finds text inside images and PDFs.
 - Boards keep clips you reuse, and those never expire.
-- You choose how long the rest stays, from one day to one year.
+- The free version shows the last 24 hours. With Pro, you choose how long clips stay, from one day to one year.
+- With Pro, search also finds text inside images and PDFs.
 
 ![Dashflow's clipboard history with cards for text, a link, code and an image](/media/clipboard-guide.jpg)
 
@@ -32,6 +34,6 @@ A clipboard history sees passwords and private messages too. Look for these befo
 - **Storage.** Find out whether the history stays on your Mac or goes to a server.
 - **Expiry.** Old entries should disappear without your help.
 
-Dashflow keeps the history on your Mac. Syncing through your own iCloud is off until you turn it on.
+Dashflow keeps the history on your Mac. It loads previews of links from their websites, which you can turn off. Syncing through your own iCloud is off until you turn it on.
 
 Dashflow isn't released yet. See how it compares with [Paste](/vs/paste) and [Maccy](/vs/maccy).

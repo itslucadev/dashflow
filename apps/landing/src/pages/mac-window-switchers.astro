@@ -10,16 +10,18 @@ import Page from "../layouts/page.astro";
   lead="macOS switches between apps. To switch between windows, you need one of the tools below. They differ mainly in what they show you: pictures, names or tabs."
 >
   <CompareTable kind="switcher" apps={apps.filter((a) => a.kind === "switcher")} />
+  <p style="margin-top: 14px">Other apps as of {checked}. Dashflow as planned for its first release.</p>
   <h2>Which one fits you</h2>
   <ul>
     <li><strong>One window per app:</strong> what macOS has built in is enough. See <a href="/cmd-tab-doesnt-switch-windows">what Command-Tab can and can’t do</a>.</li>
-    <li><strong>Only a switcher, with thumbnails:</strong> <a href="/vs/alttab">AltTab</a>. It is free, open source and mature.</li>
+    <li><strong>Only a switcher, with thumbnails:</strong> <a href="/vs/alttab">AltTab</a>. Its core is free and open source, with a paid Pro version.</li>
     <li><strong>Windows by name:</strong> <a href="/vs/contexts">Contexts</a>, or <a href="/vs/raycast">Raycast</a> if it is already your launcher.</li>
     <li><strong>Tabs as well as windows:</strong> <a href="/vs/tabtab">TabTab</a> or <a href="/vs/witch">Witch</a>.</li>
     <li><strong>Switcher, launcher and clipboard history together:</strong> Dashflow.</li>
   </ul>
   <h2>Why most of them ask for permissions</h2>
-  <p>To bring another app’s window forward, a switcher needs Accessibility access. To show a picture of that window, it also needs Screen Recording. Switchers that only list names can do without the second one.</p>
+  <p>To bring another app’s window forward, a switcher needs Accessibility access, which newer versions of macOS list as “System & App Protection Override”. To show a picture of that window, it also needs Screen Recording. Switchers that only list names can do without the second one.</p>
   <h2>Where this comes from</h2>
-  <p>Dashflow is our app, and it is not released yet. We checked the other columns on {checked} against each app’s website and <a href="https://alt-tab.app/mac-window-switchers">AltTab’s own comparison</a>. Each comparison page lists its sources.</p>
+  <p>Dashflow is our app, and it is not released yet. We checked the other columns on {checked} against each app’s website and <a href="https://alt-tab.app/mac-window-switchers">AltTab’s own comparison</a>. AltTab competes with the other apps, and with us. Prices are in US dollars, without temporary discounts, and can change. Each comparison page lists its sources.</p>
+  <p>Product names belong to their owners. We are not affiliated with them.</p>
 </Page>
