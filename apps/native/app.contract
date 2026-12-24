@@ -3464,7 +3464,7 @@ component Dashflow
                       text item.subtitle font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                 if toolResults.entries.length == 0
                   column padding=round(28 * ui) gap=round(10 * ui) align-items="center"
-                    text (mode == "notes" and toolQuery == "" ? "No notes yet" : "No toolResults") font-size=round(15 * ui) color="-exact-secondary-label"
+                    text (mode == "notes" ? (toolQuery == "" ? "No notes yet" : "No notes found") : mode == "files" ? (toolResults.notice.startsWith("Indexing") ? "Indexing files…" : "No files found") : "No results") font-size=round(15 * ui) color="-exact-secondary-label"
                     if mode == "notes"
                       button press=newNote
                         text "Create Note"
