@@ -16,8 +16,7 @@ Use the `jira` CLI (jira-cli). Always pass `-p DASH`: the CLI's default project 
 - **Assign**: `jira issue assign <key> "$(jira me)"`; `x` instead of the name unassigns.
 - **State**: `jira issue move <key> "In Progress"`. States: Backlog, Selected for Development, In Progress, Done.
 - **Close**: comment with the reason, then move to Done. For a rejected issue also add the `wontfix` label.
-- **Blocking**: `jira issue link <blocker> <blocked> Blocks`. A ticket is unblocked when every blocker is Done. Its blockers and their states:
-  `jira issue view <key> --raw | jq -r '.fields.issuelinks[] | select(.type.inward == "is blocked by" and .inwardIssue) | "\(.inwardIssue.key) \(.inwardIssue.fields.status.name)"'`
+- **Blocking**: `jira issue link <blocker> <blocked> Blocks`. A ticket is unblocked when every blocker is Done. Its blockers and their states: `jira issue view <key> --raw | jq -r '.fields.issuelinks[] | select(.type.inward == "is blocked by" and .inwardIssue) | "\(.inwardIssue.key) \(.inwardIssue.fields.status.name)"'`
 
 ## Pull requests as a triage surface
 
@@ -37,7 +36,6 @@ Used by `/wayfinder`. The **map** is an Epic with **child** Tasks as tickets.
 
 - **Map**: an Epic labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body.
 - **Child ticket**: a Task with `-P <map>`, labelled `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`).
-- **Frontier**: list the map's open, unassigned children, then drop any with an open blocker (see **Blocking**); first by key wins.
-  `jira issue list -p DASH -q "parent = <map> AND statusCategory != Done AND assignee IS EMPTY" --plain --columns key,status,summary`
+- **Frontier**: list the map's open, unassigned children, then drop any with an open blocker (see **Blocking**); first by key wins. `jira issue list -p DASH -q "parent = <map> AND statusCategory != Done AND assignee IS EMPTY" --plain --columns key,status,summary`
 - **Claim**: assign the ticket to yourself, the session's first write.
 - **Resolve**: comment with the answer, move to Done, then append a context pointer (gist + link) to the map's Decisions-so-far.

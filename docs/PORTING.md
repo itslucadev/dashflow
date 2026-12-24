@@ -62,8 +62,6 @@ See `THIRD_PARTY_NOTICES.md`. The app's license is AGPL-3.0-or-later. Record exa
 
 Every implemented journey needs an E2E artifact and repeat instructions. A compiler pass alone is not an E2E result. No simulated catalog or fake window list in the shipping path.
 
-The original Better T Stack scaffold is retained for now as an unused earlier scaffold. The native app does not require its server, authentication, database or payments runtime.
-
 ## Switchy and Clippy port status
 
 Implemented on 2026-11-17 in seven waves; plan and per-wave reports in `captures/parity/2026-11-17-switchy-clippy-port/`. Every item below passed `bun run check` and `bun exact.mjs mac` only. None is runtime-verified yet, and no comparison video exists; the reference apps must not be deleted before that pass.
