@@ -1,0 +1,87 @@
+---
+// A recording on a Mac's screen. Fills the width it is given; `show` cuts it to its upper or lower part, so the
+// panel around it (overflow: hidden) can be the edge it disappears behind.
+import { Image } from "astro:assets";
+import type { ComponentProps } from "astro/types";
+import macbook from "../assets/macbook.webp";
+import Clip from "./clip.astro";
+import StudioDisplay from "./studio-display.astro";
+
+interface Props {
+  clip: ComponentProps<typeof Clip>;
+  kind?: "macbook" | "display";
+  /** Which part stays visible. How much of the height: `--show`, 0 to 1, set by the page. */
+  show?: "all" | "top" | "bottom";
+  loading?: "lazy" | "eager";
+}
+
+const { clip, kind = "macbook", show = "all", loading = "lazy" } = Astro.props;
+---
+
+<div class:list={["device", kind, show]}>
+  <div class="body">
+    <div class="screen"><Clip {...clip} loading={loading} /></div>
+    {kind === "display" ? <StudioDisplay class="shell" /> : <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 860px) 190vw, 1300px" loading={loading} />}
+  </div>
+</div>
+
+<style>
+  .device {
+    --tall: calc(976 / 1340);
+    position: relative;
+    aspect-ratio: 1 / calc(var(--tall) * var(--show, 1));
+  }
+  .device.display {
+    --tall: calc(1010 / 1246);
+  }
+  .device.all {
+    --show: 1;
+  }
+  .body {
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 1 / var(--tall);
+  }
+  .bottom .body {
+    inset: auto 0 0;
+  }
+  /* The shadow the MacBook throws on the desk. */
+  .macbook .body::before {
+    content: "";
+    position: absolute;
+    inset: 90% 3% -1%;
+    border-radius: 50%;
+    background: rgb(8 20 110 / 0.5);
+    filter: blur(24px);
+  }
+  .screen {
+    position: absolute;
+    left: 12.91%;
+    top: 5.63%;
+    width: 74.18%;
+    height: 63.84%;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--deep);
+  }
+  .display .screen {
+    left: 2.1%;
+    top: 2.6%;
+    width: 95.8%;
+    height: 66.5%;
+  }
+  .screen :global(.clip) {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .body :global(.shell) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    overflow: visible;
+    pointer-events: none;
+  }
+</style>

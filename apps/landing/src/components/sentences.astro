@@ -1,0 +1,17 @@
+---
+// A headline of short sentences that breaks between them first.
+interface Props {
+  text: string;
+}
+
+const parts = Astro.props.text.split(/(?<=[.?]) /u);
+---
+
+{parts.map((part, i) => <>{i > 0 && " "}<span>{part}</span></>)}
+
+<style>
+  span {
+    display: inline-block;
+    text-wrap: balance;
+  }
+</style>

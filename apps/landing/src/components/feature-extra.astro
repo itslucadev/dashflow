@@ -1,0 +1,218 @@
+---
+// The section only one feature page has: a second recording, a row of keys, words, two lists or a file.
+import { tones } from "../data/features";
+import type { Extra, Tone } from "../data/features";
+import Clip from "./clip.astro";
+
+interface Props {
+  extra: Extra;
+  tone: Tone;
+}
+
+const { extra, tone } = Astro.props;
+---
+
+<section class={`wrap extra ${extra.kind}`} style={`--tone:${tones[tone === "deep" ? "sky" : tone]}`}>
+  <div class="say">
+    <h2>{extra.title}{extra.kind === "recording" && extra.pro && <span class="pro">Pro</span>}</h2>
+    {extra.text && <p>{extra.text}</p>}
+  </div>
+  {extra.kind === "recording" && <div class="film"><Clip {...extra.clip} /></div>}
+  {extra.kind === "keys" && <ul class="caps">{extra.keys.map(([key, does]) => <li><span class="cap">{key}</span>{does}</li>)}</ul>}
+  {extra.kind === "words" && <ul class="pills">{extra.words.map(([word, emoji]) => <li><span>{word}</span> <b>{emoji}</b></li>)}</ul>}
+  {extra.kind === "lists" && extra.lists.map((list) => <div class="list"><h3>{list.name}</h3><ul>{list.items.map((item) => <li>{item}</li>)}</ul></div>)}
+  {extra.kind === "file" && <figure><pre>{extra.body}</pre><figcaption>{extra.name}</figcaption></figure>}
+</section>
+
+<style>
+  .extra {
+    margin-top: clamp(80px, 11vw, 152px);
+  }
+  h2 {
+    max-width: 18ch;
+  }
+  .say p {
+    max-width: 58ch;
+    margin-top: 20px;
+    font-size: 1.1875rem;
+    line-height: 1.5;
+  }
+  .pro {
+    display: inline-block;
+    margin-left: 14px;
+    padding: 4px 13px;
+    border-radius: 999px;
+    color: #fff;
+    background: var(--breaker);
+    font: 600 1rem/1.4 var(--font-body);
+    letter-spacing: 0;
+    vertical-align: middle;
+  }
+  ul {
+    list-style: none;
+  }
+
+  /* The second recording, without a Mac around it. */
+  .recording .say {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 16px 64px;
+  }
+  .film {
+    overflow: hidden;
+    margin-top: clamp(28px, 4vw, 48px);
+    border-radius: 44px;
+  }
+  .film :global(.clip) {
+    aspect-ratio: 16 / 8.6;
+  }
+
+  .keys,
+  .words {
+    padding: clamp(36px, 5.5vw, 72px) clamp(24px, 5vw, 64px);
+    border-radius: 44px;
+    background: var(--tone);
+  }
+  .caps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 48px;
+    font-weight: 500;
+  }
+  .cap {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    max-width: 124px;
+    aspect-ratio: 1;
+    margin-bottom: 22px;
+    border-radius: 22px;
+    color: #10131f;
+    background: linear-gradient(#fff, #e9edf5);
+    box-shadow: 0 8px 0 #a7b0c4, 0 22px 30px -8px rgb(60 30 0 / 0.4);
+    font: 500 2.75rem/1 var(--font-body);
+  }
+
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 40px;
+  }
+  .pills li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 72px;
+    padding-inline: 28px 22px;
+    border-radius: 36px;
+    background: #fff;
+    font: 500 1.625rem/1 var(--font-display);
+  }
+  .pills b {
+    font-size: 2.25rem;
+    font-weight: 400;
+  }
+
+  .lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .lists .say {
+    grid-column: 1 / -1;
+    margin-bottom: clamp(16px, 2.5vw, 32px);
+  }
+  .list {
+    padding: clamp(28px, 3.6vw, 44px);
+    border-radius: 36px;
+    background: var(--tone);
+  }
+  .list + .list {
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .list ul {
+    margin-top: 16px;
+  }
+  .list li {
+    padding: 12px 0;
+    border-top: 1px solid rgb(7 15 74 / 0.16);
+    line-height: 1.4;
+  }
+
+  .file {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 32px 64px;
+  }
+  figure {
+    margin: 0;
+    padding: clamp(20px, 4vw, 56px);
+    border-radius: 44px;
+    background: var(--tone);
+  }
+  pre {
+    margin: 0;
+    padding: 28px;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 24px 40px -20px rgb(100 20 60 / 0.5);
+    font: 0.9375rem/1.7 ui-monospace, "SF Mono", Menlo, monospace;
+    white-space: pre-wrap;
+  }
+  figcaption {
+    margin-top: 20px;
+    text-align: center;
+  }
+
+  @media (max-width: 860px) {
+    .recording .say,
+    .lists,
+    .file {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .film {
+      border-radius: 28px;
+    }
+    .film :global(.clip) {
+      aspect-ratio: 1 / 1;
+    }
+    .keys,
+    .words {
+      border-radius: 32px;
+    }
+    .caps {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      margin-top: 32px;
+    }
+    .caps li {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .cap {
+      width: 60px;
+      margin: 0;
+      border-radius: 13px;
+      box-shadow: 0 5px 0 #a7b0c4;
+      font-size: 1.5rem;
+    }
+    .pills {
+      gap: 10px;
+    }
+    .pills li {
+      height: 56px;
+      padding-inline: 20px 16px;
+      gap: 10px;
+      font-size: 1.25rem;
+    }
+    .pills b {
+      font-size: 1.625rem;
+    }
+  }
+</style>

@@ -1,0 +1,200 @@
+---
+import Clip from "../../components/clip.astro";
+import Footer from "../../components/footer.astro";
+import GetButton from "../../components/get-button.astro";
+import Header from "../../components/header.astro";
+import { features, tones } from "../../data/features";
+import Base from "../../layouts/base.astro";
+
+// The three big ones move. The others show a still, so the page doesn't play eight videos at once.
+const plays = 3;
+const badge = (f: (typeof features)[number]) => (f.free.startsWith("Not included") ? "Pro" : undefined);
+---
+
+<Base title="Features - Dashflow" description="Everything Dashflow does on your Mac: launcher, window switcher, clipboard history, file search, notes, emoji, keystrokes and iCloud sync.">
+  <Header />
+  <main id="main">
+    <header class="wrap top">
+      <h1>One app, eight things it does</h1>
+      <div>
+        <p class="lead">Three you’ll use all day, and five for the moments in between.</p>
+        <GetButton />
+      </div>
+    </header>
+
+    <ul class="wrap grid">
+      {
+        features.map((f, i) => (
+          <li class:list={{ dark: f.tone === "deep" }} style={`--tone:${tones[f.tone]}`}>
+            <h2><a href={`/features/${f.slug}`}>{f.name}</a>{badge(f) && <span class="pro">{badge(f)}</span>}</h2>
+            <p>{f.line}</p>
+            <div class="peek">
+              {i < plays ? (
+                <Clip {...f.clip} zoom={f.tile.zoom} focus={f.tile.focus} phone={undefined} />
+              ) : (
+                <img src={`/media/${f.clip.name}.jpg`} alt="" width="1600" height="1000" loading="lazy" style={`scale:${f.tile.zoom};transform-origin:${f.tile.focus}`} />
+              )}
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+
+    <p class="wrap also">Everything is free except Keystrokes, iCloud sync and a few parts of the clipboard. <a href="/pricing">Compare the plans</a></p>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: end;
+    gap: 24px 64px;
+    padding-block: clamp(56px, 7vw, 104px) clamp(36px, 4.5vw, 64px);
+  }
+  h1 {
+    font-size: clamp(2.625rem, 6.4vw, 5.25rem);
+    line-height: 1.01;
+    letter-spacing: -0.038em;
+  }
+  .top .lead {
+    margin-bottom: 24px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 16px;
+    list-style: none;
+  }
+  li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    grid-column: span 2;
+    overflow: hidden;
+    padding: 28px 14px 14px;
+    border-radius: 36px;
+    background: var(--tone);
+  }
+  /* One wide row, two halves, then a row of three and one of two. */
+  li:nth-child(1) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template: 1fr auto / minmax(0, 4fr) minmax(0, 7fr);
+    column-gap: 14px;
+    padding-top: 14px;
+  }
+  li:nth-child(1) h2 {
+    align-self: end;
+  }
+  li:nth-child(1) p {
+    padding-bottom: 18px;
+  }
+  li:nth-child(1) .peek {
+    grid-area: 1 / 2 / 3;
+    margin-top: 0;
+  }
+  li:nth-child(2),
+  li:nth-child(3),
+  li:nth-child(7),
+  li:nth-child(8) {
+    grid-column: span 3;
+  }
+  .dark {
+    color: #fff;
+  }
+  .dark :focus-visible {
+    outline-color: #fff;
+  }
+  h2,
+  li p {
+    padding-inline: 16px;
+  }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 1.75rem;
+    letter-spacing: -0.02em;
+  }
+  li:nth-child(1) h2 {
+    font-size: clamp(1.75rem, 3.6vw, 3rem);
+  }
+  h2 a {
+    text-decoration: none;
+  }
+  /* The whole tile is the link. */
+  h2 a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: 36px;
+  }
+  h2 a:focus-visible {
+    outline: none;
+  }
+  h2 a:focus-visible::after {
+    outline: 3px solid var(--breaker);
+    outline-offset: -6px;
+  }
+  .dark h2 a:focus-visible::after {
+    outline-color: #fff;
+  }
+  li:hover h2 a {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+  .pro {
+    padding: 3px 11px;
+    border-radius: 999px;
+    color: #fff;
+    background: var(--breaker);
+    font: 600 0.875rem/1.4 var(--font-body);
+    letter-spacing: 0;
+  }
+  li p {
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+  .peek {
+    overflow: hidden;
+    margin-top: 24px;
+    border-radius: 24px;
+  }
+  .peek img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+  .also {
+    padding-block: 40px clamp(80px, 11vw, 152px);
+    font-size: 1.125rem;
+  }
+  .also a {
+    font-weight: 600;
+    text-underline-offset: 4px;
+  }
+  @media (max-width: 860px) {
+    .top {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    li:nth-child(n) {
+      display: flex;
+      grid-column: 1 / -1;
+      padding: 26px 12px 12px;
+      border-radius: 32px;
+    }
+    li:nth-child(1) h2 {
+      align-self: start;
+    }
+    li:nth-child(1) p {
+      padding-bottom: 0;
+    }
+    li:nth-child(1) .peek {
+      margin-top: 24px;
+    }
+  }
+</style>

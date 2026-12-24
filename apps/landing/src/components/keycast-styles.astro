@@ -1,0 +1,132 @@
+---
+// The Keystrokes overlay in all its looks: nine recordings of the same keys, switched at the same moment.
+import Device from "./device.astro";
+import type { Feature } from "../data/features";
+
+interface Props {
+  clip: Feature["clip"];
+}
+
+const groups = [
+  { name: "style", options: [["keycaps", "Keycaps"], ["native", "Native"], ["pill", "Pill"]], title: "Style" },
+  { name: "background", options: [["white", "White"], ["black", "Black"], ["glass", "Liquid Glass"]], title: "Background" },
+];
+---
+
+<div class="styles">
+  <form>
+    {
+      groups.map((g) => (
+        <fieldset>
+          <legend>{g.title}</legend>
+          {g.options.map(([value, label], i) => <label><input type="radio" name={g.name} value={value} checked={i === 0} />{label}</label>)}
+        </fieldset>
+      ))
+    }
+  </form>
+  <div class="mac"><Device clip={Astro.props.clip} show="top" loading="eager" /></div>
+</div>
+
+<style>
+  .styles {
+    container-type: inline-size;
+  }
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+  fieldset {
+    display: flex;
+    margin: 0;
+    padding: 5px;
+    border: 0;
+    border-radius: 27px;
+    background: rgb(255 255 255 / 0.14);
+  }
+  legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding-inline: 20px;
+    border-radius: 22px;
+    color: #fff;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  label:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+  label:has(:checked) {
+    color: var(--deep);
+    background: #fff;
+  }
+  label:has(:focus-visible) {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .mac {
+    --show: 0.62;
+    width: 100cqw;
+    max-width: 1180px;
+    margin: 32px auto 0;
+  }
+  @media (max-width: 860px) {
+    label {
+      padding-inline: 16px;
+    }
+    .mac {
+      width: 132cqw;
+      margin: 28px 0 0 -16cqw;
+    }
+  }
+</style>
+
+<script>
+  import { one, start } from "../dom";
+
+  const root = one(".styles");
+  const form = one<HTMLFormElement>("form", root);
+  const video = one<HTMLVideoElement>("video", root);
+  const picture = one<HTMLImageElement>(".clip img", root);
+
+  const show = () => {
+    const picked = new FormData(form);
+    const file = `/media/keycaster-${picked.get("style")}-${picked.get("background")}`;
+
+    if (video.getAttribute("src") === `${file}.mp4`) {return;}
+
+    // All nine show the same key at the same moment, so the new look carries on where the old one was.
+    const at = video.currentTime;
+    const playing = !video.paused;
+    picture.src = `${file}.jpg`;
+    video.src = `${file}.mp4`;
+
+    if (playing) {
+      video.addEventListener("loadedmetadata", () => (video.currentTime = at), { once: true });
+      void start(video);
+    }
+  };
+
+  form.addEventListener("change", show);
+
+  // Back on this page, a browser may have kept the last choice.
+  show();
+</script>
