@@ -1,0 +1,391 @@
+---
+// PROTOTYPE. A copy of components/demo.astro without the opening lid, with the device, the place of the keys and the
+// progress as data attributes. Every variant is in the page; CSS shows one of each.
+import { Image } from "astro:assets";
+import macbook from "../../assets/macbook.webp";
+import Caps from "./caps.astro";
+import Keyboard from "./keyboard.astro";
+import Keycaster from "./keycaster.astro";
+import MacKeys from "./mac-keys.astro";
+import { scenes } from "./scenes";
+import StudioDisplay from "./studio-display.astro";
+import Tabs from "./tabs.astro";
+---
+
+<div class="demo" id="demo" data-device="macbook" data-keys="deck" data-progress="line" data-scene={scenes[0].id}>
+  <div class="mac">
+    <div class="stage">
+      <div class="body">
+        <div class="only-display"><StudioDisplay /></div>
+        <div class="screen">
+          {
+            scenes.map((s, i) => (
+              <video id={`scene-${s.id}`} data-opens={s.opens} role="tabpanel" aria-labelledby={`tab-${s.id}`} aria-label={s.alt} class:list={{ on: i === 0 }} muted playsinline width="1600" height="1000" preload="auto" poster={`/media/${s.id}.jpg`} src={`/media/${s.id}.mp4`}></video>
+            ))
+          }
+          <div class="menubar" aria-hidden="true">
+            <span><b>Finder</b> <span>File</span> <span>Edit</span> <span>View</span> <span>Go</span> <span>Window</span> <span>Help</span></span>
+            <span>Tue 22 Dec 9:41</span>
+          </div>
+          <Keycaster />
+        </div>
+        <Image class="shell" src={macbook} alt="" widths={[760, 1200, 2240]} sizes="(max-width: 1240px) 94vw, 1200px" loading="eager" fetchpriority="high" />
+        <div class="real">
+          <div class="only-macbook"><MacKeys /></div>
+          <div class="only-display"><Keyboard /></div>
+          <div class="written" aria-hidden="true">
+            {scenes.map((s) => <span data-scene={s.id}>{s.keys.map((k) => <span>{k.symbol}{k.name && ` ${k.name}`}</span>)}</span>)}
+          </div>
+        </div>
+      </div>
+    </div>
+    <Caps place="deck" />
+    <Caps place="sides" />
+  </div>
+  <Tabs />
+</div>
+
+<style>
+  .demo {
+    --ratio: calc(1340 / 976);
+    --tabs: 0px;
+  }
+  /* With the shortcut in the tabs they have to be seen without scrolling, so the device leaves room for them. */
+  .demo[data-keys="tabs"] {
+    --tabs: 112px;
+    --least: 470px;
+  }
+  .demo[data-device="display"] {
+    --high: 1010;
+    --ratio: calc(1246 / var(--high));
+    --deck: 88.5%;
+  }
+  .demo[data-device="display"][data-keys="deck"] {
+    --high: 1120;
+  }
+  .demo[data-device="display"][data-keys="keyboard"] {
+    --high: 1190;
+  }
+  .mac {
+    position: relative;
+    container-type: inline-size;
+  }
+  .stage {
+    perspective: 1800px;
+  }
+  .body {
+    position: relative;
+    aspect-ratio: var(--ratio);
+    transform: rotateX(calc(var(--y, 0) * -2deg)) rotateY(calc(var(--x, 0) * 4deg));
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  [data-device="macbook"] .only-display,
+  [data-device="display"] :is(.only-macbook, .shell) {
+    display: none;
+  }
+  .body::before {
+    content: "";
+    position: absolute;
+    inset: 88% 3% -1.5%;
+    border-radius: 50%;
+    background: rgb(1 4 40 / 0.75);
+    filter: blur(2.4cqw);
+  }
+  /* The display hangs above the desk: what lies behind it is only the light of its screen. */
+  [data-device="display"] .body::before {
+    inset: calc(100% * 500 / var(--high)) 6% auto;
+    height: calc(100% * 340 / var(--high));
+    background: rgb(1 4 40 / 0.55);
+    filter: blur(5cqw);
+  }
+  .shell {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .screen {
+    position: absolute;
+    left: 12.91%;
+    top: 5.63%;
+    width: 74.18%;
+    height: 63.84%;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--deep);
+  }
+  [data-device="display"] .screen {
+    left: calc(100% * 26 / 1246);
+    top: calc(100% * 26 / var(--high));
+    width: calc(100% * 1194 / 1246);
+    height: calc(100% * 672 / var(--high));
+  }
+  .menubar {
+    z-index: 2;
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 1.75cqw;
+    padding-inline: 1.4cqw;
+    color: #fff;
+    background: rgb(4 10 70 / 0.22);
+    font: 500 0.92cqw/1 -apple-system, var(--font-body);
+  }
+  .menubar > span {
+    display: flex;
+    gap: 1.3cqw;
+  }
+  .screen video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    visibility: hidden;
+    transition: visibility 0s 0.4s;
+  }
+  /* 16:10 recordings on a 16:9 screen: the picture keeps its width and loses a tenth of the wallpaper, on the side where no panel is. */
+  #scene-launcher {
+    object-position: 50% 35%;
+  }
+  #scene-clipboard {
+    object-position: 50% 100%;
+  }
+  .screen video.on {
+    z-index: 1;
+    visibility: inherit;
+    transition: none;
+    animation: clip-in 0.4s ease-out;
+  }
+  @keyframes clip-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Where the keys are. */
+  .demo:not([data-keys="deck"]) :global(.deck),
+  .demo:not([data-keys="sides"]) :global(.sides),
+  .demo:not([data-keys="keyboard"], [data-keys="deck"]) .real,
+  [data-keys="deck"] :is(.only-macbook, .written) {
+    display: none;
+  }
+  .demo:not([data-keys="keycaster"]) :global(.keycaster) {
+    display: none;
+  }
+  .demo[data-scene="launcher"] :global(.combo[data-scene="launcher"]),
+  .demo[data-scene="switcher"] :global(.combo[data-scene="switcher"]),
+  .demo[data-scene="clipboard"] :global(.combo[data-scene="clipboard"]) {
+    visibility: visible;
+  }
+  .demo.hit :global(.caps .cap) {
+    transform: translateY(calc(var(--s) * 0.06));
+    box-shadow:
+      inset 0 0 0 1px #fff,
+      0 calc(var(--s) * 0.01) 0 #a7b0c4,
+      0 calc(var(--s) * 0.08) calc(var(--s) * 0.16) rgb(2 6 50 / 0.55);
+  }
+  .demo.shown[data-scene="launcher"] :global(.keycaster [data-scene="launcher"]),
+  .demo.shown[data-scene="switcher"] :global(.keycaster [data-scene="switcher"]),
+  .demo.shown[data-scene="clipboard"] :global(.keycaster [data-scene="clipboard"]) {
+    opacity: 1;
+    transition-duration: 0.08s;
+  }
+
+  /* The device's own keys. */
+  .real :global(.key[data-scenes]) {
+    --lit: 0;
+  }
+  [data-keys="keyboard"][data-scene="launcher"] :global(.key[data-scenes~="launcher"]),
+  [data-keys="keyboard"][data-scene="switcher"] :global(.key[data-scenes~="switcher"]),
+  [data-keys="keyboard"][data-scene="clipboard"] :global(.key[data-scenes~="clipboard"]) {
+    --lit: 1;
+  }
+  .real :global(.mac-keys .key) {
+    opacity: var(--lit);
+  }
+  .real :global(.keyboard .glow) {
+    opacity: var(--lit);
+  }
+  .real :global(.keyboard .top) {
+    fill: color-mix(in srgb, #fff calc(var(--lit) * 100%), #343956);
+  }
+  .real :global(.keyboard text) {
+    fill: color-mix(in srgb, #0b1a80 calc(var(--lit) * 100%), #dfe5fb);
+  }
+  .demo.hit .real :global(.key .cap) {
+    transform: translateY(calc(var(--lit) * var(--travel, 5px)));
+  }
+  .written {
+    position: absolute;
+    inset: 85% 0 auto;
+    height: 10%;
+    display: grid;
+    place-items: center;
+    font: 500 clamp(12px, 2.7cqw, 30px) / 1 -apple-system, var(--font-body);
+    color: #39415f;
+  }
+  [data-device="display"] .written {
+    inset: 93.5% 0 auto;
+    height: 6.5%;
+    color: #fff;
+    font-size: clamp(13px, 3.3cqw, 32px);
+  }
+  .written > span {
+    grid-area: 1 / 1;
+    display: flex;
+    gap: 1.1em;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .demo[data-scene="launcher"] .written [data-scene="launcher"],
+  .demo[data-scene="switcher"] .written [data-scene="switcher"],
+  .demo[data-scene="clipboard"] .written [data-scene="clipboard"] {
+    opacity: 1;
+  }
+
+  /* Under the display there is room beside the stand, so the caps lie next to each other there. */
+  [data-device="display"] :global(.sides) {
+    --s: clamp(54px, 13cqw, 150px);
+    --out: max(-7cqw, 50cqw - 50vw + var(--gutter) + 14px);
+  }
+  [data-device="display"] :global(.sides .group) {
+    flex-direction: row;
+    bottom: 3%;
+  }
+  @media (max-width: 720px) {
+    /* Next to each other, so shift doesn't cover the clipboard. */
+    .demo :global(.sides) {
+      --s: 54px;
+    }
+    .demo :global(.sides .group) {
+      flex-direction: row;
+    }
+    .menubar {
+      display: none;
+    }
+    #scene-launcher {
+      scale: 1.12;
+      transform-origin: 50% 46%;
+    }
+  }
+</style>
+
+<script>
+  import { one, recover, start as playVideo } from "../../dom";
+
+  const demo = one("#demo");
+  const tabs = [...demo.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+  const videos = [...demo.querySelectorAll<HTMLVideoElement>(".screen video")];
+  const pill = one(".pill", demo);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let current = 0;
+  let visible = true;
+  const isCurrent = (i: number) => i === current;
+  const advance = () => !reduced && show(current + 1);
+  let started = false;
+
+  // Everything that moves is read from the recording's own clock, so it all stands still when the recording does.
+  const draw = () => {
+    const v = videos[current];
+    const length = v.duration || 1;
+    const opens = Number(v.dataset.opens);
+    const at = v.currentTime;
+    const p = String(Math.min(1, at / length));
+
+    tabs[current].style.setProperty("--p", p);
+    tabs[current].style.setProperty("--t", String(at));
+    pill.style.setProperty("--p", p);
+    one(".time", tabs[current]).textContent = `${Math.ceil(length - at)}s`;
+    // Down just before the panel appears. The Keycaster shows a shortcut for 1.5 seconds, its default.
+    demo.classList.toggle("hit", started && at > opens - 0.28 && at < opens + 0.22);
+    demo.classList.toggle("shown", reduced || (at > opens - 0.28 && at < opens + 1.22));
+  };
+
+  const tick = () => {
+    draw();
+
+    if (!videos[current].paused) {requestAnimationFrame(tick);}
+  };
+
+  const play = () => {
+    if (started && visible) {playVideo(videos[current]);}
+    else {videos[current].pause();}
+  };
+
+  const show = (next: number, focus = false) => {
+    const last = current;
+    current = (next + tabs.length) % tabs.length;
+
+    if (last !== current) {
+      videos[last].pause();
+      setTimeout(() => last !== current && (videos[last].currentTime = 0), 450);
+    }
+
+    videos[current].currentTime = 0;
+    demo.dataset.scene = videos[current].id.replace("scene-", "");
+    pill.style.setProperty("--at", String(current));
+
+    for (const [i, t] of tabs.entries()) {
+      videos[i].classList.toggle("on", i === current);
+      t.setAttribute("aria-selected", String(i === current));
+      t.tabIndex = i === current ? 0 : -1;
+      // The segments before the current one stay full.
+      t.style.setProperty("--p", i < current ? "1" : "0");
+      one(".time", t).textContent = `${Math.ceil(videos[i].duration || 0)}s`;
+    }
+
+    if (focus) {tabs[current].focus();}
+
+    draw();
+    play();
+  };
+
+  const choose = (i: number, focus = false) => {
+    started = true;
+    show(i, focus);
+  };
+
+  for (const [i, t] of tabs.entries()) {t.addEventListener("click", () => choose(i));}
+
+  one("[role=tablist]", demo).addEventListener("keydown", (e) => {
+    const step = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+
+    if (!step) {return;}
+
+    e.preventDefault();
+    choose(current + step, true);
+  });
+
+  for (const [i, v] of videos.entries()) {
+    v.addEventListener("play", () => requestAnimationFrame(tick));
+    v.addEventListener("seeked", () => isCurrent(i) && draw());
+    v.addEventListener("ended", advance);
+  }
+
+  const body = one(".body", demo);
+
+  if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches)
+    {addEventListener("pointermove", (e) => {
+      body.style.setProperty("--x", String((e.clientX / innerWidth) * 2 - 1));
+      body.style.setProperty("--y", String((e.clientY / innerHeight) * 2 - 1));
+    });}
+
+  new IntersectionObserver((entries) => {
+    visible = entries.at(-1)?.isIntersecting ?? visible;
+    play();
+  }).observe(demo);
+
+  draw();
+
+  if (!reduced) {
+    started = true;
+    play();
+    recover(videos, () => {
+      if (visible && videos[current].paused) {playVideo(videos[current]);}
+    });
+  }
+</script>
