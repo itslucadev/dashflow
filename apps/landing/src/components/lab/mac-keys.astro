@@ -1,0 +1,67 @@
+---
+// PROTOTYPE. The keys on the rendered MacBook: every shape sits on one key of macbook.webp (2240 x 1632).
+const keys = [
+  { at: [777, 1372], id: "command", path: "689 1354 800 1354 802.5 1376.5 681.5 1376.5", scenes: "launcher clipboard" },
+  { at: [1068, 1371], id: "space", path: "819 1354 1320 1354 1322.5 1376.5 813 1376.5", scenes: "launcher" },
+  { at: [626, 1372], id: "option", path: "585 1354 674 1354 671 1376.5 577.5 1376.5", scenes: "switcher" },
+  { at: [437, 1297], id: "tab", path: "420 1281 551.5 1281 546 1301 411 1301", scenes: "switcher" },
+  { at: [419, 1347], id: "shift", path: "392.5 1329 606.5 1329 602 1350 382.5 1350", scenes: "clipboard" },
+  { at: [966, 1344], id: "V", path: "927 1329 1011.5 1329 1010 1350 922 1350", scenes: "clipboard" },
+];
+---
+
+<svg class="mac-keys" viewBox="0 0 2240 1632" aria-hidden="true">
+  <defs><filter id="mk-glow" x="-60%" y="-250%" width="220%" height="600%"><feGaussianBlur stdDeviation="13" /></filter></defs>
+  {
+    keys.map(({ id, path, scenes, at }) => (
+      <g class="key" data-scenes={scenes}>
+        <polygon class="glow" points={path} filter="url(#mk-glow)" />
+        <polygon class="well" points={path} />
+        <g class="cap">
+          <polygon class="top" points={path} />
+          {id !== "space" && <text x={at[0]} y={at[1]}>{id === "command" || id === "option" ? { command: "⌘", option: "⌥" }[id] : id}</text>}
+        </g>
+      </g>
+    ))
+  }
+</svg>
+
+<style>
+  .mac-keys {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .key {
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .well {
+    fill: #0b0e24;
+    stroke: #0b0e24;
+    stroke-width: 6;
+    stroke-linejoin: round;
+  }
+  .glow {
+    fill: #6f95ff;
+    stroke: #6f95ff;
+    stroke-width: 26;
+    stroke-linejoin: round;
+  }
+  .top {
+    fill: #fff;
+    stroke: #fff;
+    stroke-width: 6;
+    stroke-linejoin: round;
+  }
+  .cap {
+    transition: transform 0.12s ease-out;
+  }
+  text {
+    fill: #0b1a80;
+    font: 600 18px var(--font-body);
+    text-anchor: middle;
+  }
+</style>

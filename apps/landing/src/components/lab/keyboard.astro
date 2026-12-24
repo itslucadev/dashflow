@@ -1,0 +1,105 @@
+---
+// PROTOTYPE. A full-size wireless keyboard in front of the display. The keys of each shortcut light up and go down.
+import { plate, project } from "./desk";
+import { scenes } from "./scenes";
+
+interface Cap {
+  id: string;
+  width: number;
+}
+
+const key = (id: string, width = 1): Cap => ({ id, width });
+const letters = (row: string) => [...row].map((c) => key(c));
+
+const rows = [
+  [key("esc", 1.5), ...Array.from({ length: 12 }, (_, i) => key(`F${i + 1}`)), key("lock")],
+  [...letters("`1234567890-="), key("delete", 1.5)],
+  [key("tab", 1.5), ...letters("QWERTYUIOP[]\\")],
+  [key("caps", 1.77), ...letters("ASDFGHJKL;'"), key("return", 1.77)],
+  [key("shift", 2.25), ...letters("ZXCVBNM,./"), key("shift-right", 2.25)],
+  [key("fn"), key("control"), key("option"), key("command", 1.25), key("space", 5), key("command-right", 1.25), key("option-right"), key("left"), key("down"), key("right")],
+];
+
+const BACK = 18;
+const DEEP = 11.5;
+const WIDE = 27.9;
+const GAP = 0.17;
+const surface = (z: number) => 2.7 - ((z - BACK) / DEEP) * 2.2;
+const pitch = (DEEP - 0.8) / rows.length;
+const unit = (WIDE - 0.7) / 14.5;
+
+const caps = rows.flatMap((row, r) => {
+  const total = row.reduce((sum, k) => sum + k.width, 0);
+  const stretch = 14.5 / total;
+  let x = -WIDE / 2 + 0.35;
+
+  return row.map(({ id, width }) => {
+    const left = x + GAP / 2;
+    x += width * unit * stretch;
+    const right = x - GAP / 2;
+    const back = BACK + 0.4 + r * pitch + GAP / 2;
+    const front = back + pitch - GAP;
+    const path = (lift: number) => plate([left, right], [back, front], (z) => surface(z) + lift, [0.2, 0.2, 0.2, 0.2]);
+
+    return { at: project((left + right) / 2, surface((back + front) / 2) + 0.2, (back + front) / 2), id, side: path(0), top: path(0.2) };
+  });
+});
+
+const scene = (id: string) => scenes.filter((s) => s.keys.some((k) => (k.name || k.symbol) === id)).map((s) => s.id);
+const body = (drop: number) => plate([-WIDE / 2, WIDE / 2], [BACK, BACK + DEEP], (z) => (surface(z) - 0.05) * (1 - drop), [1, 1, 1, 1]);
+---
+
+<svg class="keyboard" viewBox="0 0 1246 1010" aria-hidden="true">
+  <defs>
+    <linearGradient id="kb-plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3c8d6" /><stop offset="1" stop-color="#e9ecf4" /></linearGradient>
+    <linearGradient id="kb-key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4060" /><stop offset="1" stop-color="#2a2e47" /></linearGradient>
+    <filter id="kb-shadow" x="-20%" y="-60%" width="140%" height="240%"><feGaussianBlur stdDeviation="11" /></filter>
+    <filter id="kb-glow" x="-60%" y="-160%" width="220%" height="420%"><feGaussianBlur stdDeviation="8" /></filter>
+  </defs>
+  <path d={body(1)} transform="translate(0 14)" fill="#01042a" opacity=".7" filter="url(#kb-shadow)" />
+  <path d={body(1)} fill="#6c7389" />
+  <path d={body(0)} fill="url(#kb-plate)" stroke="#fff" stroke-opacity=".7" stroke-width="1" />
+  {
+    caps.map(({ id, side, top, at }) => (
+      <g class="key" data-scenes={scene(id).join(" ")}>
+        <path class="well" d={side} />
+        <path class="glow" d={side} filter="url(#kb-glow)" />
+        <g class="cap">
+          <path class="top" d={top} />
+          {/^[A-Z]$/.test(id) && <text x={at[0]} y={at[1]} transform={`translate(0 ${at[1] * 0.38}) scale(1 .62)`} dy="6">{id}</text>}
+        </g>
+      </g>
+    ))
+  }
+</svg>
+
+<style>
+  .keyboard {
+    position: absolute;
+    inset: 0 0 auto;
+    display: block;
+    width: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .well {
+    fill: #0b0e20;
+  }
+  .top {
+    fill: url("#kb-key");
+    transition: fill 0.25s;
+  }
+  .glow {
+    fill: #7fa2ff;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .cap {
+    transition: transform 0.12s ease-out;
+  }
+  text {
+    fill: #dfe5fb;
+    font: 500 17px var(--font-body);
+    text-anchor: middle;
+  }
+</style>
