@@ -3426,57 +3426,57 @@ component Dashflow
                   row height=round(38 * ui) flex-shrink=0 padding=`${round(8 * ui)}px ${round(18 * ui)}px` box-sizing="border-box"
                     input id="emoji-menu-search" testId="emoji-menu-search" value=emojiMenuQuery input=editEmojiMenu placeholder="Search for actions…" aria-label="Search actions" font-size=round(13 * ui) appearance="none" border="none" outline="none" caret-color="-exact-label" background-color="transparent" flex=1
       else if mode != "settings"
-        column testId="tool-panel" color-scheme=launcherScheme height="100%" position="relative" border-radius=round(26 * ui) background-color=(solid ? launcherFill : "transparent") keycapture=toolKeyboard
-          if not solid
-            row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
-            row position="absolute" inset=0 border-radius=round(26 * ui) background-color=launcherScrim aria-hidden=true pointer-events="none"
-          row height=round(52 * ui) padding=`${round(8 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" flex-shrink=0 box-sizing="border-box"
-            button press=openLauncher aria-label="Back to launcher" testId="tool-back" appearance="none"
-              image "symbol:back" width=round(16 * ui) height=round(16 * ui)
-            text toolTitle font-size=round(15 * ui) font-weight=600 flex=1
-            if mode == "notes"
-              button press=newNote disabled=pending(noteLoaded) testId="new-note" aria-label="New Note"
-                image "symbol:compose" width=round(16 * ui) height=round(16 * ui)
-            button press=settings aria-label="Settings" testId="tool-settings" appearance="none"
-              image "symbol:settings" width=round(18 * ui) height=round(18 * ui)
-          if noteId != ""
-            row padding=`${round(4 * ui)}px ${round(16 * ui)}px` gap=round(8 * ui) align-items="center"
-              button press=closeNote testId="note-back"
-                text "All Notes"
-              text (pending(noteSaved) ? "Saving…" : saveError == "" ? "Saved locally" : "Could not save") font-size=round(12 * ui) color="-exact-secondary-label" flex=1
-              button press=deleteNote testId="delete-note" destructive=true
-                text "Move to Trash"
-            textarea id="note-editor" testId="note-editor" value=body input=editBody aria-label="Markdown note" placeholder="Start writing…" outline="none" flex=1 min-height=0 margin=round(16 * ui) padding=round(12 * ui) font-size=round(15 * ui) background-color="transparent" border="none"
-            if saveError != ""
-              text saveError testId="note-save-error" padding=round(12 * ui) color="-exact-system-red"
-            row padding=`${round(8 * ui)}px ${round(16 * ui)}px` justify-content="flex-end"
-              text `${body.length} ${body.length == 1 ? "character" : "characters"} · Markdown` font-size=round(12 * ui) color="-exact-secondary-label"
-          else
-            row height=round(44 * ui) padding=`0px ${round(18 * ui)}px` gap=round(10 * ui) align-items="center" flex-shrink=0
-              image "symbol:search" width=round(18 * ui) height=round(18 * ui) color="-exact-secondary-label"
-              input id="tool-search" testId="tool-search" value=toolQuery input=editTool submit=submitTool focus=focusSearch blur=blurSearch autofocus=true outline="none" placeholder=(mode == "files" ? "Search files…" : `Search ${toolTitle.toLowerCase()}…`) aria-label=`Search ${toolTitle.toLowerCase()}` appearance="none" border="none" background-color="transparent" font-size=round(18 * ui) flex=1
-            scroll flex=1 min-height=0 padding=`${round(4 * ui)}px ${round(8 * ui)}px` role="listbox" aria-label=toolTitle
-              for item, i in toolResults.entries key=item.id
-                row id=`tool-${item.id}` testId=`tool-${item.id}` press=openToolEntry(item.id) role="option" aria-label=item.title aria-selected=(toolSelected == i) min-height=round(46 * ui) padding=`${round(6 * ui)}px ${round(10 * ui)}px` gap=round(12 * ui) align-items="center" border-radius=round(10 * ui) background-color=(toolSelected == i ? "light-dark(#00000017,#ffffff1a)" : "transparent")
-                  image item.symbol width=round(24 * ui) height=round(24 * ui)
-                  column flex=1 min-width=0 gap=2
-                    text item.title font-size=round(14 * ui) white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                    text item.subtitle font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-              if toolResults.entries.length == 0
-                column padding=round(28 * ui) gap=round(10 * ui) align-items="center"
-                  text (mode == "notes" and toolQuery == "" ? "No notes yet" : "No toolResults") font-size=round(15 * ui) color="-exact-secondary-label"
-                  if mode == "notes"
-                    button press=newNote
-                      text "Create Note"
-            text toolResults.notice testId="tool-notice" padding=`${round(4 * ui)}px ${round(16 * ui)}px` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-            row height=round(48 * ui) padding=`${round(6 * ui)}px ${round(16 * ui)}px` gap=round(8 * ui) align-items="center" justify-content="flex-end" flex-shrink=0 box-sizing="border-box"
-              if mode == "files"
-                button press=reveal disabled=(toolResults.entries.length == 0) testId="reveal-file"
-                  text "Reveal in Finder"
-              button press=submitTool disabled=(toolResults.entries.length == 0) testId="tool-open"
-                text (mode == "system-actions" ? "Run Action ↵" : "Open ↵")
-            if operationError != "" or documentError != ""
-              text (operationError != "" ? operationError : documentError) padding=`${round(4 * ui)}px ${round(16 * ui)}px` color="-exact-system-red"
+        column testId="tool-panel" color-scheme=launcherScheme height="100%" position="relative" border-radius=round(26 * ui) background-color="transparent" keycapture=toolKeyboard
+          row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
+          // Positioned like the glass before it, so it paints over it: a box in the flow would lie behind.
+          column height="100%" width="100%" position="relative" border-radius=round(26 * ui) background-color=(solid ? launcherFill : launcherScrim)
+            row height=round(52 * ui) padding=`${round(8 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" flex-shrink=0 box-sizing="border-box"
+              button press=openLauncher aria-label="Back to launcher" testId="tool-back" appearance="none"
+                image "symbol:back" width=round(16 * ui) height=round(16 * ui)
+              text toolTitle font-size=round(15 * ui) font-weight=600 flex=1
+              if mode == "notes"
+                button press=newNote disabled=pending(noteLoaded) testId="new-note" aria-label="New Note"
+                  image "symbol:compose" width=round(16 * ui) height=round(16 * ui)
+              button press=settings aria-label="Settings" testId="tool-settings" appearance="none"
+                image "symbol:settings" width=round(18 * ui) height=round(18 * ui)
+            if noteId != ""
+              row padding=`${round(4 * ui)}px ${round(16 * ui)}px` gap=round(8 * ui) align-items="center"
+                button press=closeNote testId="note-back"
+                  text "All Notes"
+                text (pending(noteSaved) ? "Saving…" : saveError == "" ? "Saved locally" : "Could not save") font-size=round(12 * ui) color="-exact-secondary-label" flex=1
+                button press=deleteNote testId="delete-note" destructive=true
+                  text "Move to Trash"
+              textarea id="note-editor" testId="note-editor" value=body input=editBody aria-label="Markdown note" placeholder="Start writing…" outline="none" flex=1 min-height=0 margin=round(16 * ui) padding=round(12 * ui) font-size=round(15 * ui) background-color="transparent" border="none"
+              if saveError != ""
+                text saveError testId="note-save-error" padding=round(12 * ui) color="-exact-system-red"
+              row padding=`${round(8 * ui)}px ${round(16 * ui)}px` justify-content="flex-end"
+                text `${body.length} ${body.length == 1 ? "character" : "characters"} · Markdown` font-size=round(12 * ui) color="-exact-secondary-label"
+            else
+              row height=round(44 * ui) padding=`0px ${round(18 * ui)}px` gap=round(10 * ui) align-items="center" flex-shrink=0
+                image "symbol:search" width=round(18 * ui) height=round(18 * ui) color="-exact-secondary-label"
+                input id="tool-search" testId="tool-search" value=toolQuery input=editTool submit=submitTool focus=focusSearch blur=blurSearch autofocus=true outline="none" placeholder=(mode == "files" ? "Search files…" : `Search ${toolTitle.toLowerCase()}…`) aria-label=`Search ${toolTitle.toLowerCase()}` appearance="none" border="none" background-color="transparent" font-size=round(18 * ui) flex=1
+              scroll flex=1 min-height=0 padding=`${round(4 * ui)}px ${round(8 * ui)}px` role="listbox" aria-label=toolTitle
+                for item, i in toolResults.entries key=item.id
+                  row id=`tool-${item.id}` testId=`tool-${item.id}` press=openToolEntry(item.id) role="option" aria-label=item.title aria-selected=(toolSelected == i) min-height=round(46 * ui) padding=`${round(6 * ui)}px ${round(10 * ui)}px` gap=round(12 * ui) align-items="center" border-radius=round(10 * ui) background-color=(toolSelected == i ? "light-dark(#00000017,#ffffff1a)" : "transparent")
+                    image item.symbol width=round(24 * ui) height=round(24 * ui)
+                    column flex=1 min-width=0 gap=2
+                      text item.title font-size=round(14 * ui) white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                      text item.subtitle font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                if toolResults.entries.length == 0
+                  column padding=round(28 * ui) gap=round(10 * ui) align-items="center"
+                    text (mode == "notes" and toolQuery == "" ? "No notes yet" : "No toolResults") font-size=round(15 * ui) color="-exact-secondary-label"
+                    if mode == "notes"
+                      button press=newNote
+                        text "Create Note"
+              text toolResults.notice testId="tool-notice" padding=`${round(4 * ui)}px ${round(16 * ui)}px` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+              row height=round(48 * ui) padding=`${round(6 * ui)}px ${round(16 * ui)}px` gap=round(8 * ui) align-items="center" justify-content="flex-end" flex-shrink=0 box-sizing="border-box"
+                if mode == "files"
+                  button press=reveal disabled=(toolResults.entries.length == 0) testId="reveal-file"
+                    text "Reveal in Finder"
+                button press=submitTool disabled=(toolResults.entries.length == 0) testId="tool-open"
+                  text (mode == "system-actions" ? "Run Action ↵" : "Open ↵")
+              if operationError != "" or documentError != ""
+                text (operationError != "" ? operationError : documentError) padding=`${round(4 * ui)}px ${round(16 * ui)}px` color="-exact-system-red"
       else
         row testId="tinycast-settings" id="tinycast-settings" tabindex=0 height="100%" background-color="-exact-background"
           column width="16.076923rem" flex-shrink=0 margin=7 border-radius=20 backgroundMaterial="glass" background-color="light-dark(#ffffff80,#25252580)" border="1px solid light-dark(#ffffff80,#ffffff12)" padding="45px 8px 12px" gap=10 box-sizing="border-box"
