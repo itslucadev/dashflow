@@ -1077,6 +1077,8 @@ component Dashflow
   mutation dismissed as shape Reply
   derive collapsed = mode == "apps" and compactMode and not forceExpanded and query == "" and not shrinking
   derive solid = launcherTheme != "glass"
+  // What Return does with the selected result, in Tinycast's words (KindDescriptor.openVerb); it lists no notes.
+  derive openVerb = match entries.at(selected) { case some(e) => e.id.startsWith("tool:") ? "Run Command" : e.id.startsWith("setting:") ? "Open System Setting" : e.id.startsWith("action:") ? "Run System Action" : e.id.startsWith("note:") ? "Open Note" : "Open Application", case none => "Open Application" }
   derive launcherScheme = launcherTheme != "glass" ? launcherTheme : appearance != "system" ? appearance : motion.prefersColorScheme
   // Tinycast panelScrim alpha: white 0.55 light, black 0.40 dark.
   derive scrimAlpha = launcherScheme == "dark" ? 0.4 : 0.55
@@ -3032,7 +3034,7 @@ component Dashflow
               text "" flex=1
               row height=round(36 * ui) padding=`${round(4 * ui)}px ${round(6 * ui)}px` gap=round(4 * ui) border-radius=round(18 * ui) backgroundMaterial=(solid ? "none" : "glass") background-color=(solid ? "light-dark(#0000000d,#ffffff14)" : "transparent") box-sizing="border-box" align-items="center"
                 button appearance="none" press=submit testId="open-selected" display="flex" align-items="center" gap=round(8 * ui) padding=`0px ${round(6 * ui)}px` height=round(28 * ui)
-                  text (match entries.at(selected) { case some(e) => e.id.startsWith("tool:") ? "Open Command" : "Open Application", case none => "Open Application" }) font-size=round(13 * ui) font-weight=600
+                  text openVerb testId="open-verb" font-size=round(13 * ui) font-weight=600
                   text "↵" width=round(18 * ui) height=round(18 * ui) font-size=round(13 * ui) text-align="center" border="1px solid light-dark(#00000026,#ffffff40)" border-radius=round(6 * ui) color="-exact-secondary-label" box-sizing="border-box"
                 button appearance="none" popovertarget="launcher-actions" testId="launcher-actions-button" aria-label="Actions" aria-keyshortcuts="Meta+k" display="flex" align-items="center" gap=round(4 * ui) padding=`0px ${round(6 * ui)}px` height=round(28 * ui)
                   text "Actions" font-size=round(13 * ui) font-weight=600 color="-exact-label" padding-right=round(4 * ui)
