@@ -1,5 +1,7 @@
 // PROTOTYPE. What scrolling does to the device in the hero. `data-scroll` on #demo:
-// off: nothing. tilt: straightens while it scrolls by. stage: the page holds while it opens and grows. zoom: the page holds until the screen fills it.
+// off: nothing. container: large and leaning back a little, straight once it is in the middle; the MacBook opens instead (Aceternity's
+// Container Scroll: 20 to 0 degrees, 1.05 to 1). rise: it slides up over the headline (Paste). pull: the wallpaper turns out to be its
+// screen, the page holds while the camera backs off (Apple's Studio Display page).
 import { one } from "../../dom";
 
 const clamp = (n: number, low = 0, high = 1) =>
@@ -50,11 +52,20 @@ export const follow = () => {
   let lid: Animation[] = [];
   let now = -1;
   let frame = 0;
+  let then = 0;
+  const macbook = () => demo.dataset.device === "macbook";
 
-  const open = (share: number, lit = false) => {
-    const shut = demo.dataset.device === "macbook" && share < 0.999;
+  const sleep = (asleep: boolean) => {
+    if (asleep !== demo.classList.contains("asleep")) {
+      demo.classList.toggle("asleep", asleep);
+      demo.dispatchEvent(new Event("wake"));
+    }
+  };
 
-    if (shut && !lid.length) {
+  const open = (share: number) => {
+    const ajar = macbook() && share < 0.999;
+
+    if (ajar && !lid.length) {
       mac.classList.add("closed", "opening");
       lid = mac
         .getAnimations({ subtree: true })
@@ -67,33 +78,28 @@ export const follow = () => {
       }
     }
 
-    if (!shut && lid.length) {
+    if (!ajar && lid.length) {
       mac.classList.remove("closed", "opening");
       lid = [];
     }
 
     for (const a of lid) {
-      const target =
-        a.effect instanceof KeyframeEffect ? a.effect.target : null;
+      const part = a.effect instanceof KeyframeEffect ? a.effect.target : null;
 
-      // `lit`: the screen is on from the start.
-      const light = lit && target?.matches(".inside, .front .shell");
-      a.currentTime = light ? 2700 : 300 + 2400 * moment(share);
-    }
-
-    const asleep = shut && !lit && share < 0.62;
-
-    if (asleep !== demo.classList.contains("asleep")) {
-      demo.classList.toggle("asleep", asleep);
-      demo.dispatchEvent(new Event("wake"));
+      // The screen is on from the start.
+      a.currentTime = part?.matches(".inside, .front .shell")
+        ? 2700
+        : 300 + 2400 * moment(share);
     }
   };
 
   const reset = () => {
     text.style.cssText = "";
-    mac.style.transform = "";
-    pin.style.setProperty("--p", "0");
+    mac.style.cssText = "";
+    pin.style.setProperty("--near", "0");
     body.style.setProperty("--lean", "0deg");
+    tabs.style.cssText = "";
+    demo.classList.remove("asleep");
   };
 
   const top = (el: HTMLElement) => {
@@ -110,93 +116,85 @@ export const follow = () => {
     return y;
   };
 
-  const draw = (p: number) => {
-    const mode = demo.dataset.scroll;
-    const mb = demo.dataset.device === "macbook";
+  /** Where the middle of the screen lies in the hero, unmoved. */
+  const middle = () => {
+    const [, sy, , sh] = screens[macbook() ? "macbook" : "display"];
+
+    return top(mac) + mac.offsetHeight * (sy + sh / 2);
+  };
+
+  const pull = (p: number) => {
+    const [sx, sy, sw, sh] = screens[macbook() ? "macbook" : "display"];
     const width = mac.offsetWidth;
     const height = mac.offsetHeight;
-    const y = top(mac);
 
-    if (mode === "tilt") {
-      const e = ease(p);
-      open(mb ? mix(0.5, 1, e) : 1, true);
-      body.style.setProperty("--lean", mb ? "0deg" : `${mix(38, 0, e)}deg`);
-      mac.style.transform = `scale(${mix(mb ? 0.94 : 0.9, 1, e)})`;
+    // At first the screen is a little larger than the window, so its edge is out of sight.
+    const near =
+      (macbook() ? 1.1 : 1.02) *
+      Math.max(
+        pin.clientWidth / (sw * width),
+        pin.clientHeight / (sh * height)
+      );
+
+    const go = ease(span(p, 0, 0.82));
+    // Sizes change by factors: this way the camera moves evenly, without a rush at the end.
+    const size = near ** (1 - go);
+    const far = near > 1.001 ? (size - 1) / (near - 1) : 0;
+    const dx = (0.5 - sx - sw / 2) * width;
+    const from = pin.clientHeight / 2 - top(mac) - height / 2;
+    const dy = (0.5 - sy - sh / 2) * height;
+
+    mac.style.transform = `translate(${(dx * size * far).toFixed(2)}px, ${((from + dy * near) * far).toFixed(2)}px) scale(${size.toFixed(4)})`;
+    pin.style.setProperty("--near", (1 - span(p, 0.1, 0.5)).toFixed(3));
+
+    const gone = span(p, 0.02, 0.3);
+    text.style.opacity = String(1 - gone);
+    text.style.translate = `0 ${(-70 * gone).toFixed(1)}px`;
+    text.style.visibility = gone === 1 ? "hidden" : "visible";
+
+    const here = span(p, 0.5, 0.74);
+    tabs.style.opacity = String(here);
+    tabs.style.visibility = here ? "visible" : "hidden";
+    sleep(p < 0.46);
+  };
+
+  const draw = (p: number) => {
+    const mode = demo.dataset.scroll;
+
+    if (mode === "pull") {
+      open(1);
+      pull(p);
 
       return;
     }
 
-    const ceiling = 96;
-    const floor = tabs.offsetTop - 22;
-    // The device's middle and size at both ends of the way.
-    const under = text.offsetTop + text.offsetHeight + 20;
-    let z0 = Math.min((floor - under) / height, (pin.clientWidth - 24) / width);
-    let c0 = (under + floor) / 2;
-    let c1 = 0;
-    let z1 = 1;
-    const go = ease(span(p, 0, 0.78));
-
-    if (mode === "stage") {
-      z1 = Math.min((floor - ceiling) / height, (pin.clientWidth - 40) / width);
-      c1 = (ceiling + floor) / 2;
-
-      if (mb) {
-        // Shut, it is only the lower quarter of its picture. That quarter lies in the middle of the free space.
-        z0 = Math.min(1.12, (pin.clientWidth - 40) / width);
-        c0 -= 0.36 * height * z0;
-      } else {
-        // Leaning back, it looks lower than it is.
-        z0 *= 1.12;
-      }
-
-      open(mb ? ease(span(p, 0.03, 0.72)) : 1);
-      body.style.setProperty("--lean", mb ? "0deg" : `${mix(40, 0, go)}deg`);
-    } else {
-      const [, sy, , sh] = screens[mb ? "macbook" : "display"];
-      open(1);
-      body.style.setProperty("--lean", "0deg");
-      // All of the picture stays between the header and the options. The bezel leaves the window at the sides.
-      // On a phone it stops while the launcher, six tenths of the screen, still fits.
-      z1 = Math.min(
-        (floor + 8 - 44) / (sh * height),
-        pin.clientWidth / (0.6 * width)
+    if (mode === "container") {
+      open(macbook() ? mix(0.5, 1, p) : 1);
+      body.style.setProperty(
+        "--lean",
+        macbook() ? "0deg" : `${mix(20, 0, p)}deg`
       );
-      c1 = (floor + 52) / 2 - z1 * height * (sy + sh / 2 - 0.5);
+      mac.style.transform = `scale(${mix(macbook() ? 1 : 1.05, 1, p)})`;
+      text.style.translate = `0 ${mix(0, -100, p).toFixed(1)}px`;
+
+      return;
     }
 
-    const grow = mode === "zoom" ? z0 * (z1 / z0) ** go : mix(z0, z1, go);
-
-    // Zooming into a point: the way there has to follow the size, or the device swings past it.
-    const way =
-      mode === "zoom" && Math.abs(z1 - z0) > 0.01
-        ? (grow - z0) / (z1 - z0)
-        : go;
-
-    mac.style.transform = `translateY(${(mix(c0, c1, way) - y - height / 2).toFixed(2)}px) scale(${grow.toFixed(4)})`;
-    pin.style.setProperty(
-      "--p",
-      mode === "zoom" ? String(span(p, 0.12, 0.36)) : "0"
-    );
-
-    const gone = span(p, 0.04, 0.34);
-    text.style.opacity = String(1 - gone);
-    text.style.transform = `translateY(${(-90 * ease(gone)).toFixed(1)}px)`;
-    text.style.visibility = gone === 1 ? "hidden" : "visible";
+    open(1);
+    mac.style.transform = `scale(${mix(0.9, 1, ease(p)).toFixed(4)})`;
+    text.style.translate = `0 ${(way() * p * 0.42).toFixed(1)}px`;
+    text.style.opacity = String(1 - span(p, 0.25, 0.85));
   };
 
-  const target = () => {
-    const y = scrollY - (hero.getBoundingClientRect().top + scrollY);
+  /** How far the page scrolls until the motion is over. */
+  const way = () =>
+    demo.dataset.scroll === "pull"
+      ? hero.offsetHeight - innerHeight
+      : Math.max(200, middle() - innerHeight * 0.5);
 
-    if (demo.dataset.scroll === "tilt") {
-      const middle = top(mac) + mac.offsetHeight / 2;
+  const target = () => clamp(-hero.getBoundingClientRect().top / way());
 
-      return clamp(y / Math.max(220, middle - innerHeight * 0.5));
-    }
-
-    return clamp(y / (hero.offsetHeight - innerHeight));
-  };
-
-  const step = () => {
+  const step = (time: number) => {
     frame = 0;
 
     if (demo.dataset.scroll === "off") {
@@ -204,8 +202,13 @@ export const follow = () => {
     }
 
     const to = target();
-    // A wheel moves in jumps. This catches up within a few frames.
-    now = now < 0 || Math.abs(to - now) < 0.0004 ? to : now + (to - now) * 0.22;
+    // A wheel moves in jumps. This catches up in about a tenth of a second, at any frame rate.
+    const passed = Math.min(50, time - then);
+    then = time;
+    now =
+      now < 0 || Math.abs(to - now) < 0.0004
+        ? to
+        : now + (to - now) * (1 - Math.exp(-passed / 55));
     draw(now);
 
     if (now !== to) {
@@ -214,7 +217,10 @@ export const follow = () => {
   };
 
   const ask = () => {
-    frame ||= requestAnimationFrame(step);
+    if (!frame) {
+      then = performance.now() - 16;
+      frame = requestAnimationFrame(step);
+    }
   };
 
   /** After every change in the panel. */
