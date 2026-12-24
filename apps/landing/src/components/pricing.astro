@@ -1,0 +1,112 @@
+---
+import { Picture } from "astro:assets";
+import waveDeep from "../assets/wave-deep.jpg";
+import { site } from "../site";
+---
+
+<section class="get on-wave" id="get">
+  <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[900, 1600, 2880]} sizes="100vw" alt="" />
+  <div class="wrap">
+    <h2>Start free, go Pro when you need more</h2>
+    <div class="ways">
+      <div class="way">
+        <h3>Dashflow Free</h3>
+        <p class="cost">$0</p>
+        <p>Launcher, window switcher and a clipboard that remembers the last 24 hours. No time limit, no account.</p>
+      </div>
+      <div class="way ready">
+        <h3>Dashflow Pro</h3>
+        <p class="cost">{site.price.yearly} <span>a year</span></p>
+        <p>Older clipboard history, your own boards, search inside images and PDFs, iCloud sync and Keystrokes. On up to three Macs, with a 14-day trial.</p>
+      </div>
+      <div class="way life">
+        <h3>Pro Lifetime</h3>
+        <p class="cost">{site.price.lifetime} <span>once</span></p>
+        <p>Everything in Pro, in every future version. Pay one time and keep it.</p>
+      </div>
+    </div>
+    <div class="ship">
+      {site.downloadUrl ? <a class="btn light" href={site.downloadUrl}>Download for Mac</a> : <p><b>Not released yet.</b> The download will appear here. Prices are in US dollars, and taxes may be added.</p>}
+      <p>Rather build it yourself? The full code is on GitHub under AGPL-3.0, with everything unlocked. <a href={site.github}>Open on GitHub</a></p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .get {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin-inline: var(--gutter);
+    border-radius: var(--panel);
+    color: #fff;
+    background: var(--deep);
+  }
+  .get :global(.bg) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2;
+  }
+  .get {
+    padding-block: clamp(80px, 10vw, 136px);
+  }
+  .get h2 {
+    max-width: 20ch;
+  }
+  .ways {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-top: clamp(40px, 5vw, 64px);
+  }
+  .way {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: clamp(24px, 3vw, 40px);
+    border-radius: 28px;
+    background: rgb(5 12 78 / 0.72);
+  }
+  .way.ready {
+    background: #fff;
+    color: var(--ink);
+  }
+  .cost {
+    margin: 20px 0 12px;
+    font: 500 clamp(2.25rem, 4vw, 3rem) / 1 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+  .way.life {
+    background: #ffc04d;
+    color: var(--ink);
+  }
+  .cost span {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+  .ship {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 48px;
+    align-items: center;
+    margin-top: 28px;
+  }
+  .ship p {
+    max-width: 52ch;
+  }
+  .ship a:not(.btn) {
+    font-weight: 600;
+  }
+  .way > p:not(.cost) {
+    max-width: 44ch;
+  }
+  @media (max-width: 960px) {
+    .ways,
+    .ship {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
