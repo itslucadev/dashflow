@@ -11,6 +11,13 @@ test "find and open a real installed app, recover from empty search, then dismis
   type "search" "Calculator"
   clock data
   expect text "title-app:/System/Applications/Calculator.app" == "Calculator"
+  expect text "open-verb" == "Open Application"
+  type "search" "Accessibility"
+  clock data
+  expect text "open-verb" == "Open System Setting"
+  type "search" "Toggle Mute"
+  clock data
+  expect text "open-verb" == "Run System Action"
   type "search" "Finder"
   clock data
   type "search" key "Enter"
