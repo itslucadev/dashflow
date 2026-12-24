@@ -14,6 +14,7 @@ test "find and open a real installed app, recover from empty search, then dismis
   expect text "open-verb" == "Open Application"
   type "search" "Accessibility"
   clock data
+  expect text "title-setting:com.apple.Accessibility-Settings.extension" == "Accessibility"
   expect text "open-verb" == "Open System Setting"
   type "search" "Toggle Mute"
   clock data

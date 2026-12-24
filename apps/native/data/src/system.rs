@@ -2,7 +2,7 @@
 use super::local;
 use exact_runner::Value;
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString, NSWorkspace};
-use objc2_foundation::{NSFileManager, NSString, NSURL};
+use objc2_foundation::{NSArray, NSBundle, NSFileManager, NSLocale, NSString, NSURL};
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -14,7 +14,49 @@ pub struct Settings {
 struct Pane {
     id: String,
     title: String,
+    /// What a search looks through: the names in every language this Mac reads, and the id.
+    terms: String,
     path: PathBuf,
+}
+fn bundle_name(info: &plist::Dictionary) -> Option<&str> {
+    info.get("CFBundleDisplayName")
+        .or_else(|| info.get("CFBundleName"))
+        .and_then(plist::Value::as_string)
+}
+/// A pane's names, as Tinycast reads them: the preferred language first, English last. Many panes
+/// keep an internal name in Info.plist and the shown one only in this table. `base` is the name in
+/// Info.plist, which is the English one where the table has none.
+fn localized_names(pane: &Path, base: &str) -> Vec<String> {
+    let table = plist::Value::from_file(pane.join("Contents/Resources/InfoPlist.loctable")).ok();
+    let Some(table) = table.as_ref().and_then(plist::Value::as_dictionary) else {
+        return vec![base.into()];
+    };
+    // English leads, because macOS answers with the first one when it knows no better.
+    let available = NSArray::from_retained_slice(
+        &std::iter::once("en")
+            .chain(table.keys().map(String::as_str).filter(|k| *k != "en"))
+            .map(NSString::from_str)
+            .collect::<Vec<_>>(),
+    );
+    let mut names = Vec::new();
+    for language in NSLocale::preferredLanguages()
+        .iter()
+        .chain([NSString::from_str("en")])
+    {
+        let name = NSBundle::preferredLocalizationsFromArray_forPreferences(
+            &available,
+            Some(&NSArray::from_retained_slice(&[language])),
+        )
+        .firstObject()
+        .and_then(|l| table.get(&l.to_string()))
+        .and_then(plist::Value::as_dictionary)
+        .and_then(bundle_name)
+        .unwrap_or(base);
+        if !names.iter().any(|n| n == name) {
+            names.push(name.into());
+        }
+    }
+    names
 }
 impl Settings {
     pub fn search(&mut self, query: &str) -> Vec<Value> {
@@ -53,18 +95,16 @@ impl Settings {
                     else {
                         continue;
                     };
-                    let title = match id {
-                        "com.apple.Battery-Settings.extension" => "Battery",
-                        "com.apple.HeadphoneSettings" => "Headphones",
-                        _ => d
-                            .get("CFBundleDisplayName")
-                            .or_else(|| d.get("CFBundleName"))
-                            .and_then(plist::Value::as_string)
-                            .unwrap_or(id),
+                    let mut names = match id {
+                        "com.apple.Battery-Settings.extension" => vec!["Battery".into()],
+                        "com.apple.HeadphoneSettings" => vec!["Headphones".into()],
+                        _ => localized_names(&path, bundle_name(d).unwrap_or(id)),
                     };
                     panes.push(Pane {
                         id: id.into(),
-                        title: title.into(),
+                        // "Wi\u{2011}Fi" is written with a hyphen nobody types.
+                        terms: format!("{} {id}", names.join(" ")).replace('\u{2011}', "-"),
+                        title: names.swap_remove(0),
                         path,
                     });
                 }
@@ -76,7 +116,7 @@ impl Settings {
             .as_ref()
             .unwrap()
             .iter()
-            .filter(|p| local::matches(&format!("{} {}", p.title, p.id), query))
+            .filter(|p| local::matches(&p.terms, query))
             .map(|p| {
                 local::entry(
                     &format!("setting:{}", p.id),
