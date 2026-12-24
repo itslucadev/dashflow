@@ -406,20 +406,21 @@ impl Theme {
 const KEYCAP_ROUNDNESS: f64 = 2.6;
 /// A keycap outline in a `w` x `h` box: a superellipse over the key's height, with straight
 /// top and bottom edges added for keys wider than tall so long labels do not turn into lenses.
+/// A key narrower than tall (a short repeat count) is squeezed to its width.
 fn keycap_path(w: f64, h: f64) -> CFRetained<CGMutablePath> {
     let path = CGMutablePath::new();
-    let r = h / 2.;
+    let (rx, ry) = (w.min(h) / 2., h / 2.);
     let stretch = (w - h).max(0.);
     let e = 2. / KEYCAP_ROUNDNESS;
     let steps = 128;
     for i in 0..=steps {
         let t = std::f64::consts::TAU * i as f64 / steps as f64;
         let (s, c) = t.sin_cos();
-        let x = r * c.signum() * c.abs().powf(e);
-        let y = r * s.signum() * s.abs().powf(e);
+        let x = rx * c.signum() * c.abs().powf(e);
+        let y = ry * s.signum() * s.abs().powf(e);
         // Right half moves right by the extra width; x = 0 is shared, so the edge stays flat.
-        let x = r + x + if c > 0. { stretch } else { 0. };
-        let y = r + y;
+        let x = rx + x + if c > 0. { stretch } else { 0. };
+        let y = ry + y;
         unsafe {
             if i == 0 {
                 CGMutablePath::move_to_point(Some(&path), std::ptr::null(), x, y);
