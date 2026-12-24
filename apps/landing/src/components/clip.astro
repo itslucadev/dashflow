@@ -7,6 +7,7 @@ interface Props {
   zoom?: number;
   focus?: string;
 }
+
 const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
 ---
 
@@ -39,10 +40,12 @@ const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
     {for (const v of document.querySelectorAll<HTMLVideoElement>("video[data-clip]")) {
       const at = Number(v.dataset.at);
       let seen = false;
+
       const play = () => {
         if (seen) {start(v);}
         else {v.pause();}
       };
+
       v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
       v.addEventListener("ended", () => {
         v.currentTime = at;
@@ -52,6 +55,7 @@ const { name, label, at = 0, zoom = 1, focus = "50% 50%" } = Astro.props;
       // Loads a little ahead, so it moves as soon as it scrolls in.
       new IntersectionObserver((entries, near) => {
         if (!entries.some((e) => e.isIntersecting)) {return;}
+
         v.preload = "auto";
         near.disconnect();
       }, { rootMargin: "600px" }).observe(v);

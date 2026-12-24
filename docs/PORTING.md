@@ -8,15 +8,15 @@ The source applications define behavior unless this document says otherwise. Por
 
 All settings use Tinycast’s settings design: sidebar, navigation toolbar and grouped forms. Switchy and Clippy contribute setting contents and behavior only. Their own settings layouts must not be carried into Dashflow. The launcher, window switcher and clipboard shelf retain their respective reference designs.
 
-| Module | Reference and accepted changes |
-| --- | --- |
-| Launcher | Tinycast app launching and launcher behavior. Remove AI, Quick Actions, extensions, window management, Quick Links and Apple Shortcuts. |
-| Window switching | Switchy behavior, including keyboard-driven switching. Keep this separate from window resizing/tiling, which is excluded. |
-| Clipboard | Clippy's bottom-opening visual shelf and appearance settings. Add persistent history, excluded applications, local image OCR/PDF text extraction, and iCloud. Semantic search optional later. |
-| Dictation | Handy functionality, model management, dictionary, history and advanced settings, within the app's common settings. Preserve the agreed scratchpad, styles, optional transformations and flowbar requirements; verify reference support individually rather than assuming parity. |
-| Snippets | Keep snippets and pinned content. |
-| File search | Find project folders and files, open in a chosen editor, exclude dependencies/build products by default. Cross-project source-content search is not in the first port. |
-| Utilities | Selected Vorssaint functions: keep awake, system/network monitoring, energy and cleaning mode. |
+| Module           | Reference and accepted changes                                                                                                                                                                                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launcher         | Tinycast app launching and launcher behavior. Remove AI, Quick Actions, extensions, window management, Quick Links and Apple Shortcuts.                                                                                                                                           |
+| Window switching | Switchy behavior, including keyboard-driven switching. Keep this separate from window resizing/tiling, which is excluded.                                                                                                                                                         |
+| Clipboard        | Clippy's bottom-opening visual shelf and appearance settings. Add persistent history, excluded applications, local image OCR/PDF text extraction, and iCloud. Semantic search optional later.                                                                                     |
+| Dictation        | Handy functionality, model management, dictionary, history and advanced settings, within the app's common settings. Preserve the agreed scratchpad, styles, optional transformations and flowbar requirements; verify reference support individually rather than assuming parity. |
+| Snippets         | Keep snippets and pinned content.                                                                                                                                                                                                                                                 |
+| File search      | Find project folders and files, open in a chosen editor, exclude dependencies/build products by default. Cross-project source-content search is not in the first port.                                                                                                            |
+| Utilities        | Selected Vorssaint functions: keep awake, system/network monitoring, energy and cleaning mode.                                                                                                                                                                                    |
 
 ## Data behavior
 
@@ -29,14 +29,14 @@ All settings use Tinycast’s settings design: sidebar, navigation toolbar and g
 
 ## Reference revisions
 
-| Source | Revision | License |
-| --- | --- | --- |
-| https://github.com/expo/exact | a3970a4184767ab8217a8c07ea185e54e036d879 | MIT |
-| https://github.com/abue-ammar/tinycast | 6fa8ba1225be0777ef769f1816bffc7da213f91d | AGPL-3.0-or-later |
-| https://github.com/itslucadev/switchy (fork of https://github.com/lwouis/alt-tab-macos) | 31df4277644d4f76d64d57e104e4a0679d8b97b8 | GPL-3.0 |
-| https://github.com/cjpais/Handy | Not yet pinned for port | MIT |
-| https://github.com/vorssaint/vorssaint-utils | Not yet pinned for port | GPL-3.0-or-later |
-| Clippy | Local source, no verified remote | Written by Lucas, modelled on Paste (his statement, 2026-12-22); no license file found |
+| Source                                                                                  | Revision                                 | License                                                                                |
+| --------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| https://github.com/expo/exact                                                           | a3970a4184767ab8217a8c07ea185e54e036d879 | MIT                                                                                    |
+| https://github.com/abue-ammar/tinycast                                                  | 6fa8ba1225be0777ef769f1816bffc7da213f91d | AGPL-3.0-or-later                                                                      |
+| https://github.com/itslucadev/switchy (fork of https://github.com/lwouis/alt-tab-macos) | 31df4277644d4f76d64d57e104e4a0679d8b97b8 | GPL-3.0                                                                                |
+| https://github.com/cjpais/Handy                                                         | Not yet pinned for port                  | MIT                                                                                    |
+| https://github.com/vorssaint/vorssaint-utils                                            | Not yet pinned for port                  | GPL-3.0-or-later                                                                       |
+| Clippy                                                                                  | Local source, no verified remote         | Written by Lucas, modelled on Paste (his statement, 2026-12-22); no license file found |
 
 Local Exact patches (apply in the Exact checkout with `git apply`; reapply after every Exact update until upstream has them):
 

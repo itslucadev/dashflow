@@ -364,25 +364,32 @@ const emoji = [
 
   const keys = one("#keys");
   const stage = one(".stage", keys);
-  const names: Record<string, string> = { " ": "space", Alt: "⌥", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", Backspace: "⌫", Control: "⌃", Enter: "↩", Escape: "esc", Meta: "⌘", Shift: "⇧", Tab: "⇥" };
+  const names = new Map([[" ", "space"], ["Alt", "⌥"], ["ArrowDown", "↓"], ["ArrowLeft", "←"], ["ArrowRight", "→"], ["ArrowUp", "↑"], ["Backspace", "⌫"], ["Control", "⌃"], ["Enter", "↩"], ["Escape", "esc"], ["Meta", "⌘"], ["Shift", "⇧"], ["Tab", "⇥"]]);
+
   const press = (list: string[]) =>
     stage.replaceChildren(
       ...list.map((k) => {
         const cap = document.createElement("span");
         cap.className = "cap";
         cap.textContent = k;
+
         return cap;
       }),
     );
+
   let near = false;
+
   new IntersectionObserver(([e]) => (near = e.isIntersecting), { threshold: 0.6 }).observe(stage);
+
   addEventListener("keydown", (e) => {
     // Never echo what someone types into a field.
-    if (!near || e.repeat || (e.target as Element).closest?.("input, textarea")) {return;}
+    if (!near || e.repeat || (e.target instanceof Element && e.target.closest("input, textarea"))) {return;}
+
     const mods = [e.ctrlKey && "⌃", e.altKey && "⌥", e.shiftKey && "⇧", e.metaKey && "⌘"].filter((m): m is string => !!m);
-    const key = names[e.key] ?? (e.code.startsWith('Key') ? e.code.slice(3) : e.key.toUpperCase());
+    const key = names.get(e.key) ?? (e.code.startsWith('Key') ? e.code.slice(3) : e.key.toUpperCase());
     press(mods.includes(key) ? mods : [...mods, key]);
   });
+
   for (const b of keys.querySelectorAll<HTMLButtonElement>("[data-keys]")) {
     b.addEventListener("click", () => press((b.dataset.keys ?? "").split(" ")));
   }
@@ -391,13 +398,16 @@ const emoji = [
   const input = one<HTMLInputElement>("input", toy);
   const results = one(".results", toy);
   const none = one(".none", toy);
+
   input.addEventListener("input", () => {
     const q = input.value.trim().toLowerCase();
     let found = 0;
+
     for (const s of results.querySelectorAll("span")) {
       s.hidden = !!q && !(s.dataset.words ?? "").split(" ").some((w) => w.startsWith(q));
       found += Number(!s.hidden);
     }
+
     results.classList.toggle("few", !!q && found < 7);
     none.hidden = found > 0;
   });

@@ -7,16 +7,19 @@ export const guides: [string, string][] = [
   ["Mac window switchers", "/mac-window-switchers"],
   ["Clipboard history on a Mac", "/clipboard-history-on-mac"],
 ];
+
 export const compare = apps.map((a): [string, string] => [
   `Dashflow vs ${a.name}`,
   `/vs/${a.slug}`,
 ]);
+
 export const product: [string, string][] = [
   ["Features", "/#features"],
   ["Get it", "/#get"],
   ["Changelog", "/changelog"],
   ["GitHub", site.github],
 ];
+
 export const help: [string, string][] = [
   ["FAQ", "/#faq"],
   ["My account", "/account"],

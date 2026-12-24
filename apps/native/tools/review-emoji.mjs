@@ -15,25 +15,33 @@ import { padApp, padBinary, padPattern, tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
 const dir = path.resolve(native, "../../captures/parity/2026-11-14-emoji");
+
 mkdirSync(dir, { recursive: true });
+
 const bundle = path.join(padApp, "Contents");
+
 mkdirSync(path.join(bundle, "MacOS"), { recursive: true });
+
 writeFileSync(
   path.join(bundle, "Info.plist"),
   `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>app.lucabecker.dashflow.parity-pad</string><key>CFBundleName</key><string>ParityPad</string><key>CFBundleExecutable</key><string>ParityPad</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>`
 );
+
 execFileSync("swiftc", [
   path.resolve(native, "tools/parity-pad.swift"),
   "-o",
   path.join(bundle, "MacOS/ParityPad"),
 ]);
+
 const backup = path.join(tmp, "emoji-clipboard.json");
 const output = path.join(tmp, "parity-pad.txt");
+
 execFileSync("swift", [
   path.resolve(native, "tools/preserve-clipboard.swift"),
   "save",
   backup,
 ]);
+
 try {
   execFileSync("pkill", ["-TERM", "-f", padPattern], { stdio: "ignore" });
 } catch (error) {
@@ -41,8 +49,11 @@ try {
     throw error;
   }
 }
+
 const pad = spawn(padBinary, [output], { stdio: "ignore" });
+
 await wait(400);
+
 const options = {
   app: native,
   bind: ["global-shortcuts"],
@@ -52,28 +63,33 @@ const options = {
   size: [758, 64],
   storage: `emoji-parity-${Date.now()}`,
 };
+
 let s = await open(options);
 let passed = false;
 let snap;
 let lay;
 const checks = [];
 const state = () => s.state();
+
 const settle = async () => {
   await s.clock("data");
   await s.clock("+180 real");
   await s.clock("data");
 };
+
 const tray = async (id) => {
   await s.tap("tray");
   await s.tap(id);
   await settle();
 };
+
 const category = async (id) => {
   await s.tap("character-category");
   await settle();
   await s.tap(`category-${id}`);
   await settle();
 };
+
 try {
   await settle();
   await tray("tray-characters");
@@ -105,6 +121,7 @@ try {
     "Eight 82.75pt square cells, 8pt gaps, real section title and 559-item count match Tinycast"
   );
   await s.screenshot(path.join(dir, "dashflow-after.png"), true);
+
   const wid = execFileSync(
     "swift",
     [
@@ -113,6 +130,7 @@ try {
     ],
     { encoding: "utf-8" }
   ).trim();
+
   execFileSync("screencapture", [
     "-x",
     "-o",
@@ -302,6 +320,7 @@ try {
   await s.close();
   pad.kill("SIGTERM");
   const current = execFileSync("/usr/bin/pbpaste", { encoding: "utf-8" });
+
   if (["😀", "👋🏽"].includes(current)) {
     execFileSync("swift", [
       path.resolve(native, "tools/preserve-clipboard.swift"),
@@ -312,4 +331,5 @@ try {
     unlinkSync(backup);
   }
 }
+
 console.log(JSON.stringify({ checks, result: "passed" }));

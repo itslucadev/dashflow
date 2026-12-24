@@ -6,6 +6,7 @@ interface Props {
   kind: App["kind"];
   apps: App[];
 }
+
 const { kind, apps } = Astro.props;
 const columns = [{ cells: dashflow[kind], name: "Dashflow", slug: "" }, ...apps];
 ---

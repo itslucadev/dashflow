@@ -33,7 +33,7 @@ Window access requires granting **Dashflow** Accessibility permission in System 
 
 ```sh
 bun run build       # native macOS build
-bun run check       # Contract diagnostics, Rust formatting and Clippy
+bun run check       # lint and format, Contract diagnostics, Rust formatting and Clippy
 bun run test:e2e    # real macOS host, authored Contract workflows
 ```
 

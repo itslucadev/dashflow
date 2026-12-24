@@ -4,9 +4,11 @@ export const one = <T extends Element = HTMLElement>(
   root: ParentNode = document
 ) => {
   const found = root.querySelector<T>(selector);
+
   if (!found) {
     throw new Error(`Missing on this page: ${selector}`);
   }
+
   return found;
 };
 
@@ -14,6 +16,7 @@ export const one = <T extends Element = HTMLElement>(
 export const start = async (video: HTMLVideoElement) => {
   try {
     await video.play();
+
     return true;
   } catch {
     return false;
@@ -30,9 +33,11 @@ export const recover = (videos: HTMLVideoElement[], resume: () => void) => {
       resume();
     }
   };
+
   for (const video of videos) {
     video.addEventListener("pause", () => setTimeout(visible, 400));
   }
+
   addEventListener("pageshow", (e) => {
     // Back on a page Chrome kept: its videos stand still but count as playing until they are paused once.
     if (e.persisted) {
@@ -40,10 +45,13 @@ export const recover = (videos: HTMLVideoElement[], resume: () => void) => {
         video.pause();
       }
     }
+
     visible();
   });
+
   for (const type of ["focus", "pointerdown", "keydown"]) {
     addEventListener(type, visible);
   }
+
   document.addEventListener("visibilitychange", visible);
 };

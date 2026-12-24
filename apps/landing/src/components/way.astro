@@ -5,7 +5,9 @@ import type { App } from "../data/compare";
 interface Props {
   view: App["view"];
 }
+
 const { view } = Astro.props;
+
 const windows = [
   { c: "#ffd35c", k: "text", t: "Trip to Lisbon" },
   { c: "#58d68d", k: "grid", t: "Budget 2027" },
@@ -13,6 +15,7 @@ const windows = [
   { c: "#ff8f7a", k: "photo", t: "Beach photos" },
   { c: "#c79bff", k: "code", t: "index.ts" },
 ];
+
 const cards = view === "shelf";
 ---
 

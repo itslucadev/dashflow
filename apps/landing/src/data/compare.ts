@@ -1,5 +1,6 @@
 /** true = yes, false = no, text = yes with a limit, or a plain fact. */
 export type Cell = boolean | string;
+
 export interface App {
   slug: string;
   name: string;
