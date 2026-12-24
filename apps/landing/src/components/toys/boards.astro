@@ -1,0 +1,415 @@
+---
+// The clipboard shelf with someone's own boards. A clip gets pinned to a board by itself, or by the visitor.
+import ClipCard from "./clip-card.astro";
+import Tile from "./tile.astro";
+
+const boards = [
+  { color: "#ff2d55", id: "lisbon", name: "Lisbon trip" },
+  { color: "#30b455", id: "launch", name: "Launch" },
+  { color: "#ff9500", id: "recipes", name: "Recipes" },
+];
+
+const clips = [
+  { boards: "", card: { image: "clip-receipt", kind: "Image", note: "900 × 900 · PNG", tone: "sky", when: "Just now" }, name: "Photo of a café receipt" },
+  { boards: "launch", card: { kind: "Text", text: "Launch day: post the film at nine, answer mail, then lunch with everyone.", tone: "yellow", when: "4 min ago" }, name: "Note about the launch day" },
+  { boards: "lisbon", card: { image: "clip-poster", kind: "Image", note: "900 × 900 · PNG", tone: "sky", when: "12 min ago" }, name: "Concert poster" },
+  { boards: "recipes", card: { kind: "Text", text: "200 g flour, two eggs, a pinch of salt. Let it rest for half an hour.", tone: "yellow", when: "1 hr ago" }, name: "Pasta dough recipe" },
+  { boards: "launch", card: { color: "#0E9F6E", kind: "Color", tone: "coral", when: "2 hr ago" }, name: "Green, 0E9F6E" },
+  { boards: "lisbon", card: { kind: "Text", text: "Ana has the keys. Third floor, the blue door on the left.", tone: "green", when: "Yesterday" }, name: "Message about the keys" },
+] as const;
+---
+
+<Tile id="boards" title="Boards">
+  <div class="scene" role="group" aria-label="Clipboard shelf with boards, try it">
+    <div class="shelf">
+      <div class="row">
+        <svg class="find" viewBox="0 0 14 14" aria-hidden="true"><circle cx="6" cy="6" r="4.4" /><path d="m9.4 9.4 3.4 3.4" /></svg>
+        <button type="button" data-board="history" aria-pressed="true"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.2A5.8 5.8 0 1 1 1.2 7M2 1.6v2.6h2.6M7 4v3.2l2.2 1.3" /></svg>Clipboard</button>
+        {boards.map((b) => <button type="button" data-board={b.id} aria-pressed="false" style={`--dot:${b.color}`}><i></i>{b.name}</button>)}
+        <svg class="plus" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v11M1.5 7h11" /></svg>
+      </div>
+      <div class="cards">
+        {clips.map((c, i) => <button type="button" class="clip" data-clip-id={i} data-boards={c.boards} aria-haspopup="menu" aria-label={`${c.name}, choose a board`}><ClipCard {...c.card} /></button>)}
+      </div>
+    </div>
+    <div class="menus" hidden>
+      <div class="menu first" aria-hidden="true"><span class="lit">Pin to Pinboard <svg viewBox="0 0 8 12"><path d="m2 2 4 4-4 4" /></svg></span></div>
+      <div class="menu" role="menu" aria-label="Pin to Pinboard">
+        {boards.map((b) => <button type="button" role="menuitem" data-pin={b.id}>{b.name}</button>)}
+      </div>
+    </div>
+    <svg class="pointer" viewBox="0 0 20 28" aria-hidden="true"><path d="M2 2v20l5-4.6 3.2 7.6 3.6-1.5-3.2-7.4H18z" /></svg>
+  </div>
+  <p slot="text">Pin the clips you reuse, sorted your way. Four starter boards are free, and Pro adds as many of your own as you like.</p>
+</Tile>
+
+<style>
+  .scene {
+    --u: 1px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 440px;
+    padding-left: 28px;
+    background: #ffb3d1;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  }
+  .shelf {
+    flex: none;
+    width: 900px;
+    padding: 18px 0 22px 18px;
+    border-radius: 28px;
+    background: linear-gradient(115deg, #1d50f0, #1233b8 45%, #0c1c7c 75%);
+    box-shadow: inset 0 0 0 1px rgb(150 180 255 / 0.4), 0 24px 50px rgb(120 20 70 / 0.32);
+  }
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    color: #cdd8fb;
+  }
+  .row svg {
+    flex: none;
+    width: 14px;
+  }
+  .find {
+    margin: 0 8px 0 4px;
+  }
+  .plus {
+    margin-left: 8px;
+  }
+  .row button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 16px;
+    color: inherit;
+    background: none;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.16s ease-out, color 0.16s ease-out;
+  }
+  .row button:hover {
+    color: #fff;
+  }
+  .row [aria-pressed="true"] {
+    color: #fff;
+    background: rgb(255 255 255 / 0.18);
+  }
+  .row i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--dot);
+  }
+  .cards {
+    display: flex;
+    gap: 11px;
+    margin-top: 16px;
+  }
+  .clip {
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    background: none;
+    cursor: pointer;
+  }
+  .clip[hidden] {
+    display: none;
+  }
+  .clip.on {
+    box-shadow: 0 0 0 3px #3aa0ff;
+  }
+  .clip:not([data-boards=""]) :global(.pin) {
+    display: block;
+  }
+  .cards.turn .clip {
+    animation: turn 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes turn {
+    from { opacity: 0; translate: 14px 0; }
+  }
+  .scene :focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+  }
+  .menus {
+    position: absolute;
+    left: var(--x, 90px);
+    top: 214px;
+    display: flex;
+    align-items: flex-start;
+    animation: open 0.12s ease-out;
+  }
+  .menus[hidden] {
+    display: none;
+  }
+  @keyframes open {
+    from { opacity: 0; }
+  }
+  .menu {
+    padding: 5px;
+    border-radius: 12px;
+    color: #fff;
+    background: #47484f;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2), 0 12px 28px rgb(0 0 20 / 0.45);
+    font-size: 13px;
+  }
+  .menu span,
+  .menu button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 30px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 8px;
+    color: inherit;
+    background: none;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .menu .lit {
+    background: rgb(255 255 255 / 0.14);
+  }
+  .menu span svg {
+    width: 7px;
+  }
+  .menu button:hover,
+  .menu button:focus,
+  .menu button.on {
+    outline: 0;
+    background: #0a7bff;
+  }
+  .pointer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 20px;
+    fill: #0b0b0d;
+    stroke: #fff;
+    stroke-width: 1.6;
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+    pointer-events: none;
+    opacity: 0;
+    transition: transform 0.7s cubic-bezier(0.45, 0, 0.15, 1), opacity 0.2s, scale 0.12s;
+  }
+  .pointer.on {
+    opacity: 1;
+  }
+  .pointer.press {
+    scale: 0.86;
+  }
+  @media (max-width: 1100px) {
+    .scene {
+      padding-left: 18px;
+    }
+    .row button {
+      padding-inline: 8px;
+    }
+    .find,
+    .row [data-board="history"] svg {
+      display: none;
+    }
+  }
+  @media (max-width: 860px) {
+    .scene {
+      height: 380px;
+    }
+    .menus {
+      top: 184px;
+    }
+  }
+  @media (max-width: 480px) {
+    .scene {
+      --u: 0.9px;
+      height: 350px;
+      padding-left: 12px;
+    }
+    .shelf {
+      padding-left: 12px;
+    }
+    .row button {
+      font-size: 12px;
+    }
+    .menus {
+      top: 170px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cards.turn .clip,
+    .menus {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { one } from "../../dom";
+  import { around, inside, seen, still, story, walk } from "./seen";
+
+  const scene = one("#boards .scene");
+  const cards = one(".cards", scene);
+  const menus = one(".menus", scene);
+  const pointer = one(".pointer", scene);
+  const tabs = [...scene.querySelectorAll<HTMLElement>("[data-board]")];
+  const clips = [...scene.querySelectorAll<HTMLElement>(".clip")];
+  const items = [...menus.querySelectorAll<HTMLElement>("[data-pin]")];
+  const [receipt] = clips;
+  let chosen = receipt;
+  let mine = false;
+
+  const show = (board: string) => {
+    for (const tab of tabs) {tab.setAttribute("aria-pressed", String(tab.dataset.board === board));}
+
+    for (const clip of clips) {clip.hidden = board !== "history" && !clip.dataset.boards?.split(" ").includes(board);}
+
+    cards.classList.remove("turn");
+    // Reading the size makes the browser start the animation again.
+    cards.getBoundingClientRect();
+    cards.classList.add("turn");
+  };
+
+  const mark = (clip?: HTMLElement) => {
+    for (const c of clips) {c.classList.toggle("on", c === clip);}
+  };
+
+  const close = () => (menus.hidden = true);
+
+  const open = (clip: HTMLElement) => {
+    chosen = clip;
+    mark(clip);
+    menus.hidden = false;
+
+    // Next to the card, and always inside the stage.
+    const room = scene.clientWidth - menus.offsetWidth - 10;
+    const left = clip.getBoundingClientRect().left - scene.getBoundingClientRect().left + 40;
+
+    menus.style.setProperty("--x", `${Math.max(8, Math.min(left, room))}px`);
+  };
+
+  const pin = (board: string) => {
+    const on = new Set(chosen.dataset.boards?.split(" ").filter(Boolean));
+
+    on.add(board);
+    chosen.dataset.boards = [...on].join(" ");
+    close();
+  };
+
+  if (still) {
+    // The result instead of the way there.
+    pin("lisbon");
+    show("lisbon");
+  } else {
+    const move = (target: Element, x = 0.5, y = 0.5) => {
+      const box = target.getBoundingClientRect();
+      const base = scene.getBoundingClientRect();
+
+      pointer.style.transform = `translate(${box.left - base.left + box.width * x}px, ${box.top - base.top + box.height * y}px)`;
+      pointer.classList.add("on");
+    };
+
+    const press = () => {
+      pointer.classList.add("press");
+      setTimeout(() => pointer.classList.remove("press"), 140);
+    };
+
+    const [history, lisbon] = tabs;
+    const [first] = items;
+
+    const play = story([
+      { run: () => { receipt.dataset.boards = ""; close(); mark(); show("history"); move(cards, 0.32, 1.1); }, wait: 1000 },
+      { run: () => move(receipt, 0.3, 0.52), wait: 850 },
+      { run: () => { press(); open(receipt); }, wait: 600 },
+      { run: () => { first.classList.add("on"); move(first, 0.4, 0.5); }, wait: 950 },
+      { run: () => { press(); first.classList.remove("on"); pin("lisbon"); }, wait: 750 },
+      { run: () => { mark(); move(lisbon, 0.5, 0.5); }, wait: 850 },
+      { run: () => { press(); show("lisbon"); }, wait: 2800 },
+      { run: () => move(history, 0.5, 0.5), wait: 850 },
+      { run: () => { press(); show("history"); }, wait: 1600 },
+    ]);
+
+    seen(scene, 0.5, (on) => {
+      if (!mine) {play(on);}
+    });
+
+    // Whoever clicks takes over from the demo.
+    const take = () => {
+      if (mine) {return;}
+
+      mine = true;
+      play(false);
+      pointer.classList.remove("on");
+      first.classList.remove("on");
+      close();
+      mark();
+    };
+
+    scene.addEventListener("pointerdown", take, { capture: true });
+    scene.addEventListener("focusin", take);
+  }
+
+  one(".row", scene).addEventListener("click", (e) => {
+    const board = around(e, "[data-board]")?.dataset.board;
+
+    if (board) {
+      close();
+      mark();
+      show(board);
+    }
+  });
+
+  const ask = (e: Event) => {
+    const clip = around(e, ".clip");
+
+    if (clip) {
+      e.preventDefault();
+      open(clip);
+      items[0].focus({ preventScroll: true });
+    }
+  };
+
+  cards.addEventListener("click", ask);
+
+  cards.addEventListener("contextmenu", ask);
+
+  menus.addEventListener("click", (e) => {
+    const board = around(e, "[data-pin]")?.dataset.pin;
+
+    if (board) {
+      pin(board);
+      chosen.focus({ preventScroll: true });
+    }
+  });
+
+  menus.addEventListener("keydown", (e) => {
+    if (walk(e, items)) {return;}
+
+    if (e.key === "Escape" || e.key === "Tab") {
+      e.preventDefault();
+      close();
+      chosen.focus({ preventScroll: true });
+    }
+  });
+
+  document.addEventListener("pointerdown", (e) => {
+    if (mine && !inside(menus, e.target)) {close();}
+  });
+</script>

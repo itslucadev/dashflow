@@ -1,0 +1,815 @@
+---
+// The emoji picker, rebuilt from the app: its measures, its catalogue, its search and its keys. One px here is one point there.
+import { Picture } from "astro:assets";
+import characters from "../../../../native/data/assets/characters.txt?raw";
+import waveDeep from "../../assets/wave-deep.jpg";
+import { categories } from "./emoji-search";
+import Tile from "./tile.astro";
+
+const frequent = ["🎉", "❤️", "👍", "😂", "🚀", "✨", "🌊", "🙌"];
+const all = characters.split("\n").map((l) => l.split("|"));
+const people = all.filter((c) => c[2] === "sp");
+const menu = [["all", "All Categories"], ["frequent", "Frequently Used"], ...categories];
+---
+
+<Tile id="emoji" title="Emoji & symbols" wide>
+  <div class="scene">
+    <Picture class="bg" src={waveDeep} formats={["avif", "webp"]} widths={[800, 1160, 2320]} sizes="(max-width: 1200px) 100vw, 1160px" alt="" loading="lazy" />
+    <div class="picker" role="group" aria-label="Emoji picker, try it">
+      <div class="top">
+        <svg class="back" viewBox="0 0 22 22" aria-hidden="true"><path d="m13.5 4.5-6.5 6.5 6.5 6.5" /></svg>
+        <input class="search" type="text" role="combobox" inputmode="search" enterkeyhint="done" aria-label="Search emoji and symbols" aria-expanded="true" aria-controls="emoji-grid" aria-autocomplete="list" placeholder="Search emoji and symbols…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button class="category" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="emoji-categories">
+          <svg viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="2" /><path d="M1 5h12M1 9h12M5 1v12M9 1v12" /></svg>
+          <span>All Categories</span>
+          <svg class="chevron" viewBox="0 0 10 10" aria-hidden="true"><path d="m1.5 3.5 3.5 3.5 3.5-3.5" /></svg>
+        </button>
+      </div>
+      <div class="grid" id="emoji-grid" role="listbox" aria-label="Emoji and symbols">
+        <div class="section">
+          <p>Frequently Used <span>{frequent.length}</span></p>
+          <div class="cells">{frequent.map((g, i) => <div class:list={["cell", { on: i === 0 }]}>{g}</div>)}</div>
+        </div>
+        <div class="section">
+          <p>Smileys & People <span>{people.length}</span></p>
+          <div class="cells">{people.slice(0, 32).map(([g]) => <div class="cell">{g}</div>)}</div>
+        </div>
+      </div>
+      <div class="menu categories" id="emoji-categories" role="menu" aria-label="Category" hidden>
+        {menu.map(([id, title]) => <button type="button" role="menuitemradio" aria-checked={id === "all" ? "true" : "false"} tabindex="-1" data-category={id}>{title}</button>)}
+      </div>
+      <div class="menu actions" id="emoji-actions" role="menu" aria-label="Actions" hidden>
+        <button type="button" role="menuitem" tabindex="-1" data-action="copy">Copy to Clipboard <span class="keys"><i>⌘</i><i>↵</i></span></button>
+        <button type="button" role="menuitem" tabindex="-1" data-action="pin"><span class="pin-label">Pin Emoji</span> <span class="keys"><i>⌘</i><i>.</i></span></button>
+      </div>
+      <div class="foot">
+        <button class="copy" type="button"><span class="copy-label">Copy to Clipboard</span> <span class="keys"><i>↵</i></span></button>
+        <button class="more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="emoji-actions">Actions <span class="keys"><i>⌘</i><i>K</i></span></button>
+      </div>
+    </div>
+    <div class="tries">
+      <span>Try</span>
+      {["ocean", "dance", "beach"].map((w) => <button type="button" data-try={w}>{w}</button>)}
+      <button type="button" class="local" hidden></button>
+    </div>
+    <p class="said" aria-live="polite"></p>
+  </div>
+  <p slot="text">Search by meaning and paste straight into the app you came from. It understands English, and also German, Spanish, French and more when your Mac is set to them.</p>
+</Tile>
+
+<style>
+  .scene {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 56px 16px 28px;
+    background: var(--deep);
+  }
+  .scene :global(.bg) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .picker {
+    position: relative;
+    width: min(100%, 750px);
+    height: 475px;
+    overflow: hidden;
+    border-radius: 26px;
+    color: #fff;
+    background: linear-gradient(rgb(13 34 140 / 0.7), rgb(12 24 104 / 0.76));
+    box-shadow: inset 0 0 0 1px rgb(130 165 255 / 0.34), 0 0 0 1px rgb(2 6 50 / 0.55), 0 26px 60px rgb(1 4 50 / 0.55);
+    backdrop-filter: blur(26px) saturate(1.4);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  }
+  .top {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 56px;
+    padding: 0 16px;
+  }
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .back {
+    flex: none;
+    width: 22px;
+    stroke-width: 2;
+    opacity: 0.65;
+  }
+  .search {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    color: #fff;
+    background: none;
+    caret-color: #fff;
+    font-family: inherit;
+    font-size: 20px;
+  }
+  .search::placeholder {
+    color: #a9b8ec;
+    opacity: 1;
+  }
+  button {
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  .picker :focus-visible,
+  .tries :focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+  }
+  .picker .search:focus-visible {
+    outline: 0;
+  }
+  .category {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 0 9px;
+    border-radius: 8px;
+    color: #d3dcfa;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .category:hover,
+  .category[aria-expanded="true"] {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .category svg {
+    width: 13px;
+  }
+  .category .chevron {
+    width: 10px;
+    stroke-width: 1.4;
+    transition: rotate 0.16s ease-out;
+  }
+  .category[aria-expanded="true"] .chevron {
+    rotate: 180deg;
+  }
+  /* Scrolls only once someone uses the picker, so it never catches a page being scrolled past. */
+  .grid {
+    position: absolute;
+    inset: 48px 0 0;
+    overflow: hidden;
+    padding: 0 16px 60px;
+    mask-image: linear-gradient(transparent, #000 8px, #000 84%, transparent);
+    scrollbar-width: none;
+  }
+  .live .grid {
+    overflow-y: auto;
+  }
+  .picker :global(.section > p) {
+    display: flex;
+    align-items: end;
+    gap: 7px;
+    height: 36px;
+    padding-bottom: 8px;
+    color: rgb(255 255 255 / 0.66);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  .picker :global(.section:first-child > p) {
+    height: 28px;
+  }
+  .picker :global(.section > p span) {
+    opacity: 0.7;
+  }
+  .picker :global(.cells) {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .picker :global(.cell) {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 12px;
+    background: rgb(255 255 255 / 0.05);
+    font: 400 38px/1 "Apple Color Emoji", -apple-system, system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s ease-out;
+  }
+  .picker :global(.cell:hover) {
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.4);
+  }
+  .picker :global(.cell.on) {
+    background: rgb(255 255 255 / 0.14);
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.94), inset 0 0 0 3px rgb(0 0 20 / 0.7);
+  }
+  .picker :global(.cell.done) {
+    background: rgb(255 255 255 / 0.34);
+  }
+  .picker :global(.none) {
+    padding-top: 130px;
+    color: rgb(255 255 255 / 0.72);
+    font-size: 13px;
+    text-align: center;
+  }
+  .menu {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgb(38 66 196 / 0.86);
+    box-shadow: inset 0 0 0 1px rgb(150 180 255 / 0.4), 0 14px 34px rgb(1 4 50 / 0.5);
+    backdrop-filter: blur(20px);
+  }
+  .menu[hidden] {
+    display: none;
+  }
+  .menu button {
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    text-align: left;
+  }
+  .menu button:hover,
+  .menu button:focus {
+    background: rgb(255 255 255 / 0.16);
+  }
+  .menu [aria-checked="true"] {
+    background: rgb(255 255 255 / 0.1);
+    font-weight: 600;
+  }
+  .categories {
+    top: 50px;
+    right: 16px;
+    width: 220px;
+    max-height: 272px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .actions {
+    right: 8px;
+    bottom: 52px;
+    width: 240px;
+  }
+  .actions .keys {
+    margin-left: auto;
+  }
+  .foot {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 4px;
+    border-radius: 20px;
+    background: rgb(40 70 205 / 0.88);
+    box-shadow: inset 0 0 0 1px rgb(140 172 255 / 0.5);
+  }
+  .foot button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .foot button:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+  .foot .more {
+    color: #d3dcfa;
+  }
+  .keys {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .keys i {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    font-style: normal;
+  }
+  .tries {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 24px;
+    color: #fff;
+    font-weight: 500;
+  }
+  .tries span {
+    margin-right: 4px;
+  }
+  .tries button {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 22px;
+    color: var(--deep);
+    background: #fff;
+    font-weight: 600;
+  }
+  .tries button:hover {
+    background: #dfe9ff;
+  }
+  .said {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* Six columns are the fewest the app allows. */
+  @media (max-width: 700px) {
+    .scene {
+      padding: 12px 10px 20px;
+    }
+    .picker {
+      height: 430px;
+      border-radius: 20px;
+    }
+    .category span,
+    .foot .more .keys,
+    .back {
+      display: none;
+    }
+    .search,
+    .search::placeholder {
+      font-size: 17px;
+    }
+    .category {
+      min-width: 44px;
+      min-height: 40px;
+      justify-content: center;
+    }
+    .grid {
+      padding-inline: 12px;
+    }
+    .picker :global(.cells) {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .picker :global(.cell) {
+      font-size: 28px;
+    }
+    .tries {
+      margin-top: 18px;
+      gap: 6px;
+    }
+    .tries button {
+      padding-inline: 14px;
+    }
+  }
+</style>
+
+<script>
+  import { one } from "../../dom";
+  import { categories, loadCatalogue, localWord, search } from "./emoji-search";
+  import type { Character } from "./emoji-search";
+  import { around, inside, seen, soon, still, wait, walk } from "./seen";
+
+  const root = one("#emoji");
+  const picker = one(".picker", root);
+  const input = one<HTMLInputElement>(".search", picker);
+  const grid = one(".grid", picker);
+  const said = one(".said", root);
+  const categoryButton = one<HTMLButtonElement>(".category", picker);
+  const categoryMenu = one(".categories", picker);
+  const actionsButton = one<HTMLButtonElement>(".more", picker);
+  const actionsMenu = one(".actions", picker);
+  const copyLabel = one(".copy-label", picker);
+  const touch = matchMedia("(hover: none)").matches;
+
+  let catalogue: Character[] = [];
+  let frequent = [...grid.querySelectorAll(".section:first-child .cell")].map((c) => c.textContent);
+  let pinned: string[] = [];
+  let category = "all";
+  let shown: Character[] = [];
+  let cells: HTMLElement[] = [];
+  let at = 0;
+  let used = false;
+  let reset = 0;
+
+  const listed = (glyphs: string[]) => glyphs.flatMap((g) => catalogue.find((c) => c.glyph === g) ?? []);
+
+  const sections = (): [title: string, characters: Character[]][] => {
+    if (input.value.trim()) {
+      const found = search(catalogue, input.value, frequent);
+
+      return [["Results", found.filter((c) => category === "all" || c.category === category || (category === "frequent" && frequent.includes(c.glyph)))]];
+    }
+
+    return [
+      ["Pinned", category === "all" ? listed(pinned) : []],
+      ["Frequently Used", category === "all" || category === "frequent" ? listed(frequent) : []],
+      ...categories.map(([id, title]): [string, Character[]] => [title, category === "all" || category === id ? catalogue.filter((c) => c.category === id) : []]),
+    ];
+  };
+
+  const select = (index: number, scroll = true) => {
+    cells[at]?.classList.remove("on");
+    cells[at]?.setAttribute("aria-selected", "false");
+    at = Math.max(0, Math.min(index, cells.length - 1));
+
+    const cell = cells[at];
+
+    if (!cell) {
+      input.removeAttribute("aria-activedescendant");
+
+      return;
+    }
+
+    cell.classList.add("on");
+    cell.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", cell.id);
+
+    if (!scroll) {return;}
+
+    // Only the grid moves, never the page. The footer and the fade cover its lower end.
+    const box = cell.getBoundingClientRect();
+    const view = grid.getBoundingClientRect();
+
+    if (box.top < view.top + 30) {grid.scrollTop -= view.top + 30 - box.top;}
+    else if (box.bottom > view.bottom - 60) {grid.scrollTop += box.bottom - view.bottom + 60;}
+  };
+
+  const draw = () => {
+    if (!catalogue.length) {return;}
+
+    const list = sections().filter(([, characters]) => characters.length);
+
+    shown = list.flatMap(([, characters]) => characters);
+    cells = [];
+    grid.replaceChildren(
+      ...list.map(([title, characters]) => {
+        const section = document.createElement("div");
+        const heading = document.createElement("p");
+        const count = document.createElement("span");
+        const box = document.createElement("div");
+
+        section.className = "section";
+        section.setAttribute("role", "group");
+        section.setAttribute("aria-label", title);
+        count.textContent = characters.length.toLocaleString("en");
+        heading.append(`${title} `, count);
+        heading.setAttribute("aria-hidden", "true");
+        box.className = "cells";
+        box.setAttribute("role", "presentation");
+        box.append(
+          ...characters.map((c) => {
+            const cell = document.createElement("div");
+
+            cell.className = "cell";
+            cell.id = `emoji-${cells.length}`;
+            cell.setAttribute("role", "option");
+            cell.setAttribute("aria-label", c.name);
+            cell.setAttribute("aria-selected", "false");
+            cell.title = c.name;
+            cell.textContent = c.glyph;
+            cells.push(cell);
+
+            return cell;
+          })
+        );
+        section.append(heading, box);
+
+        return section;
+      })
+    );
+
+    if (!cells.length) {
+      const none = document.createElement("p");
+
+      none.className = "none";
+      none.textContent = "No emoji found";
+      grid.append(none);
+    }
+
+    grid.scrollTop = 0;
+    select(0, false);
+  };
+
+  const type = (text: string) => {
+    input.value = text;
+    draw();
+  };
+
+  const copy = async () => {
+    const character = shown[at];
+
+    if (!character) {return;}
+
+    const cell = cells[at];
+    let label = `Copied ${character.glyph}`;
+
+    try {
+      await navigator.clipboard.writeText(character.glyph);
+      frequent = [character.glyph, ...frequent.filter((g) => g !== character.glyph)].slice(0, 16);
+    } catch {
+      label = "Your browser blocked copying";
+    }
+
+    said.textContent = `${label} ${character.name}`;
+    copyLabel.textContent = label;
+    cell.classList.add("done");
+    clearTimeout(reset);
+    reset = window.setTimeout(() => {
+      copyLabel.textContent = "Copy to Clipboard";
+      said.textContent = "";
+      cell.classList.remove("done");
+    }, 1600);
+  };
+
+  const pin = () => {
+    const glyph = shown[at]?.glyph;
+
+    if (!glyph) {return;}
+
+    const on = !pinned.includes(glyph);
+
+    pinned = on ? [...pinned, glyph] : pinned.filter((g) => g !== glyph);
+    said.textContent = on ? "Pinned" : "Unpinned";
+
+    // While searching the results stay, the pin shows in the list afterwards.
+    if (!input.value.trim()) {draw();}
+  };
+
+  const menus: [HTMLButtonElement, HTMLElement][] = [[categoryButton, categoryMenu], [actionsButton, actionsMenu]];
+
+  const close = () => {
+    for (const [button, menu] of menus) {
+      menu.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+    }
+  };
+
+  const toggle = (button: HTMLButtonElement, menu: HTMLElement) => {
+    const open = menu.hidden;
+
+    close();
+
+    if (!open) {return;}
+
+    one(".pin-label", picker).textContent = `${pinned.includes(shown[at]?.glyph) ? "Unpin" : "Pin"} Emoji`;
+    menu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    (menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? one("button", menu)).focus({ preventScroll: true });
+  };
+
+  // On a phone the keyboard only comes up when the search field itself is tapped.
+  const back = () => {
+    if (!touch) {input.focus({ preventScroll: true });}
+  };
+
+  for (const [button, menu] of menus) {
+    button.addEventListener("click", () => toggle(button, menu));
+    menu.addEventListener("keydown", (e) => {
+      const items = [...menu.querySelectorAll("button")];
+
+      if (walk(e, items)) {return;}
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+        button.focus({ preventScroll: true });
+      } else if (e.key === "Tab") {
+        close();
+      }
+    });
+  }
+
+  categoryMenu.addEventListener("click", (e) => {
+    const item = around(e, "[data-category]");
+
+    if (!item) {return;}
+
+    category = item.dataset.category ?? "all";
+    one("span", categoryButton).textContent = item.textContent;
+
+    for (const other of categoryMenu.children) {
+      other.setAttribute("aria-checked", String(other === item));
+    }
+
+    close();
+    draw();
+    back();
+  });
+
+  actionsMenu.addEventListener("click", (e) => {
+    const action = around(e, "[data-action]")?.dataset.action;
+
+    if (action === "copy") {copy();}
+
+    if (action === "pin") {pin();}
+
+    close();
+    back();
+  });
+
+  one(".copy", picker).addEventListener("click", copy);
+
+  input.addEventListener("input", draw);
+
+  // The cells of one row above or below, across sections, as in the app.
+  const vertical = (step: 1 | -1) => {
+    const from = cells[at]?.getBoundingClientRect();
+
+    if (!from) {return at;}
+
+    let row = 0;
+    let best = at;
+
+    for (let i = at + step; i >= 0 && i < cells.length; i += step) {
+      const box = cells[i].getBoundingClientRect();
+
+      if (Math.abs(box.top - from.top) > 2) {
+        row ||= box.top;
+
+        if (Math.abs(box.top - row) > 2) {break;}
+
+        if (best === at || Math.abs(box.left - from.left) < Math.abs(cells[best].getBoundingClientRect().left - from.left)) {best = i;}
+      }
+    }
+
+    return best;
+  };
+
+  input.addEventListener("keydown", (e) => {
+    if (e.isComposing) {return;}
+
+    const command = e.metaKey || e.ctrlKey;
+
+    const keys = {
+      ArrowDown: () => select(vertical(1)),
+      ArrowLeft: () => select(at - 1),
+      ArrowRight: () => select(at + 1),
+      ArrowUp: () => select(vertical(-1)),
+      Enter: copy,
+    };
+
+    const shortcuts = {
+      ".": pin,
+      Enter: copy,
+      k: () => toggle(actionsButton, actionsMenu),
+      p: () => toggle(categoryButton, categoryMenu),
+    };
+
+    let run = Object.entries(command ? shortcuts : keys).find(([key]) => key === e.key)?.[1];
+
+    if (e.key === "Escape") {
+      run = input.value ? () => type("") : () => input.blur();
+    }
+
+    if (run && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      run();
+    }
+  });
+
+  // A click keeps the search field focused, as in the app.
+  grid.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    back();
+  });
+
+  grid.addEventListener("click", (e) => {
+    const cell = around(e, ".cell");
+
+    if (cell && cells.includes(cell)) {
+      select(cells.indexOf(cell), false);
+      copy();
+    }
+  });
+
+  const local = one<HTMLButtonElement>(".local", root);
+
+  one(".tries", root).addEventListener("click", (e) => {
+    const word = around(e, "[data-try]")?.dataset.try;
+
+    if (word) {
+      type(word);
+      back();
+    }
+  });
+
+  // Whoever touches it takes over from the demo.
+  const take = () => {
+    if (!used) {
+      used = true;
+      type("");
+    }
+
+    picker.classList.add("live");
+  };
+
+  one(".scene", root).addEventListener("pointerdown", take, { capture: true });
+
+  root.addEventListener("focusin", take);
+
+  document.addEventListener("pointerdown", (e) => {
+    if (!inside(picker, e.target)) {
+      picker.classList.remove("live");
+      close();
+    }
+  });
+
+  root.addEventListener("focusout", (e) => {
+    if (e.relatedTarget && !inside(root, e.relatedTarget)) {
+      picker.classList.remove("live");
+      close();
+    }
+  });
+
+  let visible = false;
+  let shownOnce = still;
+
+  // Acts once by itself: a few steps through the grid, then a search or two. It copies nothing.
+  const demo = async () => {
+    if (shownOnce || !visible || used || !catalogue.length) {return;}
+
+    shownOnce = true;
+
+    const steps: [run: () => void, wait: number][] = [[() => select(0), 900]];
+
+    for (const next of [1, 2, 3]) {steps.push([() => select(next), 260]);}
+
+    steps.push([() => select(vertical(1)), 260], [() => select(vertical(1)), 700]);
+
+    for (const word of ["ocean", localWord() || "dance"]) {
+      for (let i = 1; i <= word.length; i += 1) {steps.push([() => type(word.slice(0, i)), 130]);}
+
+      steps.push([() => select(0), 1500], [() => select(1), 260], [() => select(2), 1100], [() => type(""), 500]);
+    }
+
+    for (const [run, ms] of steps) {
+      if (used) {return;}
+
+      run();
+      // One step after the other is the point here.
+      // oxlint-disable-next-line no-await-in-loop
+      await wait(ms);
+    }
+  };
+
+  soon(root, async () => {
+    try {
+      catalogue = await loadCatalogue();
+    } catch {
+      // Without the catalogue the picture of the picker stays.
+      return;
+    }
+
+    const word = localWord();
+
+    if (word) {
+      local.dataset.try = word;
+      local.textContent = word;
+      local.hidden = false;
+    }
+
+    draw();
+    demo();
+  });
+
+  seen(picker, 0.7, (on) => {
+    visible = on;
+    demo();
+  });
+</script>
