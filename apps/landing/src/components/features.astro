@@ -1,0 +1,101 @@
+---
+// The three main features with real recordings.
+import Clip from "./clip.astro";
+
+const chapters = [
+  {
+    clip: { at: 1, focus: "50% 32%", label: "The launcher finds Calculator, then opens emoji search.", name: "launcher", zoom: 1.5 }, points: ["Apps, commands and system settings in one search", "Your own shortcut buttons beside the search field", "Place it anywhere on screen by dragging"], text: "Starts as a slim bar and grows only when there is something to show.", title: "Launcher", tone: "sky",
+  },
+  {
+    clip: { at: 0.8, focus: "50% 50%", label: "The window switcher steps through four windows.", name: "switcher", zoom: 1.1 }, points: ["Thumbnails, app icons or a plain list of titles", "Close, minimize or quit without leaving the switcher", "Filter by app, Space or display"], text: "Every window has its own tile, even when five belong to the same app.", title: "Window switcher", tone: "peach",
+  },
+  {
+    clip: { at: 0.8, focus: "50% 100%", label: "The clipboard shelf, searched down to one note.", name: "clipboard", zoom: 1.12 }, points: ["Pin what you reuse to boards", "Leave out password managers and any app you choose", "With Pro, search also reads the text inside images and PDFs"], text: "Text, links, code, images and files, kept as you copied them.", title: "Clipboard", tone: "mint",
+  },
+] as const;
+---
+
+<section class="wrap features" id="features">
+  <h2>Three shortcuts you’ll use all day</h2>
+  {
+    chapters.map((c) => (
+      <article class={`chapter ${c.tone}`}>
+        <div class="text">
+          <h3>{c.title}</h3>
+          <p>{c.text}</p>
+          <ul>{c.points.map((p) => <li>{p}</li>)}</ul>
+        </div>
+        <div class="frame"><Clip {...c.clip} /></div>
+      </article>
+    ))
+  }
+</section>
+
+<style>
+  .features {
+    padding-block: clamp(80px, 11vw, 152px) 0;
+  }
+  .chapter {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+    gap: clamp(28px, 4vw, 64px);
+    margin-top: 16px;
+    padding: clamp(16px, 1.6vw, 20px);
+    padding-left: clamp(28px, 4vw, 56px);
+    border-radius: 44px;
+  }
+  h2 + .chapter {
+    margin-top: clamp(40px, 5vw, 64px);
+  }
+  .chapter:nth-of-type(even) {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    padding-inline: clamp(16px, 1.6vw, 20px) clamp(28px, 4vw, 56px);
+  }
+  .chapter:nth-of-type(even) .frame {
+    order: -1;
+  }
+  .sky { background: #bcd3ff; }
+  .peach { background: #ffcfa3; }
+  .mint { background: #b5edcf; }
+  .chapter h3 {
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+  .chapter .text > p {
+    margin-top: 14px;
+    font-size: 1.1875rem;
+    line-height: 1.45;
+  }
+  .chapter ul {
+    margin-top: 24px;
+    list-style: none;
+  }
+  .chapter li {
+    padding: 11px 0;
+    border-top: 1px solid rgb(7 15 74 / 0.16);
+    line-height: 1.4;
+  }
+  .frame {
+    overflow: hidden;
+    border-radius: 26px;
+  }
+  @media (max-width: 860px) {
+    .chapter,
+    .chapter:nth-of-type(even) {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 28px 12px 12px;
+      border-radius: 32px;
+    }
+    .chapter .text {
+      padding-inline: 12px;
+    }
+    .chapter:nth-of-type(even) .frame {
+      order: 0;
+    }
+    .frame {
+      border-radius: 20px;
+    }
+  }
+</style>

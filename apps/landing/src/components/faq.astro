@@ -1,0 +1,88 @@
+---
+import { site } from "../site";
+
+const faq = [
+  ["Does anything leave my Mac?", "Search, history and text recognition run on your Mac, and Dashflow Free needs no account. The app uses the network for previews of links you copy, which load from the linked site, for updates, and with Pro for the license check and iCloud sync. Clips, notes and searches never reach us."],
+  ["Which permissions does it need?", "Accessibility, to bring windows forward and paste for you. Screen Recording, only if you want window thumbnails. The launcher works without both."],
+  ["Will it record my passwords?", "Copies that an app marks as confidential can be skipped, and you can exclude whole apps. Excluded apps are filtered out before anything is saved."],
+  ["Which Macs does it run on?", "Macs with Apple silicon on macOS 26 or later."],
+  ["What does Pro add?", "Clipboard history older than 24 hours, your own boards, search inside images and PDFs, iCloud sync and Keystrokes. Pro costs $14.99 a year after a 14-day trial, or $34.99 once. If Pro ends, nothing is deleted by that."],
+  ["Is it really open source?", "Yes, under AGPL-3.0. Dashflow builds on Tinycast, Switchy and AltTab, which are open source too. You can read the code, change it and build it yourself."],
+];
+---
+
+<section class="wrap faq" id="faq">
+  <div>
+    <h2>Questions, answered</h2>
+    <p>Missing something? <a href={`${site.github}/issues`}>Open an issue on GitHub</a></p>
+  </div>
+  <div>
+    {
+      faq.map(([q, a]) => (
+        <details name="faq">
+          <summary>{q}</summary>
+          <p>{a}</p>
+        </details>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 64px;
+    padding-block: clamp(80px, 11vw, 152px);
+  }
+  .faq > div > p {
+    margin-top: 20px;
+    color: var(--muted);
+  }
+  .faq a {
+    color: var(--breaker);
+    font-weight: 600;
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 20px 0;
+    font-weight: 600;
+    font-size: 1.125rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: "";
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background:
+      linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+      linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+    transition: rotate 0.2s ease-out;
+  }
+  details[open] summary::after {
+    background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat;
+    rotate: 180deg;
+  }
+  details p {
+    padding: 0 40px 24px 0;
+    color: var(--muted);
+    max-width: 64ch;
+  }
+  @media (max-width: 960px) {
+    .faq {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 40px;
+    }
+  }
+</style>
