@@ -1,0 +1,192 @@
+{
+  "order": 1,
+  "name": "Alfred",
+  "maker": "Running with Crayons",
+  "kind": "launcher",
+  "tint": "#cfc4ff",
+  "title": "Dashflow vs Alfred: an alternative with a window switcher",
+  "description": "Alfred has workflows and snippets. Dashflow adds a window switcher with thumbnails. See features, prices and which one fits you.",
+  "line": "Launcher, window switcher and a day of clipboard history, free.",
+  "summary": "A launcher known for its workflows.",
+  "intro": "Alfred is a launcher for the Mac that has been around since 2010 and is best known for its workflows. The free version finds apps and files, calculates and searches the web. Clipboard history, snippets and workflows need the paid Powerpack. Dashflow has no workflows, but its window switcher and a day of clipboard history are free, and it is open source.",
+  "icon": "../../assets/vs/alfred/alfred-icon.png",
+  "shot": {
+    "src": "../../assets/vs/alfred/alfred-default-results.webp",
+    "alt": "Alfred’s dark search window after typing the letter S. It lists System Settings, Spotify, a contact named Steve, Shortcuts and Safari. Spotify is selected.",
+    "caption": "Alfred’s search results",
+    "source": "https://www.alfredapp.com/help/features/default-results/",
+    "fit": "contain"
+  },
+  "cells": {
+    "price": "Free, Powerpack £40 for version 6 or £70 with lifetime upgrades",
+    "open": false,
+    "apps": true,
+    "files": "By name and by contents",
+    "calculator": true,
+    "clipboard": "Powerpack, up to three months",
+    "snippets": "Powerpack",
+    "emoji": "Powerpack, with a workflow",
+    "switcher": "Powerpack, as a list with a workflow",
+    "tiling": "Powerpack, with a workflow",
+    "ai": "Powerpack, with a workflow and your own API key or a local model",
+    "extensions": "Workflows, with the Powerpack",
+    "notes": "Powerpack, Apple Notes with a workflow",
+    "sync": "Powerpack, settings through your sync service",
+    "moves": "From older Alfred versions, others not documented",
+    "system": "macOS 12 and later, Apple silicon and Intel",
+    "latest": "6.0.6, 8 December 2026"
+  },
+  "duels": [
+    {
+      "title": "Workflows",
+      "them": "This is Alfred’s strong side. With the Powerpack you connect hotkeys, keywords and actions in a visual editor, or install one of hundreds of workflows from the Alfred Gallery.",
+      "us": "Dashflow has no workflows and no extensions. If you automate your Mac from the launcher, Alfred is the better choice.",
+      "shot": {
+        "src": "../../assets/vs/alfred/alfred-workflow-editor.webp",
+        "alt": "Alfred’s preferences with the workflow editor: a list of workflows on the left and, in the middle, a hotkey and a keyword connected to a word count, a web page and a notification.",
+        "caption": "The workflow editor, part of the Powerpack",
+        "source": "https://www.alfredapp.com/powerpack/",
+        "fit": "contain"
+      }
+    },
+    {
+      "title": "Clipboard history",
+      "them": "Alfred’s clipboard history is part of the Powerpack. It is a searchable list with a preview and keeps clips for up to three months.",
+      "us": "Dashflow shows clips as cards with boards to pin them to. The last 24 hours are free. Pro keeps the newest 2,000 clips for up to a year.",
+      "shot": {
+        "src": "../../assets/vs/alfred/alfred-clipboard-history.webp",
+        "alt": "Alfred’s clipboard history on a teal wallpaper: copied texts, files, links and color codes on the left, a photo of pink cherry blossoms as a preview on the right.",
+        "caption": "Clipboard history, part of the Powerpack",
+        "source": "https://www.alfredapp.com/powerpack/"
+      },
+      "clip": "pinboards"
+    },
+    {
+      "title": "Switching windows",
+      "them": "The features on Alfred’s site include no window switcher. Workflows in the Alfred Gallery add one as a list, for the current Space or all desktops. They need the Powerpack.",
+      "us": "Dashflow has a free switcher on Option-Tab. It covers every Space and shows thumbnails, app icons or titles, as you choose.",
+      "clip": "switcher"
+    },
+    {
+      "title": "Finding files",
+      "them": "Alfred goes further here. It also searches inside files. With the Powerpack you browse folders and act on several files at once.",
+      "us": "Dashflow finds files and folders by name or folder path, and only in the folders you choose. It does not look inside them.",
+      "shot": {
+        "src": "../../assets/vs/alfred/alfred-file-navigation.webp",
+        "alt": "Alfred browsing the folder /Users/alfred: eight folders from Desktop to Public on the left, Documents selected, a large folder icon with its dates on the right.",
+        "caption": "Browsing folders, part of the Powerpack",
+        "source": "https://www.alfredapp.com/help/features/file-search/",
+        "fit": "contain"
+      },
+      "clip": "files"
+    }
+  ],
+  "pickThem": [
+    "You build or use workflows.",
+    "You search inside files, or browse folders from the keyboard.",
+    "You want snippets that expand as you type.",
+    "You have an Intel Mac or a macOS older than 26."
+  ],
+  "pickUs": [
+    "You want to switch windows with pictures, without adding a workflow.",
+    "You want clipboard history without paying first.",
+    "You want open source.",
+    "You want your clips on boards, synced through your own iCloud with Pro."
+  ],
+  "faq": [
+    {
+      "q": "Is Alfred for Mac free?",
+      "a": "The core of Alfred is free: apps, files, web search, calculator and system commands. Clipboard history, snippets, workflows and settings sync need the Powerpack. It costs £40 for version 6, or £70 with lifetime upgrades."
+    },
+    {
+      "q": "Does Alfred have clipboard history?",
+      "a": "Yes, with the Powerpack. It is off by default and keeps clips for 24 hours, 7 days, one month or three months. Dashflow shows the last 24 hours for free and up to a year with Pro, at most the newest 2,000 clips."
+    },
+    {
+      "q": "Is there an open source alternative to Alfred?",
+      "a": "Dashflow is one: a launcher, window switcher and clipboard history for the Mac under AGPL-3.0. It is not released yet, and it does not replace Alfred’s workflows or snippets. Alfred itself is not open source."
+    },
+    {
+      "q": "Can Alfred switch between windows?",
+      "a": "With the Powerpack and a workflow. Window Switcher lists app windows in the current Space, Window Navigator across all desktops. Dashflow has a switcher built in."
+    },
+    {
+      "q": "Can I import Alfred workflows or snippets into Dashflow?",
+      "a": "No. Dashflow has neither workflows nor snippets, so there is nothing to import them into. You can set the two apps to different shortcuts and keep both."
+    },
+    {
+      "q": "Which macOS version does Alfred need?",
+      "a": "Alfred 6 runs on macOS 12 and later, on Intel and Apple silicon. Dashflow needs macOS 26 or later and Apple silicon. On an older Mac, Alfred is the one that works."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Alfred website",
+      "url": "https://www.alfredapp.com/"
+    },
+    {
+      "label": "Alfred Powerpack",
+      "url": "https://www.alfredapp.com/powerpack/"
+    },
+    {
+      "label": "Alfred shop",
+      "url": "https://www.alfredapp.com/shop/"
+    },
+    {
+      "label": "Alfred Powerpack licenses",
+      "url": "https://www.alfredapp.com/help/powerpack/license-types/"
+    },
+    {
+      "label": "Alfred change log",
+      "url": "https://www.alfredapp.com/changelog/"
+    },
+    {
+      "label": "Alfred help: Clipboard History",
+      "url": "https://www.alfredapp.com/help/features/clipboard/"
+    },
+    {
+      "label": "Alfred help: Snippets",
+      "url": "https://www.alfredapp.com/help/features/snippets/"
+    },
+    {
+      "label": "Alfred help: File Search",
+      "url": "https://www.alfredapp.com/help/features/file-search/"
+    },
+    {
+      "label": "Alfred help: Calculator",
+      "url": "https://www.alfredapp.com/help/features/calculator/"
+    },
+    {
+      "label": "Alfred help: Syncing",
+      "url": "https://www.alfredapp.com/help/advanced/sync/"
+    },
+    {
+      "label": "Alfred Gallery: Window Switcher",
+      "url": "https://alfred.app/workflows/alfredapp/window-switcher/"
+    },
+    {
+      "label": "Alfred Gallery: Window Manager",
+      "url": "https://alfred.app/workflows/acidham/window-manager/"
+    },
+    {
+      "label": "Alfred Gallery: Emoji Search",
+      "url": "https://alfred.app/workflows/iali/emoji-search/"
+    },
+    {
+      "label": "Alfred Gallery: Brain Outsourcing",
+      "url": "https://alfred.app/workflows/alfredapp/brain-outsourcing/"
+    },
+    {
+      "label": "Alfred Gallery: Notes",
+      "url": "https://alfred.app/workflows/alfredapp/notes/"
+    },
+    {
+      "label": "Alfred Gallery: Window Navigator",
+      "url": "https://alfred.app/workflows/zeitlings/window-navigator/"
+    },
+    {
+      "label": "Alfred terms",
+      "url": "https://www.alfredapp.com/terms/"
+    }
+  ]
+}

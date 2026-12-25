@@ -1,15 +1,15 @@
 ---
 import CompareTable from "../components/compare-table.astro";
-import { apps, checked } from "../data/compare";
+import { appsFor, checked } from "../data/compare";
 import Page from "../layouts/page.astro";
 ---
 
 <Page
   title="Mac window switchers"
   description="Dashflow, AltTab, Raycast, Contexts, Witch, TabTab, HyperSwitch and the tools built into macOS, compared feature by feature."
-  lead="macOS switches between apps. To switch between windows, you need one of the tools below. They differ mainly in what they show you: pictures, names or tabs."
+  lead="macOS switches between apps, and between the windows of one app. The tools below list the windows of all apps. They differ mainly in what they show you: pictures, names or tabs."
 >
-  <CompareTable kind="switcher" apps={apps.filter((a) => a.kind === "switcher")} />
+  <CompareTable kind="switcher" apps={appsFor("switcher")} />
   <p style="margin-top: 14px">Other apps as of {checked}. Dashflow as planned for its first release.</p>
   <h2>Which one fits you</h2>
   <ul>
@@ -22,6 +22,6 @@ import Page from "../layouts/page.astro";
   <h2>Why most of them ask for permissions</h2>
   <p>To bring another app’s window forward, a switcher needs Accessibility access, which newer versions of macOS list as “System & App Protection Override”. To show a picture of that window, it also needs Screen Recording. Switchers that only list names can do without the second one.</p>
   <h2>Where this comes from</h2>
-  <p>Dashflow is our app, and it is not released yet. We checked the other columns on {checked} against each app’s website and <a href="https://alt-tab.app/mac-window-switchers">AltTab’s own comparison</a>. AltTab competes with the other apps, and with us. Prices are in US dollars, without temporary discounts, and can change. Each comparison page lists its sources.</p>
+  <p>Dashflow is our app, and it is not released yet. We checked the other columns on {checked} against each app’s website and <a href="https://alt-tab.app/mac-window-switchers">AltTab’s own comparison</a>. AltTab competes with the other apps, and with us. Prices are in US dollars unless marked, without temporary discounts, and can change. Each comparison page lists its sources.</p>
   <p>Product names belong to their owners. We are not affiliated with them.</p>
 </Page>

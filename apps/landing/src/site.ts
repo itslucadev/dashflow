@@ -28,5 +28,11 @@ export const site = {
   price: { lifetime: "$34.99", team: "$12.99", yearly: "$14.99" },
   /** The smallest Dashflow Team. A PROPOSAL like its price. */
   teamMinimum: 3,
+  /**
+   * The final address, such as "https://example.com", set at the first release. It turns on canonical links, the sitemap, link previews and
+   * breadcrumbs. Until then every page asks search engines not to list it.
+   */
+  // SAFETY: only widens null to the type it has once the domain exists.
+  url: null as string | null,
   title: "Dashflow: launcher, window switcher and clipboard for Mac",
 };

@@ -1,0 +1,140 @@
+{
+  "order": 6,
+  "name": "TabTab",
+  "maker": "TabTab",
+  "kind": "switcher",
+  "tint": "#ff9cc6",
+  "title": "Dashflow vs TabTab: an alternative with window thumbnails",
+  "description": "TabTab finds browser tabs as well as windows on your Mac. Dashflow can show thumbnails and is open source. Compare features and prices.",
+  "line": "Spot a window by its picture.",
+  "summary": "Finds browser tabs as well as windows.",
+  "intro": "TabTab lists your open windows and the tabs inside them, from browsers to code editors, and finds both by title or address. That tab search is what it does best. Dashflow stops at the window, but it can show you a picture of each one and adds a launcher and a clipboard history.",
+  "icon": "../../assets/vs/tabtab/tabtab-icon.png",
+  "shot": {
+    "src": "../../assets/vs/tabtab/tabtab-center-view.webp",
+    "alt": "TabTab as a dark panel in the middle of the screen, listing Cursor, Figma, Dia, Finder and other apps with their titles. Figma is selected.",
+    "caption": "The list in the middle of the screen",
+    "source": "https://tabtabapp.net/press/"
+  },
+  "cells": {
+    "price": "$4.99 a month, $34.99 a year or $89.99 once",
+    "open": false,
+    "thumbs": "No, according to AltTab",
+    "icons": "Icons in the list",
+    "titles": true,
+    "search": true,
+    "tabs": true,
+    "minimized": true,
+    "spaces": true,
+    "shortcuts": "Several, your own",
+    "launcher": "Not documented",
+    "clipboard": "Not documented",
+    "system": "macOS 14 and later, Intel and Apple silicon",
+    "latest": "2.2.9, 23 December 2026"
+  },
+  "duels": [
+    {
+      "title": "Finding one tab among many",
+      "them": "TabTab searches tabs by title or address in supported apps such as Safari, Chrome, Arc, VS Code and Finder. It takes you straight to the tab. TabTab is the better choice for this.",
+      "us": "Dashflow has no browser tab search. You switch to the browser window first, then look for the tab there.",
+      "shot": {
+        "src": "../../assets/vs/tabtab/tabtab-browser-tabs.webp",
+        "alt": "TabTab showing the tabs of Safari: a Back button, a field that says Search tabs in Safari, and tabs such as Apple, YouTube, iCloud and Google.",
+        "caption": "The tabs of one app",
+        "source": "https://tabtabapp.net/press/"
+      }
+    },
+    {
+      "title": "A list or a picture",
+      "them": "TabTab describes a compact list with app icons, titles and addresses. AltTab’s comparison says it has no thumbnails.",
+      "us": "Dashflow can show your windows as thumbnails. You can also choose large app icons or a plain list of titles."
+    },
+    {
+      "title": "Permissions",
+      "them": "TabTab needs Accessibility access, but no screen recording.",
+      "us": "Dashflow needs Accessibility too, and Screen Recording if you want thumbnails. They stay in memory and are never saved. App icons and titles work without that permission."
+    },
+    {
+      "title": "One job or several",
+      "them": "TabTab concentrates on windows and tabs. After a 7-day trial it costs $4.99 a month, $34.99 a year or $89.99 once, for up to 3 Macs.",
+      "us": "Dashflow puts a window switcher, a launcher and a clipboard history in one open-source app. The switcher and the launcher are free, and Pro adds things like a longer clipboard history and iCloud sync.",
+      "clip": "launcher"
+    }
+  ],
+  "pickThem": [
+    "You lose tabs more often than windows.",
+    "You want to search tabs in several browsers and code editors at once.",
+    "You want one app for windows and tabs, and nothing else.",
+    "Your Mac runs macOS 14 or 15, or has an Intel chip."
+  ],
+  "pickUs": [
+    "You recognize a window faster by its picture than by its title.",
+    "You also want a launcher and a clipboard history.",
+    "You want an open-source app.",
+    "You want a window switcher without a subscription or a purchase."
+  ],
+  "faq": [
+    {
+      "q": "Is TabTab free?",
+      "a": "No, but you can try it for 7 days without a card or an account. After that it costs $4.99 a month, $34.99 a year or $89.99 once. Dashflow’s window switcher is part of its free version."
+    },
+    {
+      "q": "Can Dashflow search browser tabs like TabTab?",
+      "a": "No. It shows windows and leaves browser tabs to the browser. If you want to find a single tab by its title or address, TabTab is made for that."
+    },
+    {
+      "q": "Does TabTab show window previews?",
+      "a": "TabTab describes a list with app icons, titles and addresses. AltTab’s comparison says it has no thumbnails. Dashflow can show thumbnails, a row of app icons or a list of titles."
+    },
+    {
+      "q": "Does TabTab need screen recording permission?",
+      "a": "No. TabTab says it needs Accessibility access and no screen recording. Dashflow needs Screen Recording only to draw its thumbnails, and works with icons and titles without it."
+    },
+    {
+      "q": "Can TabTab or Dashflow replace Command-Tab?",
+      "a": "Yes, both can. In TabTab and in Dashflow you choose the shortcut in the settings, and it can be Command-Tab."
+    },
+    {
+      "q": "Which macOS version does TabTab need?",
+      "a": "TabTab needs macOS 14 or later and runs on Intel and Apple silicon Macs. Dashflow needs macOS 26 or later and a Mac with Apple silicon."
+    },
+    {
+      "q": "What is an open-source alternative to TabTab?",
+      "a": "For windows, Dashflow is one, under AGPL-3.0. It is not released yet, needs macOS 26 and Apple silicon, and does not search browser tabs."
+    }
+  ],
+  "sources": [
+    {
+      "label": "TabTab website",
+      "url": "https://tabtabapp.net/"
+    },
+    {
+      "label": "TabTab pricing",
+      "url": "https://tabtabapp.net/pricing/"
+    },
+    {
+      "label": "TabTab vs AltTab, by TabTab",
+      "url": "https://tabtabapp.net/compare/alttab/"
+    },
+    {
+      "label": "TabTab: How to Alt-Tab on Mac",
+      "url": "https://tabtabapp.net/guides/alt-tab-on-mac/"
+    },
+    {
+      "label": "TabTab press kit",
+      "url": "https://tabtabapp.net/press/"
+    },
+    {
+      "label": "TabTab terms",
+      "url": "https://tabtabapp.net/terms/"
+    },
+    {
+      "label": "Homebrew: TabTab version",
+      "url": "https://formulae.brew.sh/cask/tabtab"
+    },
+    {
+      "label": "AltTab’s comparison with TabTab",
+      "url": "https://alt-tab.app/vs/tabtab"
+    }
+  ]
+}

@@ -23,8 +23,8 @@ If this happens to you often, hide the app with <kbd>⌘</kbd> <kbd>H</kbd> inst
 
 macOS has no setting for this. You need a window switcher that takes over the shortcut.
 
-In Dashflow, open the settings for Navigation and record Command-Tab as the switcher shortcut. From then on it shows a thumbnail for every window, and typing filters them by name. Two separate shortcuts are possible, so you can keep one for all windows and use the other for a narrower set.
+In Dashflow, open the settings for Navigation and record Command-Tab as the switcher shortcut. From then on it lists your windows one by one, as titles, app icons or thumbnails. Two separate shortcuts are possible, so you can keep one for all windows and use the other for a narrower set.
 
 ![Dashflow's window switcher with a row of window thumbnails](/media/switcher-guide.jpg)
 
-Dashflow isn't released yet. [Mac window switchers](/mac-window-switchers) compares it with the ones you can download today.
+Dashflow isn't released yet. [Mac window switchers](/mac-window-switchers) compares it with the ones you can download today. What macOS does by itself is on the page about [Mission Control](/vs/mission-control).

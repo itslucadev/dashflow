@@ -1,0 +1,136 @@
+{
+  "order": 7,
+  "name": "Mission Control",
+  "maker": "Apple",
+  "kind": "switcher",
+  "tint": "#ff9f5f",
+  "title": "Dashflow vs Mission Control: window switching on a Mac",
+  "description": "Command-Tab switches apps and Mission Control spreads out one Space. Dashflow puts all windows behind one shortcut. See what macOS already does.",
+  "line": "Windows from all apps and Spaces, in one list.",
+  "summary": "What macOS has built in for switching.",
+  "intro": "macOS comes with several ways to switch. Command-Tab switches apps, Command-` switches windows of one app, and Mission Control spreads out the windows of a Space. They need no installation and work well with a trackpad. Dashflow puts the windows of all apps and Spaces behind one shortcut.",
+  "keys": ["⌃", "↑"],
+  "shot": {
+    "src": "../../assets/vs/mission-control/mission-control-windows-of-a-space.webp",
+    "alt": "Mission Control on macOS 27: the windows of one Space spread out side by side, with Font Book, Calculator and three pictures in Preview.",
+    "caption": "Mission Control spreads out one Space"
+  },
+  "cells": {
+    "price": "Included with macOS",
+    "open": false,
+    "thumbs": "In Mission Control",
+    "icons": "With Command-Tab",
+    "titles": false,
+    "search": "Not documented",
+    "tabs": false,
+    "minimized": "Not in Mission Control",
+    "spaces": "One at a time in Mission Control",
+    "shortcuts": "Some can be changed",
+    "launcher": "Spotlight",
+    "clipboard": "Spotlight, up to 7 days",
+    "system": "Included with macOS",
+    "latest": "macOS 27.3.1, 21 December 2026"
+  },
+  "duels": [
+    {
+      "title": "Apps or windows",
+      "them": "Command-Tab moves through your open apps. For the windows of one app there is a second shortcut, Command-`.",
+      "us": "Dashflow lists the windows themselves, even when five belong to the same app. A second shortcut shows only the windows of the app you are in."
+    },
+    {
+      "title": "One Space or all of them",
+      "them": "Mission Control lays out the windows of the Space you are in. Your other Spaces are in a bar along the top.",
+      "us": "Dashflow lists windows from every Space and display together. You can limit it to what is in front of you."
+    },
+    {
+      "title": "Arranging your desktop",
+      "them": "In Mission Control you can create Spaces, drag windows between them and set up Split View. It also opens with a trackpad swipe. macOS is the better choice for this.",
+      "us": "Dashflow’s switcher does not create Spaces or arrange windows in them. It takes you to a window, and can close, minimize or hide what you find on the way."
+    },
+    {
+      "title": "Already there or one more app",
+      "them": "Everything is part of macOS, with nothing to install. Spotlight opens apps and can keep a clipboard history for up to 7 days.",
+      "us": "Dashflow is an extra app and needs your permission for Accessibility, plus Screen Recording for thumbnails. In return, the switcher, launcher and clipboard history share one app.",
+      "clip": "launcher"
+    }
+  ],
+  "pickThem": [
+    "You mostly keep one window per app.",
+    "You like picking windows with the trackpad.",
+    "You sort your work into Spaces and move windows between them.",
+    "You don’t want to install anything."
+  ],
+  "pickUs": [
+    "You keep several windows open per app.",
+    "You want windows from all Spaces in one view.",
+    "You want a launcher and a clipboard history in the same app."
+  ],
+  "faq": [
+    {
+      "q": "Why does Command-Tab not show all windows on a Mac?",
+      "a": "Command-Tab switches between apps, so an app with five windows appears once. Press Command-` to move through the windows of the app you are in. Dashflow lists every window on its own."
+    },
+    {
+      "q": "How do I see all open windows on a Mac?",
+      "a": "Press Control-Up Arrow or swipe up on the trackpad to open Mission Control. It shows the windows of the current Space. Dashflow shows windows from all Spaces in one switcher."
+    },
+    {
+      "q": "How do I see all windows of one app on a Mac?",
+      "a": "Press Control-Down Arrow, and macOS shows all windows of the app you are in. Command-` switches between them without the overview. In Dashflow, Option-` does it."
+    },
+    {
+      "q": "Can you search for windows in Mission Control?",
+      "a": "Apple’s guide describes no search in Mission Control: you pick a window by looking and clicking. Dashflow can filter windows by name when you open its switcher from the menu."
+    },
+    {
+      "q": "Does Mission Control show windows from other Spaces?",
+      "a": "It lays out the windows of the Space you are in and shows your other Spaces in a bar at the top. Click one to go there. Dashflow puts windows from every Space in the same list."
+    },
+    {
+      "q": "Do I have to give up Mission Control to use Dashflow?",
+      "a": "No. Dashflow’s switcher has its own shortcut, Option-Tab, and leaves Mission Control as it is. You can also give Dashflow Command-Tab if you want it to replace the app switcher."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Apple: Mission Control",
+      "url": "https://support.apple.com/guide/mac-help/view-open-windows-spaces-mission-control-mh35798/mac"
+    },
+    {
+      "label": "Apple: Work in multiple spaces",
+      "url": "https://support.apple.com/guide/mac-help/work-in-multiple-spaces-mh14112/mac"
+    },
+    {
+      "label": "Apple: Move and arrange app windows",
+      "url": "https://support.apple.com/guide/mac-help/work-with-app-windows-mchlp2469/mac"
+    },
+    {
+      "label": "Apple: Mac keyboard shortcuts",
+      "url": "https://support.apple.com/en-us/102650"
+    },
+    {
+      "label": "Apple: Customize keyboard shortcuts",
+      "url": "https://support.apple.com/guide/mac-help/keyboard-shortcuts-mchlp2262/mac"
+    },
+    {
+      "label": "Apple: Spotlight settings",
+      "url": "https://support.apple.com/guide/mac-help/spotlight-settings-on-mac-mchl54d95e8a/mac"
+    },
+    {
+      "label": "Apple: Find what you need with Spotlight",
+      "url": "https://support.apple.com/guide/mac-help/find-what-you-need-with-spotlight-mchlp1008/mac"
+    },
+    {
+      "label": "Apple: Latest macOS releases",
+      "url": "https://support.apple.com/en-us/100100"
+    },
+    {
+      "label": "Apple: Trademark and copyright guidelines",
+      "url": "https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html"
+    },
+    {
+      "label": "AltTab’s comparison with macOS",
+      "url": "https://alt-tab.app/vs/mission-control"
+    }
+  ]
+}

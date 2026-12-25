@@ -11,10 +11,10 @@ export const guides: Link[] = [
   ["Clipboard history on a Mac", "/clipboard-history-on-mac"],
 ];
 
-export const compare = apps.map((a): Link => [
-  `Dashflow vs ${a.name}`,
-  `/vs/${a.slug}`,
-]);
+export const compare: Link[] = [
+  ["All comparisons", "/vs"],
+  ...apps.map((a): Link => [`Dashflow vs ${a.name}`, `/vs/${a.slug}`]),
+];
 
 export const featurePages = features.map((f): Link => [
   f.name,
@@ -23,6 +23,7 @@ export const featurePages = features.map((f): Link => [
 
 /** The header, next to its Features menu. */
 export const main: Link[] = [
+  ["Compare", "/vs"],
   ["Pricing", "/pricing"],
   ["Teams", "/teams"],
   ["Changelog", "/changelog"],

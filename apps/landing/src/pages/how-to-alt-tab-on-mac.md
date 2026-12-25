@@ -24,7 +24,7 @@ None of them lists every window of every app. If you have three browser windows 
 
 A window switcher adds the missing list. In Dashflow it works like this:
 
-1. Hold <kbd>⌥</kbd> and tap <kbd>Tab</kbd>. Every open window appears as a thumbnail, including minimized ones.
+1. Hold <kbd>⌥</kbd> and tap <kbd>Tab</kbd>. Your open windows appear in a list, including minimized ones. You can switch to thumbnails or app icons in the settings.
 2. Keep tapping Tab to move on, or add Shift to go back.
 3. Let go of Option to switch. Press Escape to stay where you are.
 
@@ -32,6 +32,6 @@ A window switcher adds the missing list. In Dashflow it works like this:
 
 Option is the key where Alt sits on a Windows keyboard, so your fingers already know the way. If you prefer Command-Tab, you can assign that instead, and Dashflow replaces the app switcher built into macOS.
 
-You will be asked for two permissions. Accessibility lets Dashflow bring a window forward; newer versions of macOS list it as "System & App Protection Override". Screen Recording is only needed for the thumbnails.
+Dashflow needs up to two permissions, which you turn on in System Settings. Accessibility lets Dashflow bring a window forward; newer versions of macOS list it as "System & App Protection Override". Screen Recording is only needed for the thumbnails.
 
-Dashflow isn't released yet. If you need a switcher today, [compare the ones you can download now](/mac-window-switchers).
+Dashflow isn't released yet. If you need a switcher today, [compare the ones you can download now](/mac-window-switchers). There are also pages on [Mission Control](/vs/mission-control) and [AltTab](/vs/alttab) alone.

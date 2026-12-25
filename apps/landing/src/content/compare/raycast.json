@@ -1,0 +1,198 @@
+{
+  "order": 0,
+  "name": "Raycast",
+  "maker": "Raycast",
+  "kind": "launcher",
+  "tint": "#ff9187",
+  "title": "Dashflow vs Raycast: an open-source alternative for Mac",
+  "description": "Raycast has extensions, AI and window tiling. Dashflow is open source and can show a picture of every window. Compare features and prices for Mac.",
+  "line": "An open-source launcher with window thumbnails.",
+  "summary": "A launcher with a large extension store, AI and window tiling.",
+  "intro": "Raycast is a launcher for Mac and Windows, with an app for iPhone and iPad. It has a large extension store, AI, snippets and window tiling, and much of that is free. Dashflow does less: it has no extensions, no AI and no calculator. It is open source, and its window switcher can show a picture of every window.",
+  "also": ["switcher"],
+  "icon": "../../assets/vs/raycast/raycast-icon.png",
+  "shot": {
+    "src": "../../assets/vs/raycast/raycast-root-search.webp",
+    "alt": "Raycast’s main window on a black and grey wallpaper. Below the search field are a team meeting that starts in 2 minutes, three favorites (Search Issues, My Schedule, AI Chat) and suggestions such as Dictate and Clipboard History.",
+    "caption": "Raycast’s main search",
+    "source": "https://www.raycast.com/press"
+  },
+  "cells": {
+    "price": "Free, Pro from $10 a month or $96 a year",
+    "open": false,
+    "apps": true,
+    "files": "By name, contents optional",
+    "calculator": "With units, currencies and dates",
+    "clipboard": "Three months, longer with Pro",
+    "snippets": true,
+    "emoji": true,
+    "switcher": "A list of titles and app names",
+    "tiling": "Yes, own layouts with Pro",
+    "ai": "Pro",
+    "extensions": "3,000+",
+    "notes": true,
+    "sync": "Pro",
+    "moves": "Snippets from Alfred, TextExpander and others",
+    "thumbs": "No, according to AltTab",
+    "icons": "No, according to AltTab",
+    "titles": true,
+    "search": true,
+    "tabs": "With extensions",
+    "minimized": "“Every open window”, minimized ones not mentioned",
+    "spaces": "Yes, according to its release notes",
+    "shortcuts": "Your own, for the list and for the windows of an app",
+    "launcher": true,
+    "system": "macOS 26 on Apple silicon, version 1 for older Macs. Also Windows, iPhone and iPad",
+    "latest": "2.18, 18 December 2026"
+  },
+  "duels": [
+    {
+      "title": "Switching windows",
+      "them": "Switch Windows is a list of titles that you filter by typing. From the list you can also minimize or close a window, make it fullscreen, or hide its app.",
+      "us": "Hold Option, press Tab, let go. You choose between thumbnails, app icons and titles. Thumbnails need the Screen Recording permission.",
+      "clip": "switcher"
+    },
+    {
+      "title": "Extensions and AI",
+      "them": "Raycast is ahead here. Its store has more than 3,000 extensions, which are free to use, and Pro adds AI.",
+      "us": "Dashflow has neither. If you need one of them, Raycast is the better choice."
+    },
+    {
+      "title": "Clipboard history",
+      "them": "Raycast shows clips as a list with a preview and keeps them for three months for free, without a limit with Pro. You can pin clips so they stay, and it finds text in images.",
+      "us": "Dashflow shows clips as cards and sorts them onto boards. Free shows the last 24 hours. Pro keeps the newest 2,000 clips for up to a year. Search inside images and PDFs is part of Pro.",
+      "shot": {
+        "src": "../../assets/vs/raycast/raycast-clipboard-history.webp",
+        "alt": "Raycast’s clipboard history: a list of copied texts, links and pictures on the left, a preview of the selected photo on the right with its type, dimensions, size and time of copying.",
+        "caption": "Clipboard history as a list with a preview",
+        "source": "https://www.raycast.com/press"
+      },
+      "clip": "pinboards"
+    },
+    {
+      "title": "Finding files",
+      "them": "Raycast lists files with a preview and their details, and can look inside them if you turn that on.",
+      "us": "Dashflow finds files and folders by name or folder path, and only in the folders you choose. It does not look inside them.",
+      "shot": {
+        "src": "../../assets/vs/raycast/raycast-file-search.webp",
+        "alt": "Raycast’s Search Files command: recently used PDFs and pictures on the left, a preview and the metadata of the selected JPEG on the right.",
+        "caption": "File search with a preview",
+        "source": "https://www.raycast.com/press"
+      },
+      "clip": "files"
+    },
+    {
+      "title": "Price and source code",
+      "them": "The free plan covers a lot. Pro is a subscription from $10 a month or $96 a year. The extensions are open source, the app is not.",
+      "us": "Dashflow is open source under AGPL-3.0. Pro costs $14.99 a year or $34.99 once."
+    }
+  ],
+  "pickThem": [
+    "You rely on extensions, AI, snippets or a calculator in your launcher.",
+    "You want to move and resize windows from the keyboard.",
+    "You also work on Windows or want an iPhone app.",
+    "You want three months of clipboard history without paying."
+  ],
+  "pickUs": [
+    "You want to see your windows as pictures when you switch.",
+    "You want the app itself to be open source.",
+    "You would rather pay once than subscribe.",
+    "You want your clips as cards on boards."
+  ],
+  "faq": [
+    {
+      "q": "Is there an open source alternative to Raycast?",
+      "a": "Dashflow is one: a launcher, window switcher and clipboard history for the Mac under AGPL-3.0. It is not released yet, and it has no extensions or AI. Raycast’s own app is not open source, but the extensions in its store are."
+    },
+    {
+      "q": "Does Raycast have a window switcher?",
+      "a": "Yes. The Switch Windows command lists your open windows, and you filter them by typing. Raycast’s manual describes titles and app names. AltTab’s comparison says it has no thumbnails. Dashflow can show thumbnails, app icons or titles."
+    },
+    {
+      "q": "Is Raycast free?",
+      "a": "Yes, for personal use and at work. The free plan has extensions, snippets, window management and three months of clipboard history. AI, sync and a longer history need Pro, from $10 a month or $96 a year."
+    },
+    {
+      "q": "Can I import my Raycast settings into Dashflow?",
+      "a": "Partly. From an export of Raycast 2.0 or later, Dashflow takes over favorite apps, clipboard text and images, a few settings and the shortcuts for Raycast itself, its clipboard history and its emoji picker. In the free version, clips older than 24 hours stay hidden. Snippets, quicklinks, aliases, notes and extensions stay behind."
+    },
+    {
+      "q": "Does Raycast work on Intel Macs?",
+      "a": "Yes, with version 1, which Raycast still offers for Intel Macs. Raycast 2 needs macOS Tahoe and Apple silicon. Dashflow needs macOS 26 or later and Apple silicon too."
+    },
+    {
+      "q": "Does Dashflow have AI or extensions like Raycast?",
+      "a": "No. If you need either, Raycast is the better choice. Dashflow keeps to launching, switching windows, clipboard history, files, notes and emoji. It also opens macOS settings and runs actions like lock, sleep and volume."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Raycast pricing",
+      "url": "https://www.raycast.com/pricing"
+    },
+    {
+      "label": "Raycast FAQ",
+      "url": "https://www.raycast.com/faq"
+    },
+    {
+      "label": "Raycast changelog",
+      "url": "https://www.raycast.com/changelog"
+    },
+    {
+      "label": "Raycast manual: Switch Windows",
+      "url": "https://manual.raycast.com/navigation"
+    },
+    {
+      "label": "Raycast manual: Window Management",
+      "url": "https://manual.raycast.com/window-management"
+    },
+    {
+      "label": "Raycast manual: Clipboard History",
+      "url": "https://manual.raycast.com/clipboard-history"
+    },
+    {
+      "label": "Raycast manual: File Search",
+      "url": "https://manual.raycast.com/file-search"
+    },
+    {
+      "label": "Raycast manual: Snippets",
+      "url": "https://manual.raycast.com/snippets"
+    },
+    {
+      "label": "Raycast manual: Calculator",
+      "url": "https://manual.raycast.com/calculator"
+    },
+    {
+      "label": "Raycast manual: Emoji & Symbols",
+      "url": "https://manual.raycast.com/emoji-symbols"
+    },
+    {
+      "label": "Raycast manual: Cloud Sync",
+      "url": "https://manual.raycast.com/cloud-sync"
+    },
+    {
+      "label": "Raycast Notes",
+      "url": "https://www.raycast.com/core-features/notes"
+    },
+    {
+      "label": "Raycast Store: Google Chrome extension",
+      "url": "https://www.raycast.com/Codely/google-chrome"
+    },
+    {
+      "label": "Raycast press kit",
+      "url": "https://www.raycast.com/press"
+    },
+    {
+      "label": "AltTab’s comparison with Raycast",
+      "url": "https://alt-tab.app/vs/raycast"
+    },
+    {
+      "label": "Raycast release notes 1.65",
+      "url": "https://www.raycast.com/changelog/macos-v1/1-65-0"
+    },
+    {
+      "label": "Raycast for older Macs",
+      "url": "https://www.raycast.com/download/unsupported"
+    }
+  ]
+}
