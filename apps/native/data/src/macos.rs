@@ -311,7 +311,13 @@ impl Desktop {
                 windowless: row.windowless,
             })
             .collect();
-        let layout = switcher::grid::layout(style, &items, screen, !query.is_empty(), config.scale);
+        let layout = switcher::grid::layout(
+            style,
+            &items,
+            screen,
+            config.searching || !query.is_empty(),
+            config.scale,
+        );
         self.grid_size = (layout.width, layout.height);
         layout
     }

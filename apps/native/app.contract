@@ -87,6 +87,7 @@ shape SwitcherConfig
   statusIcons: bool
   scale: number
   style: string
+  searching: bool
 shape SwitcherSession
   epoch: number
   steps: number
@@ -926,6 +927,9 @@ component Dashflow
   state hoverY = 0
   state switcherEpoch = 0
   state holdSession = false
+  // Switchy's search: S opens the field and from then on letting go of the modifier switches nothing (kept).
+  state switcherSearch = false
+  state switcherKept = false
   state switcherShown = true
   state switcherSummoned = 0
   state releasePending = false
@@ -1006,7 +1010,7 @@ component Dashflow
   resource switcherShortcut = globalShortcut(id="switcher", keys=switcherKeys) when switcherEnabled and switcherKeys != "" and recordingShortcut == "" and not shortcutIgnored as shape GlobalShortcut else empty(id="switcher", keys="", registered=false)
   resource switcherShortcut2 = globalShortcut(id="switcher2", keys=switcherKeys2) when switcherEnabled and switcherKeys2 != "" and recordingShortcut == "" and not shortcutIgnored as shape GlobalShortcut else empty(id="switcher2", keys="", registered=false)
   resource clipboardShortcut = globalShortcut(id="clipboard", keys=clipboardKeys) when clipboardEnabled and clipboardKeys != "" and recordingShortcut == "" as shape GlobalShortcut else empty(id="clipboard", keys="", registered=false)
-  derive switcherConfig = SwitcherConfig(order=switcherSlot == 1 ? switcherOrder2 : switcherOrder, hidden=switcherSlot == 1 ? switcherHidden2 : switcherHidden, minimized=switcherSlot == 1 ? switcherMinimized2 : switcherMinimized, fullscreen=switcherSlot == 1 ? switcherFullscreen2 : switcherFullscreen, windowless=switcherSlot == 1 ? switcherWindowless2 : switcherWindowless, apps=switcherSlot == 1 ? switcherApps2 : switcherApps, spaces=switcherSlot == 1 ? switcherSpaces2 : switcherSpaces, screens=switcherSlot == 1 ? switcherScreens2 : switcherScreens, onePerApp=switcherOnePerApp, separateTabs=switcherSeparateTabs, exceptions=switcherExceptions, titles=switcherTitles, truncation=switcherTruncation, titleChars=switcherTitleChars, screen=switcherScreen, spaceLabels=switcherSpaceLabels, statusIcons=switcherStatusIcons, scale=ui, style=switcherStyle)
+  derive switcherConfig = SwitcherConfig(order=switcherSlot == 1 ? switcherOrder2 : switcherOrder, hidden=switcherSlot == 1 ? switcherHidden2 : switcherHidden, minimized=switcherSlot == 1 ? switcherMinimized2 : switcherMinimized, fullscreen=switcherSlot == 1 ? switcherFullscreen2 : switcherFullscreen, windowless=switcherSlot == 1 ? switcherWindowless2 : switcherWindowless, apps=switcherSlot == 1 ? switcherApps2 : switcherApps, spaces=switcherSlot == 1 ? switcherSpaces2 : switcherSpaces, screens=switcherSlot == 1 ? switcherScreens2 : switcherScreens, onePerApp=switcherOnePerApp, separateTabs=switcherSeparateTabs, exceptions=switcherExceptions, titles=switcherTitles, truncation=switcherTruncation, titleChars=switcherTitleChars, screen=switcherScreen, spaceLabels=switcherSpaceLabels, statusIcons=switcherStatusIcons, scale=ui, style=switcherStyle, searching=switcherSearch)
   derive toolConfig = ToolConfig(files=filesEnabled, notes=notesEnabled, characters=charactersEnabled, settings=systemSettingsEnabled, actions=systemActionsEnabled, roots=fileRoots, exclusions=fileExclusions, editor=fileEditor, notesFolder=notesFolder, emojiAlias=emojiAlias)
   // Whether the frontmost app's exception switches the Show Switcher shortcut off (Switchy's
   // "ignore shortcuts" rule). Asked again on NSWorkspace app-activation notifications, not on a timer.
@@ -1426,12 +1430,8 @@ component Dashflow
         closePanel(v)
       else
         growPanel(v)
-    else if mode == "windows" and switcherStyle == "titles"
-      send resized = resizeSurface("windows-titles", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
-    else if mode == "windows" and switcherStyle == "appIcons"
-      send resized = resizeSurface("windows-icons", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
     else if mode == "windows"
-      send resized = resizeSurface("windows", SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
+      send resized = resizeSurface(switcherSurface, SurfaceOptions(surfaceOptions, animate=false), switcherConfig, v)
   action expandClipSearch
     clipSearchExpanded = true
     focus("clip-search")
@@ -1513,6 +1513,8 @@ component Dashflow
     revision = revision + 1
     releasePending = false
     holdSession = hold
+    switcherSearch = false
+    switcherKept = false
     switcherEpoch = hold ? switcherEpoch + 1 : 0
     sessionSteps = 0
     sessionReleased = 0
@@ -1520,6 +1522,35 @@ component Dashflow
     switcherSummoned = performanceNow()
     switcherShown = not hold or switcherDelay <= 0
     send target = rememberTarget()
+  derive switcherSurface = switcherStyle == "titles" ? "windows-titles" : switcherStyle == "appIcons" ? "windows-icons" : "windows"
+  derive switcherField = switcherSearch or query != ""
+  action openSwitcherSearch
+    selected = cursor
+    holdSession = false
+    releasePending = false
+    switcherKept = true
+    switcherSearch = true
+    resetHover()
+    if switcherShown
+      send resized = resizeSurface(switcherSurface, SurfaceOptions(surfaceOptions, animate=false), SwitcherConfig(switcherConfig, searching=true), "")
+      focus("search")
+  // Back to the whole list, still open: Return, a click or an action follows, or a second Escape.
+  action closeSwitcherSearch
+    switcherSearch = false
+    query = ""
+    selected = -1000000
+    resetHover()
+    send resized = resizeSurface(switcherSurface, SurfaceOptions(surfaceOptions, animate=false), SwitcherConfig(switcherConfig, searching=false), "")
+  action stepSwitcher(by: number)
+    resetHover()
+    if entries.length > 0
+      let next = (cursor + by + entries.length) % entries.length
+      selected = next
+      match entries.at(next)
+        case some(item)
+          scrollIntoView(`entry-${item.id}`, block="nearest", inline="nearest")
+        case none
+          selected = 0
   // Switchy's in-panel actions on the highlighted window: close, minimize, fullscreen, quit, hide.
   action windowAction(name: string)
     match entries.at(cursor)
@@ -1668,7 +1699,7 @@ component Dashflow
   action presentSurface
     // No focus() here: it would order the window front before surface.rs styles it as a panel
     // (a titled, opaque window flashed on the first open). afterPresent focuses it once styled.
-    let surface = mode == "settings" ? "settings" : mode == "clipboard" ? "clipboard" : mode == "windows" ? (switcherStyle == "titles" ? "windows-titles" : switcherStyle == "appIcons" ? "windows-icons" : "windows") : (collapsed ? "apps-compact" : "apps")
+    let surface = mode == "settings" ? "settings" : mode == "clipboard" ? "clipboard" : mode == "windows" ? switcherSurface : (collapsed ? "apps-compact" : "apps")
     if mode == "clipboard"
       shownChrome = clipChrome
     send presented = presentSurface(surface, SurfaceOptions(surfaceOptions, animate=(mode != "settings" and animated)), switcherConfig, query)
@@ -1765,6 +1796,8 @@ component Dashflow
     else if (id == "switcher" or id == "switcher2") and opened and mode == "windows" and holdSession
       // Held open: the native session already counted this press as a step.
       holdSession = true
+    else if (id == "switcher" or id == "switcher2") and opened and mode == "windows" and switcherKept
+      stepSwitcher(1)
     else if reopenOpened and opened and id == "launcher" and mode == "apps"
       reopenOpened = false
     else if opened and ((id == "launcher" and mode == "apps") or (id == "clipboard" and mode == "clipboard") or ((id == "switcher" or id == "switcher2") and mode == "windows") or (id == "emoji" and mode == "characters"))
@@ -1995,24 +2028,38 @@ component Dashflow
     else if mode == "apps" or mode == "windows"
       // Switchy's vim keys are local shortcuts, so they act while the panel is held open: h and l
       // cycle left and right, k and j up and down. Search typing keeps the letters otherwise.
-      let vim = mode == "windows" and holdSession and switcherVimKeys
+      // In the search field a letter is text; the actions then need the shortcut's modifiers again.
+      let chord = switcherSlot == 1 ? switcherKeys2 : switcherKeys
+      let again = (e.altKey or e.metaKey or e.ctrlKey) and e.altKey == chord.includes("Alt+") and e.metaKey == chord.includes("Meta+") and e.ctrlKey == chord.includes("Control+")
+      let local = mode == "windows" and (holdSession or (switcherSearch ? again : switcherKept))
+      let vim = local and not switcherSearch and switcherVimKeys
       let key = vim and e.code == "KeyH" ? "ArrowLeft" : (vim and e.code == "KeyL" ? "ArrowRight" : (vim and e.code == "KeyJ" ? "ArrowDown" : (vim and e.code == "KeyK" ? "ArrowUp" : k)))
       // Switchy's in-panel actions run on the code, since the held Option changes the key.
-      if mode == "windows" and holdSession and e.code == "KeyW"
+      if local and e.code == "KeyW"
         preventDefault()
         windowAction("close")
-      else if mode == "windows" and holdSession and e.code == "KeyM"
+      else if local and e.code == "KeyM"
         preventDefault()
         windowAction("minimize")
-      else if mode == "windows" and holdSession and e.code == "KeyF"
+      else if local and e.code == "KeyF"
         preventDefault()
         windowAction("fullscreen")
-      else if mode == "windows" and holdSession and e.code == "KeyQ"
+      else if local and e.code == "KeyQ"
         preventDefault()
         windowAction("quit")
-      else if mode == "windows" and holdSession and e.code == "KeyH" and not switcherVimKeys
+      else if local and e.code == "KeyH" and not switcherVimKeys
         preventDefault()
         windowAction("hide")
+      else if local and e.code == "KeyS"
+        preventDefault()
+        if switcherSearch
+          closeSwitcherSearch()
+        else
+          openSwitcherSearch()
+      else if mode == "windows" and switcherKept and k == "Tab"
+        preventDefault()
+        if again and e.shiftKey
+          stepSwitcher(-1)
       else if (key == "ArrowDown" or (mode == "windows" and key == "ArrowRight")) and entries.length > 0
         preventDefault()
         resetHover()
@@ -2036,9 +2083,15 @@ component Dashflow
       else if mode == "windows" and k == "Enter"
         preventDefault()
         submit()
+      else if k == "Escape" and mode == "windows" and switcherSearch
+        preventDefault()
+        closeSwitcherSearch()
       else if k == "Escape"
         preventDefault()
         cancel()
+      else if local and not switcherSearch and (key.length == 1 or key == "Dead")
+        // Outside the search a letter is a shortcut or nothing, as in Switchy: the held Option would type "å".
+        preventDefault()
   action activateCompact(i: number)
     compactSelection = -1
     match barItems.at(i)
@@ -3109,8 +3162,8 @@ component Dashflow
         if switcherStyle == "titles"
           column testId="switchy-titles" height="100%" position="relative" padding=round(18 * ui) border-radius=round(16 * ui) box-sizing="border-box"
             row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
-            // AltTab hides the search field until the first typed character; the input stays mounted so it keeps focus.
-            row position="relative" height=(query == "" ? 0 : round(28 * ui)) margin-bottom=(query == "" ? 0 : round(10 * ui)) opacity=(query == "" ? 0 : 1) overflow="hidden" justify-content="center" flex-shrink=0
+            // Hidden until S or, opened from a menu, the first typed character; the input stays mounted so it keeps focus.
+            row position="relative" height=(switcherField ? round(28 * ui) : 0) margin-bottom=(switcherField ? round(10 * ui) : 0) opacity=(switcherField ? 1 : 0) overflow="hidden" justify-content="center" flex-shrink=0
               row width=round(320 * ui) max-width="100%" height=round(28 * ui) gap=round(6 * ui) padding=`0px ${round(10 * ui)}px` align-items="center" border-radius=round(14 * ui) background-color="light-dark(#0000000f,#ffffff14)" border="0.5px solid light-dark(#0000001a,#ffffff1f)" box-sizing="border-box"
                 image "symbol:search" width=round(13 * ui) height=round(13 * ui) color="-exact-secondary-label"
                 input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search" aria-label="Search windows" appearance="none" outline="none" caret-color="-exact-label" border="none" background-color="transparent" color="light-dark(#000000cc,#ffffffd9)" flex=1 min-width=0 font-size=round(13 * ui)
@@ -3141,8 +3194,8 @@ component Dashflow
           // AltTab app-icons style (large): 150pt icons on 6pt insets, the label only under the focused or hovered tile.
           column testId="switchy-icons" height="100%" position="relative" padding=round(28 * ui) padding-bottom=(entries.length == 0 ? round(28 * ui) : round(28 * ui) - (catalog.tileHeight - catalog.icon - round(12 * ui) - round(5 * ui))) border-radius=round(16 * ui) box-sizing="border-box"
             row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
-            // AltTab hides the search field until the first typed character; the input stays mounted so it keeps focus.
-            row position="relative" height=(query == "" ? 0 : round(28 * ui)) margin-bottom=(query == "" ? 0 : round(10 * ui)) opacity=(query == "" ? 0 : 1) overflow="hidden" justify-content="center" flex-shrink=0
+            // Hidden until S or, opened from a menu, the first typed character; the input stays mounted so it keeps focus.
+            row position="relative" height=(switcherField ? round(28 * ui) : 0) margin-bottom=(switcherField ? round(10 * ui) : 0) opacity=(switcherField ? 1 : 0) overflow="hidden" justify-content="center" flex-shrink=0
               row width=round(320 * ui) max-width="100%" height=round(28 * ui) gap=round(6 * ui) padding=`0px ${round(10 * ui)}px` align-items="center" border-radius=round(14 * ui) background-color="light-dark(#0000000f,#ffffff14)" border="0.5px solid light-dark(#0000001a,#ffffff1f)" box-sizing="border-box"
                 image "symbol:search" width=round(13 * ui) height=round(13 * ui) color="-exact-secondary-label"
                 input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search" aria-label="Search windows" appearance="none" outline="none" caret-color="-exact-label" border="none" background-color="transparent" color="light-dark(#000000cc,#ffffffd9)" flex=1 min-width=0 font-size=round(13 * ui)
@@ -3166,8 +3219,8 @@ component Dashflow
           // AltTab thumbnails style: switcher::grid sizes every tile, thumbnail and the panel from the screen.
           column testId="switchy-grid" height="100%" position="relative" padding=round(28 * ui) border-radius=round(16 * ui) box-sizing="border-box"
             row position="absolute" inset=0 border-radius=round(16 * ui) backgroundMaterial="glass" -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
-            // AltTab hides the search field until the first typed character; the input stays mounted so it keeps focus.
-            row position="relative" height=(query == "" ? 0 : round(28 * ui)) margin-bottom=(query == "" ? 0 : round(10 * ui)) opacity=(query == "" ? 0 : 1) overflow="hidden" justify-content="center" flex-shrink=0
+            // Hidden until S or, opened from a menu, the first typed character; the input stays mounted so it keeps focus.
+            row position="relative" height=(switcherField ? round(28 * ui) : 0) margin-bottom=(switcherField ? round(10 * ui) : 0) opacity=(switcherField ? 1 : 0) overflow="hidden" justify-content="center" flex-shrink=0
               row width=round(320 * ui) max-width="100%" height=round(28 * ui) gap=round(6 * ui) padding=`0px ${round(10 * ui)}px` align-items="center" border-radius=round(14 * ui) background-color="light-dark(#0000000f,#ffffff14)" border="0.5px solid light-dark(#0000001a,#ffffff1f)" box-sizing="border-box"
                 image "symbol:search" width=round(13 * ui) height=round(13 * ui) color="-exact-secondary-label"
                 input id="search" testId="search" value=query input=edit submit=submit autofocus=true placeholder="Search" aria-label="Search windows" appearance="none" outline="none" caret-color="-exact-label" border="none" background-color="transparent" color="light-dark(#000000cc,#ffffffd9)" flex=1 min-width=0 font-size=round(13 * ui)
@@ -4118,7 +4171,7 @@ component Dashflow
                     button press=screenPermissions
                       text "Window Preview Permissions…"
                   footer
-                    text "Window previews use Screen Recording access. Window activation uses Accessibility access. While the panel is open, W closes, M minimizes, F toggles fullscreen, Q quits and H hides the highlighted window. With vim keys on, H, J, K and L move the selection instead and H no longer hides, as in Switchy where enabling vim keys unassigns the shortcut that conflicts. A middle click closes a tile's window."
+                    text "Window previews use Screen Recording access. Window activation uses Accessibility access. While the panel is open, W closes, M minimizes, F toggles fullscreen, Q quits and H hides the highlighted window. S searches: type part of a name, press Return to switch, Escape to leave the search. With vim keys on, H, J, K and L move the selection instead and H no longer hides, as in Switchy where enabling vim keys unassigns the shortcut that conflicts. A middle click closes a tile's window."
                 section
                   header
                     text "Window Switching: Second Shortcut"

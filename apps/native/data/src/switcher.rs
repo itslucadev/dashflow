@@ -91,6 +91,8 @@ pub struct Config {
     pub scale: f64,
     /// `titles`, `appIcons` or `thumbnails`.
     pub style: String,
+    /// The search field is open, perhaps still empty: it takes its place in the panel.
+    pub searching: bool,
 }
 
 impl Default for Config {
@@ -115,6 +117,7 @@ impl Default for Config {
             status_icons: true,
             scale: 1.0,
             style: "thumbnails".into(),
+            searching: false,
         }
     }
 }
@@ -209,6 +212,7 @@ impl Config {
                 _ => return Err("Invalid switcher scale.".into()),
             },
             style: word(18)?.to_string(),
+            searching: flag(19)?,
         })
     }
 }

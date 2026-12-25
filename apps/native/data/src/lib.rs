@@ -416,7 +416,7 @@ impl DataSource for Dashflow {
                         (
                             self.native.window_count(),
                             self.native.grid_size(),
-                            !query.is_empty(),
+                            config.searching || !query.is_empty(),
                             display,
                         )
                     } else {
