@@ -5,7 +5,7 @@ description: What Dashflow stores on your Mac, when it uses the network, and wha
 lead: Dashflow works on your Mac. We run no server for the app, there are no Dashflow accounts, and the app has no analytics.
 ---
 
-Last updated: 24 December 2026. Dashflow isn't released yet. This policy describes the first public release and this website.
+Last updated: 25 December 2026. Dashflow isn't released yet. This policy describes the first public release and this website.
 
 ## Who is responsible
 
@@ -48,7 +48,9 @@ By default, Dashflow skips copies that an app marks as confidential or temporary
 
 **License checks.** Only the Official Build makes them, and only if you enter a License Key. Your Mac contacts Polar directly when you activate, replace or remove a license, at every start, every 24 hours and when you click Check Now. If Polar can't be reached, it tries again every hour. Each request contains your License Key and, after activation, the ID of your Activation. When you activate, Dashflow also sends **your Mac's name** as set in System Settings, which may contain your own name. It lets you tell your Macs apart in the customer portal. Polar also sees your IP address. Clips and notes are not sent. Polar's answer contains your customer data. Dashflow reads only what it needs to know about the license and doesn't save the rest.
 
-**Updates.** Dashflow doesn't look for new versions by itself. You download them from GitHub, which then sees your IP address and the usual technical details of a request.
+<!-- PROPOSAL: the legal basis for the daily question. The lawyer has to check it. -->
+
+**Updates.** Once a day, the Official Build asks the place we publish Dashflow at whether there is a new version. This is on by default. You can turn it off under Settings > About, and also ask by hand there. A new version is only downloaded when you click Update. Each request shows your IP address, the version of Dashflow you have and the usual technical details of a request. No License Key, clips, notes or details about your Mac are added. The legal basis is our legitimate interest in keeping Dashflow secure and working (Article 6(1)(f) GDPR). A version you build from the source code yourself never asks. If you download Dashflow from GitHub, GitHub sees the same details.
 
 ## Permissions
 
