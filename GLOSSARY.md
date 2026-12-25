@@ -26,11 +26,23 @@ A macOS launcher and utility suite ported from Tinycast, with Switchy and Clippy
 
 **Link Preview**: The title, icon and image Dashflow downloads for a copied link. _Avoid_: Link metadata, rich link, unfurl
 
+## Trackpad Controls
+
+**Trackpad Controls**: The feature that turns the edges and corners of the trackpad into controls for the Mac. _Avoid_: Slidr, trackpad gestures, Trackpad Pro
+
+**Edge Slide**: One finger moving along an edge of the trackpad to change what that edge controls. _Avoid_: Swipe, edge gesture
+
+**Basic Slides**: The two Edge Slides included in Dashflow Free, volume on the right edge and built-in display brightness on the left, with fixed settings. _Avoid_: Free gestures, default slides
+
+**Corner Double-Tap**: Two quick taps with one finger in a corner of the trackpad, which run the action chosen for that corner. _Avoid_: Hot corner, corner click
+
+**Level Overlay**: Dashflow's own brief display of the level or action a Trackpad Control just changed. _Avoid_: HUD, OSD, macOS overlay
+
 ## Licensing
 
 **Dashflow Free**: Dashflow without a valid License Key: every feature except the Pro Features, with no time limit. _Avoid_: Basic, Lite, community edition
 
-**Pro Features**: Clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes. _Avoid_: Premium features, paid modules
+**Pro Features**: Clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync, Keystrokes, and everything in Trackpad Controls beyond the Basic Slides. _Avoid_: Premium features, paid modules
 
 **Default Pinboards**: The pinboards Dashflow creates itself, included in Dashflow Free. _Avoid_: Built-in boards, system pinboards
 

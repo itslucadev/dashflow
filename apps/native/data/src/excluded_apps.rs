@@ -1,6 +1,7 @@
-//! Excluded Applications: the rows Settings shows for the excluded bundle identifiers, and the
-//! macOS open panel that adds one. The Contract owns the list (`excludedApps`, comma separated);
-//! a chosen app arrives through `picked` after the panel announces `TOPIC`.
+//! Lists of apps in Settings, Excluded Applications and the ones that pause Trackpad Controls: the
+//! rows for their bundle identifiers, and the macOS open panel that adds one. The Contract owns the
+//! lists (`excludedApps`, `trackpadPausedApps`, comma separated); a chosen app arrives through
+//! `picked` after the panel announces `TOPIC`.
 use block2::RcBlock;
 use exact_runner::{Native, Value};
 use objc2::MainThreadMarker;
@@ -9,10 +10,30 @@ use objc2_foundation::{NSArray, NSBundle, NSString, NSURL, ns_string};
 use objc2_uniform_type_identifiers::UTTypeApplicationBundle;
 use std::sync::Mutex;
 
-pub const TOPIC: &str = "clipboard.excludedPicked";
+pub const TOPIC: &str = "apps.picked";
 
 /// The last app the panel chose, numbered so the Contract adds each choice once.
-static PICKED: Mutex<(u64, String)> = Mutex::new((0, String::new()));
+static PICKED: Mutex<(u64, String, Purpose)> = Mutex::new((0, String::new(), Purpose::Exclude));
+
+/// Which list the app is chosen for.
+#[derive(Clone, Copy)]
+pub enum Purpose {
+    Exclude,
+    Pause,
+}
+impl Purpose {
+    pub fn parse(name: &str) -> Option<Self> {
+        [Purpose::Exclude, Purpose::Pause]
+            .into_iter()
+            .find(|purpose| purpose.name() == name)
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Purpose::Exclude => "exclude",
+            Purpose::Pause => "pause",
+        }
+    }
+}
 
 /// The bundle identifiers in the stored list, in order, without blanks or repeats.
 pub fn bundles(excluded: &str) -> Vec<&str> {
@@ -57,24 +78,28 @@ pub fn list(excluded: &str) -> Value {
     )
 }
 
-/// The `PickedApp` record: the choice's number (0 before any) and its bundle identifier.
+/// The `PickedApp` record: the choice's number (0 before any), its bundle identifier and purpose.
 pub fn picked() -> Value {
     let picked = PICKED.lock().unwrap_or_else(|e| e.into_inner());
-    Value::record(vec![Value::Number(picked.0 as f64), Value::str(&picked.1)])
+    Value::record(vec![
+        Value::Number(picked.0 as f64),
+        Value::str(&picked.1),
+        Value::str(picked.2.name()),
+    ])
 }
 
 /// Opens the open panel in /Applications, as a sheet on the Settings window when it is key.
 /// Commands answer off the main thread, so the panel opens on the main queue.
-pub fn choose(native: &Native) {
+pub fn choose(native: &Native, purpose: Purpose) {
     let native = native.clone();
     dispatch2::DispatchQueue::main().exec_async(move || {
         if let Some(main) = MainThreadMarker::new() {
-            present(main, native);
+            present(main, native, purpose);
         }
     });
 }
 
-fn present(main: MainThreadMarker, native: Native) {
+fn present(main: MainThreadMarker, native: Native, purpose: Purpose) {
     let panel = NSOpenPanel::openPanel(main);
     panel.setCanChooseFiles(true);
     panel.setCanChooseDirectories(false);
@@ -84,10 +109,18 @@ fn present(main: MainThreadMarker, native: Native) {
     let application = unsafe { UTTypeApplicationBundle };
     panel.setAllowedContentTypes(&NSArray::from_slice(&[application]));
     panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(ns_string!("/Applications"))));
-    panel.setPrompt(Some(ns_string!("Exclude")));
-    panel.setMessage(Some(ns_string!(
-        "Choose an app whose copies Dashflow should never record."
-    )));
+    let (prompt, message) = match purpose {
+        Purpose::Exclude => (
+            ns_string!("Exclude"),
+            ns_string!("Choose an app whose copies Dashflow should never record."),
+        ),
+        Purpose::Pause => (
+            ns_string!("Add"),
+            ns_string!("Choose an app that pauses Trackpad Controls while it is active."),
+        ),
+    };
+    panel.setPrompt(Some(prompt));
+    panel.setMessage(Some(message));
     let chosen = panel.clone();
     let done = RcBlock::new(move |response| {
         if response != NSModalResponseOK {
@@ -104,6 +137,7 @@ fn present(main: MainThreadMarker, native: Native) {
             let mut picked = PICKED.lock().unwrap_or_else(|e| e.into_inner());
             picked.0 += 1;
             picked.1 = bundle.to_string();
+            picked.2 = purpose;
         }
         native.changed(TOPIC);
     });

@@ -61,6 +61,8 @@ mod system;
 mod tools;
 mod updates;
 #[cfg(target_os = "macos")]
+mod trackpad;
+#[cfg(target_os = "macos")]
 mod web;
 
 use exact_runner::{Answer, DataError, DataSource, Outcome, Request, Store, Value};
@@ -242,6 +244,12 @@ impl DataSource for Dashflow {
         if source == "previewKeyboardVisualizer" {
             keycast::preview();
             return Ok(Answer::Now(reply(Ok(()))));
+        }
+        #[cfg(target_os = "macos")]
+        if source == "trackpadControls" {
+            store.observe_topic(license::TOPIC);
+            store.observe_topic(trackpad::TOPIC);
+            return trackpad::status(&self.announce, args).map(Answer::Now);
         }
         #[cfg(target_os = "macos")]
         match source {
@@ -565,7 +573,9 @@ impl DataSource for Dashflow {
             }
             #[cfg(target_os = "macos")]
             "chooseApplication" => {
-                excluded_apps::choose(&self.announce);
+                let purpose = excluded_apps::Purpose::parse(text(args, 0)?)
+                    .ok_or_else(|| DataError::BadArguments("Unknown purpose".into()))?;
+                excluded_apps::choose(&self.announce, purpose);
                 reply(Ok(()))
             }
             #[cfg(target_os = "macos")]
@@ -638,6 +648,8 @@ impl DataSource for Dashflow {
             "screenRecordingSettings" => reply(macos::open_url(
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
             )),
+            #[cfg(target_os = "macos")]
+            "trackpadSettings" => reply(trackpad::open_settings()),
             _ => return Err(DataError::UnknownSource(source.into())),
         };
         Ok(Answer::Now(value))
