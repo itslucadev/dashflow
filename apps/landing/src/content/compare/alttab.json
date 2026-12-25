@@ -37,7 +37,7 @@
     {
       "title": "What you get for free",
       "them": "Thumbnails, minimized windows and every Space are free. Search, app icons, titles and extra shortcuts need Pro, $9.99 once.",
-      "us": "The whole window switcher is free, including all three styles and two shortcuts. Search works when you open it from the menu. Dashflow Pro is about other parts of the app, such as a longer clipboard history.",
+      "us": "The whole window switcher is free, including all three styles and two shortcuts. Press S while it is open to search. Dashflow Pro is about other parts of the app, such as a longer clipboard history.",
       "shot": {
         "src": "../../assets/vs/alttab/alttab-search.webp",
         "alt": "Drawing of AltTab’s search: the word japan is typed and two of twelve windows remain, a travel page in Safari and a checklist in Notes.",
@@ -99,7 +99,7 @@
     },
     {
       "q": "Can I search windows in AltTab?",
-      "a": "Yes, with AltTab Pro. You type part of a window title or app name, and every new user can try it for 14 days. In Dashflow, window search is free, but only when you open the switcher from the menu, not while you hold the shortcut."
+      "a": "Yes, with AltTab Pro. You type part of a window title or app name, and every new user can try it for 14 days. In Dashflow, window search is free: hold ⌥ Tab, press S and type."
     },
     {
       "q": "Why does AltTab need Screen Recording?",

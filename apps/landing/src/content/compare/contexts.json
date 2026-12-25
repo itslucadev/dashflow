@@ -41,7 +41,7 @@
     {
       "title": "Typing: Contexts goes further",
       "them": "Contexts remembers which window you picked for a query and puts it first the next time. With Fast Search you hold a key, type a letter or two and let go.",
-      "us": "Dashflow filters windows as you type only when you open the switcher from the menu, not while you hold the shortcut. If typing is your main way to switch, Contexts is the better choice.",
+      "us": "In Dashflow you hold ⌥ Tab, press S and type part of a name. Contexts also has a shortcut that opens its search directly. If typing is your main way to switch, Contexts is the better choice.",
       "shot": {
         "src": "../../assets/vs/contexts/contexts-search.webp",
         "alt": "The Contexts search panel over Xcode. The letters pp are typed, and the Pages window Project Plan - Milestone 2 is the first result, under the heading Last selected for pp.",
