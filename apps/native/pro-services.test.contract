@@ -373,3 +373,34 @@ test "Pro services: a clip retention nobody changed in Dashflow Free follows iCl
   expect state license.unlocked == true
   expect state clipRetention == "week"
   request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "week"}
+
+test "Pro services: Dashflow Free runs the Basic Slides only"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-Trackpad Controls"
+  clock data
+  expect tree has "trackpad-pro"
+  expect disabled "trackpad-top"
+  expect disabled "trackpad-external"
+  expect disabled "paused-add"
+  // The switch itself belongs to Dashflow Free.
+  expect state trackpadEnabled == true
+  tap "toggle-trackpad"
+  clock data
+  expect state trackpadEnabled == false
+  expect text "trackpad-status" == "Trackpad Controls is off"
+  tap "trackpad-pro"
+  clock data
+  type "license-key" "DASHFLOW-E2E00000-0000-4000-8000-0000SRVC0037"
+  tap "license-activate"
+  clock data
+  expect text "license-tier" == "Dashflow Pro"
+  tap "settings-Trackpad Controls"
+  clock data
+  expect tree missing "trackpad-pro"
+  tap "trackpad-swapped"
+  clock data
+  expect state trackpadSwapped == true

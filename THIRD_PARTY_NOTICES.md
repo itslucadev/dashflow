@@ -11,3 +11,5 @@ Reference URLs and pinned revisions are in `docs/PORTING.md`. This notice does n
 `apps/native/data/assets/characters.txt` contains the 2,136 base Emoji/Unicode records extracted from Tinycast's `EmojiData.generated.swift` at the pinned revision in `docs/PORTING.md`. The data and associated port remain under AGPL-3.0-or-later. Reproduce the extraction with `python3 apps/native/tools/port-tinycast-data.py` from the repository root.
 
 The emoji grid, navigation geometry, search scoring, settings previews and ordered stores are Rust/Contract ports of the Tinycast source files named in `docs/PORTING.md`. The eight `data/assets/EmojiKeywords` packs are copied unchanged by `tools/port-tinycast-data.py`; Tinycast's upstream notices are preserved in `licenses/Tinycast-NOTICE.md`.
+
+Trackpad Controls (`apps/native/data/src/trackpad/`) is a Rust port of parts of SlideSense by its contributors (MIT, `licenses/SlideSense-LICENSE.txt`): reading touches, the edge slide and the overlay's size and timing. Brightness of external displays follows m1ddc (MIT, `licenses/m1ddc-LICENSE.txt`). Revisions are in `docs/PORTING.md`.

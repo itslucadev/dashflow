@@ -259,3 +259,27 @@ Expected: the CloudKit container and key-value store entitlements, and `Contents
 **5. Also by a person.** The real Keychain: `sh tools/keychain-check.sh`. A real sleep of more than 24 hours with a key active: Dashflow checks the key after the wake. VoiceOver and light and dark on the License tab.
 
 **6. Live Polar, by Lucas.** The build with `DASHFLOW_LICENSE_CHECK=1` and without test overrides fails until the live `POLAR` constant in `data/src/license.rs` has the organization ID, the benefit IDs of Dashflow Pro and Dashflow Pro Lifetime, their two checkout links and the customer portal link. Set up the live organization like the sandbox (`docs/POLAR.md`): prices in USD, 14-day Trial with "Prevent trial abuse", three Activations that customers may remove, no expiry, no grace period after revocation. Then buy each plan once for real, activate, and refund.
+
+## Trackpad Controls
+
+From `apps/native`, without touching any hardware: `cargo test --profile host-dev -p dashflow-data --lib trackpad`. Expected: all pass. The scenario "Pro services: Dashflow Free runs the Basic Slides only" covers the Settings page and has not been run yet.
+
+Pending, by a person on a MacBook (then again with a Magic Trackpad). Nothing below is verified:
+
+| Do                                                                              | Expected                                                                                                                                   |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Start with the switch never touched                                             | one notice, top right; "Turn Off" switches the feature off, "OK" keeps it, neither shows it again                                          |
+| Slide along the right and left edge                                             | volume and built-in brightness follow the finger without steps; the overlay shows them on the display under the pointer; the pointer stays |
+| Move the pointer from the middle to an edge; rest a palm; type; click and drag  | nothing changes                                                                                                                            |
+| Slide while muted, with an output without volume                                | sound returns; the overlay strikes the symbol through                                                                                      |
+| In Dashflow Free, after changing every setting in Pro                           | only the Basic Slides, with default settings; with Pro the settings apply again                                                            |
+| Narrow, Standard, Wide; Fine control; lower quarter; hold key; haptics          | each as named; check that Standard fits the hand                                                                                           |
+| Top edge in Music: right, left, double-tap; bottom edge                         | next, previous, play/pause; keyboard light                                                                                                 |
+| Scrub Video in a browser and QuickTime                                          | forward and back                                                                                                                           |
+| Mute and Screenshot Toolbar in each corner                                      | one action per double-tap                                                                                                                  |
+| Three-finger tap with Look up on three fingers and off                          | middle click; Settings warns only while both are on                                                                                        |
+| External displays on, pointer on a DDC display, then on one without DDC         | that display changes; struck-through symbol, and no other display changes                                                                  |
+| Sleep and wake, unplug and reconnect a Magic Trackpad                           | works again without a restart                                                                                                              |
+| Switch the feature off and on quickly, ten times, with a finger on the trackpad | no crash; slides work afterwards                                                                                                           |
+| Paused app active, then another                                                 | off, then on                                                                                                                               |
+| Quit Dashflow during a slide                                                    | the pointer moves normally                                                                                                                 |

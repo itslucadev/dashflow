@@ -18,8 +18,11 @@ pub(crate) enum Kind {
     Long,
 }
 
-/// The iCloud-synced keys, in the order of the `SyncedSettings` shape in `app.contract`: appearance
-/// and clipboard privacy. Shortcuts, module switches, paths, hidden apps and permissions stay on the Mac.
+const TRACKPAD_EDGE: &[&str] = &["media", "keyboard", "scrub", "off"];
+const TRACKPAD_CORNER: &[&str] = &["off", "mute", "screenshot"];
+
+/// The iCloud-synced keys, in the order of the `SyncedSettings` shape in `app.contract`: appearance,
+/// clipboard privacy and how Trackpad Controls behaves. Shortcuts, module switches, paths, hidden apps and permissions stay on the Mac.
 pub(crate) const KEYS: &[(&str, Kind)] = &[
     ("tone", Kind::Set(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0])),
     ("emojiColumns", Kind::Set(&[6.0, 7.0, 8.0, 9.0, 10.0])),
@@ -86,6 +89,29 @@ pub(crate) const KEYS: &[(&str, Kind)] = &[
     ("ignoreConfidential", Kind::Flag),
     ("ignoreTransient", Kind::Flag),
     ("excludedApps", Kind::Long),
+    ("trackpadSwapped", Kind::Flag),
+    (
+        "trackpadWidth",
+        Kind::Choice(&["narrow", "standard", "wide"]),
+    ),
+    (
+        "trackpadHaptics",
+        Kind::Choice(&["off", "light", "medium", "strong"]),
+    ),
+    ("trackpadFine", Kind::Flag),
+    ("trackpadBottomQuarter", Kind::Flag),
+    (
+        "trackpadHoldKey",
+        Kind::Choice(&["none", "fn", "control", "option", "command", "shift"]),
+    ),
+    ("trackpadTop", Kind::Choice(TRACKPAD_EDGE)),
+    ("trackpadBottom", Kind::Choice(TRACKPAD_EDGE)),
+    ("trackpadTopLeft", Kind::Choice(TRACKPAD_CORNER)),
+    ("trackpadTopRight", Kind::Choice(TRACKPAD_CORNER)),
+    ("trackpadBottomLeft", Kind::Choice(TRACKPAD_CORNER)),
+    ("trackpadBottomRight", Kind::Choice(TRACKPAD_CORNER)),
+    ("trackpadMiddleClick", Kind::Flag),
+    ("trackpadExternal", Kind::Flag),
 ];
 
 /// The keys a backup and the settings file carry beyond the synced ones: shortcuts, module
@@ -192,6 +218,8 @@ pub(crate) const LOCAL_KEYS: &[(&str, Kind)] = &[
     ("keycastModeKeys", Kind::Text),
     ("keycastPlaceKeys", Kind::Text),
     ("compactShortcuts", Kind::Long),
+    ("trackpadEnabled", Kind::Flag),
+    ("trackpadPausedApps", Kind::Long),
 ];
 
 /// Launch at login: applied through the login-item service, not stored state.
