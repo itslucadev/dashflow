@@ -85,7 +85,7 @@ export const dashflow = {
     icons: true,
     launcher: true,
     minimized: true,
-    search: "When opened from the menu",
+    search: true,
     shortcuts: "Two",
     spaces: true,
     tabs: false,

@@ -80,7 +80,7 @@
     },
     {
       "q": "Can you search for windows in Mission Control?",
-      "a": "Apple’s guide describes no search in Mission Control: you pick a window by looking and clicking. Dashflow can filter windows by name when you open its switcher from the menu."
+      "a": "Apple’s guide describes no search in Mission Control: you pick a window by looking and clicking. Dashflow can: hold ⌥ Tab, press S and type part of a name."
     },
     {
       "q": "Does Mission Control show windows from other Spaces?",
