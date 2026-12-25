@@ -12,4 +12,16 @@ fn main() {
         );
         println!("cargo:rustc-cfg=test_overrides");
     }
+    // An Official Build that cannot update itself would strand everyone who installs it.
+    println!("cargo:rerun-if-env-changed=DASHFLOW_LICENSE_CHECK");
+    println!("cargo:rerun-if-changed=../app.json");
+    if std::env::var("DASHFLOW_LICENSE_CHECK").as_deref() == Ok("1")
+        && std::env::var("EXACT_UPDATE_TRUST").as_deref() == Ok("production")
+    {
+        let manifest = std::fs::read_to_string("../app.json").expect("read app.json");
+        assert!(
+            manifest.contains("\"SUFeedURL\"") && manifest.contains("\"SUPublicEDKey\""),
+            "The Official Build needs its update feed: see docs/RELEASE.md"
+        );
+    }
 }

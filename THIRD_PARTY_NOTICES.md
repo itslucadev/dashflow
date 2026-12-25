@@ -4,6 +4,8 @@ Dashflow's porting references are Tinycast by Ammar Abueammar and contributors (
 
 The UI runtime is Exact by Expo and contributors (MIT). Exact includes its own third-party dependencies and notices. Preserve their notices when distributing binaries.
 
+Updates of the Official Build use Sparkle (https://github.com/sparkle-project/Sparkle, 2.11.1) by Andy Matuschak and contributors (MIT, with the further licenses named in its LICENSE file). The app bundle contains Sparkle.framework; include that LICENSE when distributing binaries.
+
 Reference URLs and pinned revisions are in `docs/PORTING.md`. This notice does not claim that every referenced feature has been ported. Model files and assets require their own license review before distribution.
 
 `apps/native/data/assets/characters.txt` contains the 2,136 base Emoji/Unicode records extracted from Tinycast's `EmojiData.generated.swift` at the pinned revision in `docs/PORTING.md`. The data and associated port remain under AGPL-3.0-or-later. Reproduce the extraction with `python3 apps/native/tools/port-tinycast-data.py` from the repository root.

@@ -134,6 +134,10 @@ Never commit a real Raycast export.
 
 From `apps/native`: `bun exact.mjs mac && bun ../../captures/parity/2026-11-30-privacy/review.mjs`. It drives the Privacy switches and Excluded Applications (including the macOS open panel) with real copies, and checks screen-sharing exclusion against `screencapture` and the window server's sharing state. Results, video and what stays unverified: `captures/parity/2026-11-30-privacy/RESULTS.md`.
 
+## Updates
+
+A Self-Built Version offers none; the suite checks that. The real thing (offer, download, cancel, relaunch, later, failed and forged downloads) needs an Official Build and `apps/native/tools/update-stand-in.mjs`, which serves two versions of it from this Mac. The build command is at the top of that file. Results, video and what stays unverified: `captures/parity/2026-12-25-updates/RESULTS.md`. Releasing: `docs/RELEASE.md`.
+
 ## Licensing
 
 From `apps/native`:
