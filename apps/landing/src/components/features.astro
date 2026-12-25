@@ -1,7 +1,7 @@
 ---
-// The three main features. Each recording plays on a Mac that its panel cuts off, so the app stays big enough to read.
+// The three main features. The hero has just shown the Mac, so here the recordings stand alone, big enough to read.
 import { feature, tones } from "../data/features";
-import Device from "./device.astro";
+import Clip from "./clip.astro";
 import Sentences from "./sentences.astro";
 
 const [launcher, switcher, clipboard] = ["launcher", "window-switcher", "clipboard"].map(feature);
@@ -10,33 +10,37 @@ const [launcher, switcher, clipboard] = ["launcher", "window-switcher", "clipboa
 <section class="wrap features" id="features">
   <h2>Three shortcuts you’ll use all day</h2>
 
-  <article class="chapter rise" style={`--tone:${tones[launcher.tone]}`}>
+  <article class="chapter side" style={`--tone:${tones[launcher.tone]}`}>
     <div class="text">
       <h3><Sentences text="Type a few letters. It’s open." /></h3>
-      <p>Apps, notes, commands and system settings in one search. It starts as a slim bar and grows only when there is something to show.</p>
-      <a href="/features/launcher">More about the launcher</a>
+      <div>
+        <p>Apps, notes, commands and system settings in one search. It starts as a slim bar and grows only when there is something to show.</p>
+        <a href="/features/launcher">More about the launcher</a>
+      </div>
     </div>
-    <div class="mac"><Device clip={launcher.clip} show="top" /></div>
+    <div class="picture"><Clip {...launcher.clip} zoom={1.3} focus="50% 46%" phone={{ focus: "50% 46%", zoom: 1.1 }} /></div>
   </article>
 
-  <article class="chapter hang" style={`--tone:${tones[switcher.tone]}`}>
-    <div class="mac"><Device clip={switcher.clip} kind="display" show="bottom" /></div>
+  <article class="chapter" style={`--tone:${tones[switcher.tone]}`}>
     <div class="text">
       <h3>Every window, not just every app</h3>
+      <div>
+        <p>Five windows of one app are five entries here. Close, minimize or quit them without leaving the switcher.</p>
+        <a href="/features/window-switcher">More about the window switcher</a>
+      </div>
     </div>
-    <div class="text">
-      <p>Five windows of one app are five entries here. Close, minimize or quit them without leaving the switcher.</p>
-      <a href="/features/window-switcher">More about the window switcher</a>
-    </div>
+    <div class="picture"><Clip {...switcher.clip} zoom={1} phone={undefined} /></div>
   </article>
 
-  <article class="chapter side" style={`--tone:${tones[clipboard.tone]}`}>
+  <article class="chapter" style={`--tone:${tones[clipboard.tone]}`}>
     <div class="text">
       <h3><Sentences text="Copy it now. Need it later." /></h3>
-      <p>Text, links, code, images and files come back as cards. Pin the ones you reuse to a board.</p>
-      <a href="/features/clipboard">More about the clipboard</a>
+      <div>
+        <p>Text, links, code, images and files come back as cards. Pin the ones you reuse to a board.</p>
+        <a href="/features/clipboard">More about the clipboard</a>
+      </div>
     </div>
-    <div class="mac"><Device clip={clipboard.clip} show="bottom" /></div>
+    <div class="picture"><Clip {...clipboard.clip} /></div>
   </article>
 </section>
 
@@ -45,138 +49,83 @@ const [launcher, switcher, clipboard] = ["launcher", "window-switcher", "clipboa
     padding-block: clamp(80px, 11vw, 152px) 0;
   }
   .chapter {
-    container-type: inline-size;
-    position: relative;
-    overflow: hidden;
+    --inset: 16px;
+    --corner: 44px;
+    display: grid;
     margin-top: 16px;
-    border-radius: 44px;
+    padding: var(--inset);
+    border-radius: var(--corner);
     background: var(--tone);
   }
   h2 + .chapter {
     margin-top: clamp(40px, 5vw, 64px);
+  }
+  /* The whole panel of the app, never a part of it, in a picture whose corners follow the chapter's. */
+  .picture {
+    overflow: hidden;
+    border-radius: calc(var(--corner) - var(--inset));
+    isolation: isolate;
+  }
+  .picture :global(.clip) {
+    aspect-ratio: 16 / 7;
+  }
+  .text {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 40px;
+    padding: 32px 32px 40px;
   }
   h3 {
     font-size: clamp(2rem, 3.6vw, 3rem);
     line-height: 1.05;
     letter-spacing: -0.03em;
   }
-  .rise p {
-    max-width: 52ch;
-    margin-inline: auto;
-    text-wrap: balance;
-  }
-  .text p {
-    margin-top: 14px;
+  p {
+    max-width: 48ch;
     font-size: 1.1875rem;
     line-height: 1.45;
   }
-  .text a {
+  a {
     display: inline-block;
     margin-top: 10px;
     padding-block: 8px;
     font-weight: 600;
     text-underline-offset: 4px;
   }
-  .text a:hover {
+  a:hover {
     text-decoration-thickness: 2px;
   }
 
-  /* The MacBook comes up from below. */
-  .rise .text {
-    max-width: 680px;
-    margin: 64px auto 40px;
-    padding-inline: 32px;
-    text-align: center;
+  /* The launcher is the only panel that isn't wide, so its text stands beside it. */
+  .side {
+    grid-template-columns: 1fr 1.75fr;
+    align-items: center;
   }
-  .rise .mac {
-    --show: 0.6;
-    width: 116cqw;
-    margin-left: -8cqw;
-  }
-
-  /* The display comes down from above; the text stands on both sides of its foot. */
-  .hang .mac {
-    --show: 0.9;
-    width: 93cqw;
-    margin-inline: auto;
-  }
-  .hang .text {
-    position: absolute;
-    bottom: clamp(20px, 3cqw, 40px);
-    left: clamp(28px, 4.8cqw, 56px);
-    width: 29cqw;
-    height: 15.5cqw;
-  }
-  .hang .text + .text {
-    left: auto;
-    right: clamp(28px, 4.8cqw, 56px);
-  }
-  .hang .text p {
-    margin-top: 0;
-  }
-  .hang .mac {
-    margin-bottom: 28px;
-  }
-
-  /* Only the lower left of the MacBook, where the cards are. */
   .side .text {
-    position: absolute;
-    top: 50%;
-    left: clamp(28px, 4.8cqw, 56px);
-    width: 31cqw;
-    translate: 0 -50%;
+    grid-template-columns: 1fr;
+    padding-block: 24px;
   }
-  .side .mac {
-    --show: 0.78;
-    width: 96cqw;
-    margin: 0 0 40px 35cqw;
+  .side .picture :global(.clip) {
+    aspect-ratio: 16 / 10;
   }
 
   @media (max-width: 860px) {
     .chapter {
-      border-radius: 32px;
+      --inset: 10px;
+      --corner: 32px;
+      grid-template-columns: 1fr;
     }
-    .rise .text,
-    .hang .text,
-    .hang .text + .text,
+    .text,
     .side .text {
-      position: static;
-      width: auto;
-      height: auto;
-      margin: 0;
-      padding: 32px 24px 24px;
-      text-align: left;
-      translate: none;
+      grid-template-columns: 1fr;
+      padding: 22px 14px 24px;
     }
-    .rise .mac {
-      --show: 0.62;
-      width: 128cqw;
-      margin-left: -14cqw;
+    .picture :global(.clip) {
+      aspect-ratio: 16 / 10;
     }
-    .chapter.hang {
-      display: flex;
-      flex-direction: column;
-    }
-    .hang .text {
-      padding-bottom: 0;
-    }
-    .hang .text + .text {
-      padding-top: 14px;
-    }
-    .hang .mac {
-      --show: 1;
-      order: 1;
-      width: 150cqw;
-      margin: 0 0 24px -25cqw;
-    }
-    .chapter.side {
-      display: flex;
-      flex-direction: column-reverse;
-    }
-    .side .mac {
-      --show: 0.72;
-      width: 190cqw;
-      margin: 0 0 4px -20cqw;
+    .side .picture :global(.clip),
+    .chapter:last-child .picture :global(.clip) {
+      aspect-ratio: 1.15;
     }
   }
 </style>
