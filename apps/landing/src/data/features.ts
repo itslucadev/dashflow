@@ -165,6 +165,7 @@ export const features: Feature[] = [
       label: "The window switcher steps through four windows.",
       name: "switcher",
       phone: { focus: "6% 48%", zoom: 1.9 },
+      until: 4.1,
       zoom: 1.1,
     },
     description:
