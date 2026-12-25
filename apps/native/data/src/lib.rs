@@ -59,6 +59,7 @@ mod switcher;
 mod system;
 #[cfg(target_os = "macos")]
 mod tools;
+mod updates;
 #[cfg(target_os = "macos")]
 mod web;
 
@@ -611,6 +612,11 @@ impl DataSource for Dashflow {
                 license::reminder_closed(store);
                 reply(Ok(()))
             }
+            "updateState" => {
+                store.observe_topic(updates::TOPIC);
+                updates::status(&self.announce)
+            }
+            "updateAction" => reply(updates::act(&self.announce, text(args, 0)?)),
             "openPolar" => reply(license::open(text(args, 0)?)),
             "restoreTarget" => {
                 #[cfg(target_os = "macos")]

@@ -29,7 +29,14 @@
         "minHeight": 360,
         "keepRunning": true,
         "panel": true
-      }
+      },
+      "swiftPackages": [
+        {
+          "url": "https://github.com/sparkle-project/Sparkle",
+          "exactVersion": "2.11.1",
+          "products": ["Sparkle"]
+        }
+      ]
     }
   },
   "deploy": {

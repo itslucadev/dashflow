@@ -9,7 +9,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Whether this build asks for a License Key: the Official Build's compile-time switch,
 /// `DASHFLOW_LICENSE_CHECK=1`. Off by default, so building from source gives a Self-Built Version.
-const LICENSE_CHECK: bool = match option_env!("DASHFLOW_LICENSE_CHECK") {
+pub const LICENSE_CHECK: bool = match option_env!("DASHFLOW_LICENSE_CHECK") {
     Some(value) => matches!(value.as_bytes(), b"1"),
     None => false,
 };

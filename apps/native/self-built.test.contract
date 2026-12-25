@@ -25,6 +25,17 @@ test "License: a Self-Built Version has everything unlocked and never asks Polar
   expect text "license-tier" == "Self-Built Version"
   request POST "http://127.0.0.1:47321/control/expect-calls" {"count": 0}
 
+test "Updates: a Self-Built Version offers none"
+  tap "tray"
+  expect tree missing "tray-updates"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "settings-About"
+  clock data
+  expect state updates.stage == "off"
+  expect tree missing "updates-check"
+
 test "History limit: a Self-Built Version shows clips of any age"
   request POST "http://127.0.0.1:47321/control/reset"
   tap "tray"

@@ -1,0 +1,45 @@
+// Tinycast's UpdatePill: its words, sizes and order. Lucas wants it at the end of the search field in both states of the launcher, where
+// Tinycast moves it to the footer once open. The Compact Bar has less room: there the ring, the check mark and the button say it alone.
+keyframes pill-in
+  from opacity=0 scale=0.5
+keyframes pill-turn
+  to rotate="360deg"
+
+component UpdatePill
+  props
+    stage: string
+    version: string
+    message: string
+    percent: number
+    compact: bool
+    ui: number
+    animated: bool
+    act: action
+  derive tint = stage == "ready" ? "light-dark(#17803a,#4ade72)" : stage == "failed" ? "light-dark(#d92d20,#ff8a80)" : stage == "note" or stage == "checking" ? "light-dark(#000000b3,#ffffffcc)" : "light-dark(#0064d9,#7cc0ff)"
+  derive fill = stage == "ready" ? "light-dark(#17803a24,#4ade7229)" : stage == "failed" ? "light-dark(#d92d201f,#ff8a8029)" : stage == "note" or stage == "checking" ? "light-dark(#0000000f,#ffffff1a)" : "light-dark(#0064d91f,#7cc0ff29)"
+  derive strong = stage == "ready" ? "light-dark(#17803a33,#4ade7238)" : stage == "failed" ? "light-dark(#d92d2029,#ff8a8038)" : "light-dark(#0064d92b,#7cc0ff38)"
+  derive says = stage == "available" ? `v${version}` : stage == "ready" ? (compact ? "" : "Update ready") : stage == "failed" ? (compact ? "" : "Update failed") : compact and stage == "installing" and percent >= 0 ? "" : message
+  derive does = stage == "available" ? "Update" : stage == "ready" ? "Relaunch" : stage == "failed" ? (compact ? "Update failed" : "Details") : ""
+  derive next = stage == "available" ? "install" : stage == "ready" ? "relaunch" : "details"
+  derive closes = stage == "installing" or stage == "checking" ? "Cancel" : stage == "available" or stage == "ready" ? "Later" : "Close"
+  view
+    row testId="update-pill" role="status" height=round(36 * ui) flex-shrink=0 margin-right=(0 - round(6 * ui)) padding=`0px ${round(4 * ui)}px 0px ${round(12 * ui)}px` gap=round(8 * ui) align-items="center" border-radius=round(18 * ui) box-sizing="border-box" background-color=fill border="0.5px solid light-dark(#00000014,#ffffff24)" transform-origin="100% 50%" animation=(animated ? "pill-in 300ms cubic-bezier(0.3, 1.3, 0.5, 1)" : "none")
+      if stage == "installing" and percent >= 0
+        svg width=round(16 * ui) height=round(16 * ui) viewBox="0 0 16 16" aria-hidden=true color=tint
+          circle cx=8 cy=8 r=6.8 fill="none" stroke="currentColor" stroke-width=2 opacity=0.25
+          circle cx=8 cy=8 r=6.8 fill="none" stroke="currentColor" stroke-width=2 stroke-linecap="round" stroke-dasharray=`${percent * 0.42726} 43` transform="rotate(-90 8 8)"
+      else if stage == "installing" or stage == "checking"
+        svg width=round(16 * ui) height=round(16 * ui) viewBox="0 0 16 16" aria-hidden=true color=tint animation=(animated ? "pill-turn 900ms linear infinite" : "none")
+          circle cx=8 cy=8 r=6.8 fill="none" stroke="currentColor" stroke-width=2 opacity=0.25
+          circle cx=8 cy=8 r=6.8 fill="none" stroke="currentColor" stroke-width=2 stroke-linecap="round" stroke-dasharray="11 43"
+      else
+        image (stage == "available" ? "symbol:sf/arrow.down.circle" : stage == "failed" ? "symbol:sf/exclamationmark.circle.fill" : "symbol:sf/checkmark.circle.fill") width=round(16 * ui) height=round(16 * ui) color=tint aria-hidden=true
+      if says != ""
+        text says testId="update-says" font-size=round(13 * ui) font-weight=600 color=tint white-space="nowrap"
+      if stage == "installing" and percent >= 0
+        text `${percent}%` testId="update-percent" min-width=round(34 * ui) text-align="right" font-size=round(13 * ui) font-weight=600 font-variant-numeric="tabular-nums" color=tint white-space="nowrap"
+      if does != ""
+        button appearance="none" press=act(next) testId="update-act" height=round(28 * ui) padding=`0px ${round(10 * ui)}px` border-radius=round(14 * ui) background-color=strong display="flex" align-items="center"
+          text does font-size=round(13 * ui) font-weight=600 color=tint white-space="nowrap"
+      button appearance="none" press=act("dismiss") testId="update-close" aria-label=closes title=closes width=round(28 * ui) height=round(28 * ui) padding=0 border-radius=round(14 * ui) background-color="light-dark(#0000000d,#ffffff1a)" display="flex" align-items="center" justify-content="center"
+        image "symbol:close" width=round(10 * ui) height=round(10 * ui) color="-exact-secondary-label"

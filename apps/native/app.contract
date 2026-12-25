@@ -4,6 +4,7 @@ use FeatureSwitch from "./feature-switch.contract"
 use PlanOffer from "./plan-offer.contract"
 use BoardsPro from "./boards-pro.contract"
 use ProMarker from "./pro-marker.contract"
+use UpdatePill from "./update-pill.contract"
 use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts"
 use loginItemStatus, registerLoginItem, unregisterLoginItem, openLoginItemSettings, LoginItemStatus from "@exact/login-item"
 use ShaderState from "@exact/shader"
@@ -401,6 +402,15 @@ shape ExcludedApp
   name: string
   icon: string
   installed: bool
+// The Official Build's updates (macos/modules/Updates.swift). `stage`: off, idle, checking, note, available, installing, ready or failed;
+// `version`: the one on offer; `percent`: of the download, -1 while there is no telling; `running`: this copy's version.
+shape UpdateState
+  stage: string
+  version: string
+  message: string
+  percent: number
+  running: string
+  automatic: bool
 // The app the open panel chose last; `serial` counts choices, 0 before any.
 shape PickedApp
   serial: number
@@ -1001,6 +1011,41 @@ component Dashflow
   // Whether the frontmost app's exception switches the Show Switcher shortcut off (Switchy's
   // "ignore shortcuts" rule). Asked again on NSWorkspace app-activation notifications, not on a timer.
   resource shortcutIgnored = switcherIgnored(switcherExceptions) when switcherEnabled and not opened as shape bool else empty()
+  resource updates = updateState() as shape UpdateState else empty(stage="off", version="", message="", percent=-1, running="", automatic=false)
+  mutation updateActed as shape Reply
+  // Why the update failed stays readable while its dialog closes.
+  state updateProblem = ""
+  state explaining = false
+  action explainUpdate
+    explaining = false
+    showModal("update-failed")
+  task updateExplained when explaining and not collapsed and not compactWindow
+    after(300, explainUpdate)
+  action updateAct(what: string)
+    if what == "details"
+      updateProblem = updates.message
+      explaining = true
+      // The Compact Bar is too low for a dialog: the launcher opens first.
+      if collapsed
+        expandLauncher()
+    else
+      send updateActed = updateAction(what)
+  // From the menu bar: the answer comes in the launcher's search field.
+  action checkForUpdates
+    send updateActed = updateAction("check")
+    openLauncher()
+  action setAutomaticUpdates(checked: bool)
+    send updateActed = updateAction(checked ? "automatic" : "manual")
+  // The one button in Settings > About does what the pill's button does.
+  action updateNext
+    if updates.stage == "available"
+      updateAct("install")
+    else if updates.stage == "ready"
+      updateAct("relaunch")
+    else if updates.stage == "failed"
+      updateAct("details")
+    else
+      send updateActed = updateAction("check")
   // App-wide Launch at login (SMAppService.mainApp through @exact/login-item).
   resource login = loginItemStatus() as shape LoginItemStatus else empty(available=false, state="unknown")
   // Shows the selected window full size over itself while the windows switcher is open (the empty id hides it).
@@ -3008,6 +3053,8 @@ component Dashflow
               row position="relative" height=barH width=(compactLook ? capsuleWidth : "100%") flex-shrink=0 padding=`${round(10 * ui)}px ${round(16 * ui)}px` gap=round(12 * ui) align-items="center" box-sizing="border-box"
                 image "symbol:search" width=round(22 * ui) height=round(22 * ui) color="-exact-secondary-label"
                 input id="search" testId="search" value=query input=edit submit=submit focus=focusSearch blur=blurSearch autofocus=true placeholder="Search for apps and commands…" aria-label="Search applications" appearance="none" outline="none" border="none" background-color="transparent" font-size=round(20 * ui) flex=1 min-width=0
+                if updates.stage != "off" and updates.stage != "idle"
+                  UpdatePill(stage=updates.stage, version=updates.version, message=updates.message, percent=updates.percent, compact=compactLook, ui=ui, animated=animated, act=updateAct)
               if compactLook
                 for c, i in barItems key=c.id
                   button appearance="none" press=runShortcut(c.id) testId=`shortcut-${c.id}` aria-label=c.title title=c.title position="absolute" left=(capsuleWidth + (i + 1) * btnStride - btnS) top=btnTop width=btnS height=btnS padding=0 border-radius=round(btnS / 2) background-color="transparent" display="flex" align-items="center" justify-content="center"
@@ -4531,6 +4578,25 @@ component Dashflow
                       image "symbol:sf/command" width=48 height=48
                       text "Dashflow" font-size=24 font-weight=600
                       text "Local tools. One app." color="-exact-secondary-label"
+                      if updates.running != ""
+                        text `Version ${updates.running}` font-size=12 color="-exact-secondary-label" testId="about-version"
+                if updates.stage != "off"
+                  section
+                    row
+                      text "Automatically check for updates" font-size=13 flex=1
+                      input type="checkbox" switch checked=updates.automatic change=setAutomaticUpdates testId="updates-automatic" aria-label="Automatically check for updates"
+                    row gap=12
+                      text (updates.stage == "available" ? `Dashflow ${updates.version} is available` : updates.stage == "ready" ? `Dashflow ${updates.version} is ready` : updates.stage == "failed" ? "Update failed" : updates.stage == "installing" and updates.percent >= 0 ? `Downloading… ${updates.percent}%` : updates.message) font-size=12 color="-exact-secondary-label" flex=1 min-width=0 testId="updates-says"
+                      button press=updateNext disabled=(updates.stage == "checking" or updates.stage == "installing") testId="updates-check"
+                        text (updates.stage == "available" ? "Update" : updates.stage == "ready" ? "Relaunch" : updates.stage == "failed" ? "Details" : "Check for Updates…")
+                    footer
+                      text "Dashflow asks once a day. An update is only installed when you say so."
+      dialog id="update-failed" role="alertdialog" aria-label="Update failed"
+        text `${updateProblem} Your version keeps working.`
+        button commandfor="update-failed" command="close" testId="update-failed-close"
+          text "Close"
+        button press=updateAct("install") commandfor="update-failed" command="close" testId="update-again"
+          text "Try Again"
       dialog id="confirm-system-action" role="alertdialog" aria-label="Run System Action?"
         h2 `${aimedTitle}?`
         text "This changes your Mac's current state. Continue?"
@@ -4589,6 +4655,9 @@ component Dashflow
         hr
         button press=toggleKeycastFromMenu testId="tray-keycast"
           text (proLocked ? "Start Keystrokes (Pro)…" : keycastEnabled ? "Stop Keystrokes" : "Start Keystrokes")
+        if updates.stage != "off"
+          button press=checkForUpdates testId="tray-updates"
+            text "Check for Updates…"
         button press=showPermissionScreen testId="tray-permissions"
           text "Permissions…"
         button press=settings testId="tray-settings"
