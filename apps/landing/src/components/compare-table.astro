@@ -1,33 +1,49 @@
 ---
-import { dashflow, rows } from '../data/compare';
-import type { App } from '../data/compare';
+import { dashflow, kinds } from "../data/compare";
+import { rows } from "../data/compare-rows";
+import type { App, Cell } from '../data/compare';
+import AppIcon from "./app-icon.astro";
 
 interface Props {
   kind: App["kind"];
   apps: App[];
+  /** Leaves out the rows that a table of this kind already shows on the page. */
+  without?: App["kind"];
 }
 
-const { kind, apps } = Astro.props;
-const columns = [{ cells: dashflow[kind], name: "Dashflow", slug: "" }, ...apps];
+const { kind, apps, without } = Astro.props;
+
+const cellsOf = (cells: Record<string, Cell>) => new Map(Object.entries(cells));
+
+const columns = [
+  { app: undefined, cells: cellsOf(dashflow[kind]), name: "Dashflow", slug: "" },
+  ...apps.map((app) => ({ app, cells: cellsOf(app.cells), name: app.name, slug: app.slug })),
+];
+
+const label = `${columns.map((c) => c.name).join(", ")}: ${kinds[kind].name.toLowerCase()}`;
+const many = columns.length > 2;
+
+const shown = new Set(without ? rows[without].map(([key]) => String(key)) : []);
 ---
 
-<div class="scroll" tabindex="0" role="region" aria-label="Feature comparison">
-  <table class:list={{ many: columns.length > 2 }}>
-    <thead>
-      <tr>
-        <th scope="col">Feature</th>
-        {columns.map((c) => <th scope="col">{c.slug && columns.length > 2 ? <a href={`/vs/${c.slug}`}>{c.name}</a> : c.name}</th>)}
+{/* The roles stay a table for screen readers where the phone layout turns it into a grid. */}
+<div class="scroll" tabindex={many ? 0 : undefined} role="region" aria-label={label}>
+  <table role="table" aria-label={label} class:list={{ many }}>
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">Feature</th>
+        {columns.map((c) => <th scope="col" role="columnheader"><span class="app"><AppIcon app={c.app} size={28} />{c.slug && many ? <a href={`/vs/${c.slug}`}>{c.name}</a> : c.name}</span></th>)}
       </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {
-        rows[kind].map(([key, label]) => (
-          <tr>
-            <th scope="row">{label}</th>
+        rows[kind].filter(([key]) => !shown.has(key)).map(([key, label]) => (
+          <tr role="row">
+            <th scope="row" role="rowheader">{label}</th>
             {columns.map((c) => {
-              const v = c.cells[key];
+              const v = c.cells.get(key);
               return (
-                <td class:list={{ no: v === false, yes: v === true }}>
+                <td role="cell" class:list={{ no: v === false || v === "Not documented" }}>
                   {typeof v === "boolean" ? (
                     <span class="mark">
                       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="12" /><path d={v ? "M7 12.5l3.4 3.4L17 9" : "M8.5 8.5l7 7m0-7l-7 7"} /></svg>
@@ -75,7 +91,17 @@ const columns = [{ cells: dashflow[kind], name: "Dashflow", slug: "" }, ...apps]
     border-top: 1px solid var(--line);
   }
   thead th {
+    vertical-align: middle;
     font: 600 1.0625rem var(--font-display);
+  }
+  .app {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .many .app {
+    flex-direction: column;
+    align-items: flex-start;
   }
   tbody th {
     color: var(--muted);
@@ -89,6 +115,14 @@ const columns = [{ cells: dashflow[kind], name: "Dashflow", slug: "" }, ...apps]
   }
   .many tbody th {
     width: 170px;
+  }
+  /* The feature stays in view while the apps scroll by. */
+  .many tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #fff;
+    box-shadow: 1px 0 var(--line), inset 1px 0 var(--line);
   }
   /* Dashflow's column */
   tr > :nth-child(2) {
@@ -112,6 +146,35 @@ const columns = [{ cells: dashflow[kind], name: "Dashflow", slug: "" }, ...apps]
     stroke-width: 2.4;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  /* On phones the feature stands above its two answers. */
+  @media (max-width: 600px) {
+    table:not(.many) tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    table:not(.many) tbody th {
+      grid-column: 1 / -1;
+      width: auto;
+      padding: 14px 16px 4px;
+    }
+    table:not(.many) thead th:first-child {
+      display: none;
+    }
+    table:not(.many) :is(td, thead th) {
+      width: auto;
+      padding: 10px 16px 14px;
+      border-top: 0;
+      background: none;
+    }
+    table:not(.many) td:nth-child(2) {
+      border-radius: 0 12px 12px 0;
+      background: #e9f0ff;
+    }
+    .many tbody th {
+      width: 112px;
+      min-width: 112px;
+    }
   }
   .no {
     color: var(--muted);

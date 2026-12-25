@@ -1,0 +1,145 @@
+{
+  "order": 5,
+  "name": "Witch",
+  "maker": "Many Tricks",
+  "kind": "switcher",
+  "tint": "#6fdc9a",
+  "title": "Dashflow vs Witch: an alternative with large thumbnails",
+  "description": "Witch switches Mac apps, windows and tabs. Dashflow stops at windows, but adds a launcher and clipboard history. Compare features and price.",
+  "line": "Large thumbnails, a launcher and a clipboard history.",
+  "summary": "Switches between apps, windows and single tabs.",
+  "intro": "Witch switches between apps, windows and tabs. It is at its best when you want several switchers, each with its own shortcut and rules. Dashflow keeps to windows and two shortcuts, can show large thumbnails, and adds a launcher and a clipboard history.",
+  "icon": "../../assets/vs/witch/witch-icon.png",
+  "shot": {
+    "src": "../../assets/vs/witch/witch-windows.webp",
+    "alt": "A Witch panel over a painted desert wallpaper. It lists five Safari windows, each with a small window preview, a Safari badge and its title. The first one, Many Tricks, is selected.",
+    "caption": "Window titles with small previews",
+    "source": "https://manytricks.com/witch/images/4/switch_windows_big.jpg",
+    "fit": "contain"
+  },
+  "cells": {
+    "price": "$14, free trial",
+    "open": false,
+    "thumbs": "Small previews, larger for the selected window",
+    "icons": true,
+    "titles": true,
+    "search": true,
+    "tabs": "In supported apps",
+    "minimized": true,
+    "spaces": "Some need one visit first",
+    "shortcuts": "As many as you like",
+    "launcher": false,
+    "clipboard": false,
+    "system": "macOS 10.13 High Sierra and later",
+    "latest": "4.7.1, 10 December 2026"
+  },
+  "duels": [
+    {
+      "title": "Tabs: Witch goes further",
+      "them": "Witch can list single tabs in Safari, Chrome, Edge, Finder and other supported apps. You can treat tabs as windows or open them from their window.",
+      "us": "Dashflow has no browser tab search. Its switcher lists windows. If you want to jump straight to a tab, Witch is the better choice.",
+      "shot": {
+        "src": "../../assets/vs/witch/witch-tabs.webp",
+        "alt": "A Witch panel that lists five Safari tabs by title, each with the Safari icon. The first tab, Many Tricks, is selected.",
+        "caption": "Safari tabs in the switcher",
+        "source": "https://manytricks.com/witch/images/4/switch_tabs_big.jpg",
+        "fit": "contain"
+      }
+    },
+    {
+      "title": "Small previews or thumbnails",
+      "them": "Witch shows app icons by default. You can change to document icons or mini previews, and press Space for a larger preview of the selected window.",
+      "us": "Dashflow has three views: a list of titles, app icons, and large thumbnails of all windows at once."
+    },
+    {
+      "title": "Many switchers or two",
+      "them": "Witch lets you add as many switchers as you like. Each has its own shortcut, order, direction and tab rules, and can also sit in the menu bar.",
+      "us": "Dashflow has two switcher shortcuts, each with its own filters. One can show all windows, the other only those of the current app.",
+      "shot": {
+        "src": "../../assets/vs/witch/witch-switchers.webp",
+        "alt": "Witch’s settings on an older macOS. Two switchers and one window action are set up, each with its own keyboard shortcut. The first has options for sorting, direction, Spaces and tabs.",
+        "caption": "Each switcher has its own rules",
+        "source": "https://manytricks.com/witch/images/4/multiswitch_big.png",
+        "fit": "contain"
+      }
+    },
+    {
+      "title": "Price and updates",
+      "them": "Witch stays with switching, and you buy it once for $14. The license does not expire and includes at least one year of updates.",
+      "us": "Dashflow’s free version includes the switcher, a launcher and 24 hours of clipboard history. Its code is open source.",
+      "clip": "launcher"
+    }
+  ],
+  "pickThem": [
+    "You want to switch straight to a single tab.",
+    "You want a separate switcher for each habit.",
+    "You want a switcher in the menu bar.",
+    "You use an older macOS. Witch runs on 10.13 and later."
+  ],
+  "pickUs": [
+    "You want large thumbnails of all windows at once.",
+    "You want a launcher and a clipboard history in the same app.",
+    "You want open source and a free window switcher.",
+    "Two switcher shortcuts are enough for you."
+  ],
+  "faq": [
+    {
+      "q": "Is Witch for Mac free?",
+      "a": "No. Witch has a free trial and costs $14. The license does not expire and includes at least one year of updates. Dashflow’s window switcher is part of its free version."
+    },
+    {
+      "q": "Can Witch switch between browser tabs?",
+      "a": "Yes, in supported browsers. Many Tricks lists Safari, Chrome, Edge, Orion and iCab, among others. Dashflow has no browser tab search."
+    },
+    {
+      "q": "Does Witch show window previews?",
+      "a": "Yes. You can turn on mini previews in the list, and Space shows a larger preview of the selected window. Witch cannot preview hidden or minimized windows. Dashflow can show a thumbnail for each window."
+    },
+    {
+      "q": "Does Witch work with multiple Spaces?",
+      "a": "Yes, if you turn on the setting for it. Witch may need you to visit a Space once before it lists the windows there. An AppleScript option can avoid this, but asks for permission for each app. Dashflow’s switcher also includes windows from other Spaces."
+    },
+    {
+      "q": "Does Witch work on macOS 26 and 27?",
+      "a": "Witch needs macOS 10.13 or later. Its 2025 and 2026 updates name macOS 26 and macOS 27.3 in the release notes. Dashflow needs macOS 26 or later and Apple silicon."
+    },
+    {
+      "q": "What is an open-source alternative to Witch?",
+      "a": "Dashflow is open source under AGPL-3.0 and includes a window switcher with thumbnails. It has no browser tab search and has two switcher shortcuts, so Witch covers more there."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Witch website",
+      "url": "https://manytricks.com/witch/"
+    },
+    {
+      "label": "Witch user guide",
+      "url": "https://manytricks.com/witch/help/"
+    },
+    {
+      "label": "Witch help: actions",
+      "url": "https://manytricks.com/witch/help/actions.html"
+    },
+    {
+      "label": "Witch help: appearance",
+      "url": "https://manytricks.com/witch/help/appear.html"
+    },
+    {
+      "label": "Witch release notes",
+      "url": "https://manytricks.com/witch/releasenotes"
+    },
+    {
+      "label": "Witch FAQ: apps whose tabs work",
+      "url": "https://manytricks.com/osticket/kb/faq.php?id=82"
+    },
+    {
+      "label": "Many Tricks license agreement",
+      "url": "https://manytricks.com/eula"
+    },
+    {
+      "label": "Witch help: advanced",
+      "url": "https://manytricks.com/witch/help/advanced.html"
+    }
+  ]
+}

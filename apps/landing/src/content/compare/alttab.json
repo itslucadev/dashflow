@@ -1,0 +1,135 @@
+{
+  "order": 3,
+  "name": "AltTab",
+  "maker": "the AltTab project",
+  "kind": "switcher",
+  "tint": "#b7a2ff",
+  "title": "Dashflow vs AltTab: an AltTab alternative with a launcher",
+  "description": "AltTab is a mature window switcher for Mac. Dashflow adds a launcher and clipboard history. Compare thumbnails, search, shortcuts and price.",
+  "line": "A window switcher, with a launcher and a clipboard history.",
+  "summary": "A free window switcher with thumbnails, and a paid Pro version.",
+  "intro": "AltTab is an open-source window switcher for the Mac, in development since 2018. It is at its best if switching windows is all you need, and it runs on older and Intel Macs too. Dashflow’s switcher is based on Switchy, a fork of AltTab’s code, and adds a launcher and a clipboard history. AltTab’s developers are not involved in Dashflow.",
+  "icon": "../../assets/vs/alttab/alttab-icon.png",
+  "shot": {
+    "src": "../../assets/vs/alttab/alttab-thumbnails.webp",
+    "alt": "AltTab’s switcher with three thumbnails: Chess, Safari and a code editor. Safari is selected.",
+    "caption": "Thumbnails, the free style (detail)",
+    "source": "https://github.com/lwouis/alt-tab-macos/blob/v11.12.0/docs/frontpage.jpg",
+    "fit": "contain"
+  },
+  "cells": {
+    "price": "Free, Pro $9.99 once for the current major version, Lifetime $24.99",
+    "open": "GPL-3.0",
+    "thumbs": true,
+    "icons": "Pro",
+    "titles": "Pro",
+    "search": "Pro",
+    "tabs": "Not documented",
+    "minimized": true,
+    "spaces": true,
+    "shortcuts": "Up to nine with Pro",
+    "launcher": false,
+    "clipboard": false,
+    "system": "macOS 12 and later, Apple silicon and Intel",
+    "latest": "11.12.0, 15 December 2026"
+  },
+  "duels": [
+    {
+      "title": "What you get for free",
+      "them": "Thumbnails, minimized windows and every Space are free. Search, app icons, titles and extra shortcuts need Pro, $9.99 once.",
+      "us": "The whole window switcher is free, including all three styles and two shortcuts. Search works when you open it from the menu. Dashflow Pro is about other parts of the app, such as a longer clipboard history.",
+      "shot": {
+        "src": "../../assets/vs/alttab/alttab-search.webp",
+        "alt": "Drawing of AltTab’s search: the word japan is typed and two of twelve windows remain, a travel page in Safari and a checklist in Notes.",
+        "caption": "Search, part of Pro (AltTab’s own illustration)",
+        "source": "https://alt-tab.app/features"
+      }
+    },
+    {
+      "title": "One job or several",
+      "them": "AltTab is a window switcher and nothing else. If you already have a launcher and a clipboard manager you like, it fits beside them.",
+      "us": "Dashflow puts a launcher, a window switcher and a clipboard history in one app, with one place for settings.",
+      "clip": "launcher"
+    },
+    {
+      "title": "Three ways to see windows",
+      "them": "Thumbnails, app icons or a list of titles. The last two are part of Pro.",
+      "us": "The same three styles, all free. The idea and much of the code go back to AltTab.",
+      "shot": {
+        "src": "../../assets/vs/alttab/alttab-titles.webp",
+        "alt": "AltTab’s switcher as a list of three window titles, each with a small app icon. The Safari window is selected.",
+        "caption": "Titles, now part of Pro",
+        "source": "https://github.com/lwouis/alt-tab-macos/blob/v10.0.0/docs/public/demo/titles-style-full.jpg",
+        "fit": "contain"
+      }
+    },
+    {
+      "title": "Where AltTab goes further",
+      "them": "AltTab runs on macOS 12 and later, on Apple silicon and Intel. It also has trackpad gestures, a command line and, with Pro, up to nine shortcuts.",
+      "us": "Dashflow needs macOS 26 and Apple silicon. It has two switcher shortcuts and no trackpad gesture for switching."
+    }
+  ],
+  "pickThem": [
+    "You only want a window switcher.",
+    "You have an Intel Mac, or a macOS older than 26.",
+    "You want something mature that you can download today.",
+    "You want to switch with a trackpad gesture, or use up to nine shortcuts with Pro."
+  ],
+  "pickUs": [
+    "You also want a launcher and a clipboard history.",
+    "You want app icons and titles without paying.",
+    "You would rather set up one app than three."
+  ],
+  "faq": [
+    {
+      "q": "Is AltTab for Mac free?",
+      "a": "Yes. Switching windows with thumbnails is free, including minimized windows and other Spaces. Search, the app icon and title styles, automatic sizing and extra shortcuts need AltTab Pro, which costs $9.99 once, or $24.99 with all future updates."
+    },
+    {
+      "q": "Is Dashflow based on AltTab?",
+      "a": "The window switcher is. It comes from Switchy, a fork of AltTab’s open-source code. The launcher and the clipboard history do not come from AltTab, and AltTab’s developers are not involved in Dashflow."
+    },
+    {
+      "q": "What is a good AltTab alternative for Mac?",
+      "a": "It depends on what you miss. Dashflow is worth a look if you also want a launcher and a clipboard history, or the app icon and title styles without paying. If you only want to switch windows, AltTab does that well."
+    },
+    {
+      "q": "Does AltTab work on Intel Macs?",
+      "a": "Yes. AltTab runs on macOS 12 and later, on Intel and Apple silicon. Dashflow needs a Mac with Apple silicon and macOS 26 or later."
+    },
+    {
+      "q": "Can I search windows in AltTab?",
+      "a": "Yes, with AltTab Pro. You type part of a window title or app name, and every new user can try it for 14 days. In Dashflow, window search is free, but only when you open the switcher from the menu, not while you hold the shortcut."
+    },
+    {
+      "q": "Why does AltTab need Screen Recording?",
+      "a": "macOS asks for it because AltTab shows pictures of your windows. Without it AltTab still works, but without thumbnails. Dashflow needs the same permission for the same reason, and shows icons and titles without it."
+    }
+  ],
+  "sources": [
+    {
+      "label": "AltTab Pro pricing",
+      "url": "https://alt-tab.app/pricing"
+    },
+    {
+      "label": "AltTab features",
+      "url": "https://alt-tab.app/features"
+    },
+    {
+      "label": "AltTab questions and answers",
+      "url": "https://alt-tab.app/faq"
+    },
+    {
+      "label": "AltTab terms",
+      "url": "https://alt-tab.app/terms"
+    },
+    {
+      "label": "AltTab on GitHub",
+      "url": "https://github.com/lwouis/alt-tab-macos"
+    },
+    {
+      "label": "AltTab 11.12.0 release",
+      "url": "https://github.com/lwouis/alt-tab-macos/releases/tag/v11.12.0"
+    }
+  ]
+}

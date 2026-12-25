@@ -5,6 +5,9 @@ import Contact from "./contact.astro";
 interface Props {
   /** `buying`: only the questions /pricing doesn't already answer itself. */
   only?: "buying";
+  /** Other questions than our own, with their title. */
+  items?: { a: string; q: string }[];
+  title?: string;
 }
 
 /** Plain text, a link, or our address with a subject line. */
@@ -16,11 +19,11 @@ interface Question {
   buying?: true;
 }
 
-const { only } = Astro.props;
+const { items, only, title = only ? "Questions about buying" : "Frequently Asked Questions" } = Astro.props;
 const { price } = site;
 
 const questions: Question[] = [
-  { a: ["Clips, notes and searches never reach us, and the app has no analytics. It uses the network for four things. For links in your history, your Mac loads a preview from the linked website; you can turn this off. If you enter a License Key, your Mac checks it with Polar, our reseller, which also receives your Mac’s name. If you turn on iCloud sync, your clipboard history goes to your own iCloud. And once a day it asks whether there is a new version, which you can turn off too. More in the ", { href: "/privacy", label: "privacy policy" }, "."], q: "Does anything leave my Mac?" },
+  { a: ["Clips, notes and searches never reach us, and the app has no analytics. It uses the network for four things. For links in your history, your Mac loads a preview from the linked website; you can turn this off. If you enter a License Key, your Mac checks it with Polar, our reseller, which also receives your Mac’s name. If you turn on iCloud sync, your clipboard history, boards and appearance settings go to your own iCloud. And once a day it asks whether there is a new version, which you can turn off too. More in the ", { href: "/privacy", label: "privacy policy" }, "."], q: "Does anything leave my Mac?" },
   { a: ["Accessibility, to bring windows forward, paste for you and show keystrokes. Newer versions of macOS list it as System & App Protection Override. Screen Recording, only if you want window thumbnails. Full Disk Access is optional and lets file search read protected folders. macOS also asks before Dashflow controls Finder or System Events. The launcher opens apps without any of these."], q: "Which permissions does it need?" },
   { a: ["It can. By default, Dashflow skips copies that an app marks as confidential, and everything copied in Apple’s Passwords and Keychain Access. A password from an app that doesn’t mark it is saved like any other text, so exclude that app in the settings."], q: "Will it record my passwords?" },
   { a: ["Macs with Apple silicon on macOS 26 or later."], q: "Which Macs does it run on?" },
@@ -35,12 +38,13 @@ const questions: Question[] = [
   { a: ["Yes. Polar sells the License Key, takes care of the tax and makes the invoice. You can add your company’s name, address and tax ID and download it through ", { href: "/account", label: "My account" }, "."], buying: true, q: "Do I get an invoice for my company?" },
 ];
 
-const shown = only ? questions.filter((question) => question.buying) : questions;
+const own = only ? questions.filter((question) => question.buying) : questions;
+const shown: Question[] = items?.map(({ a, q }) => ({ a: [a], q })) ?? own;
 ---
 
 <section class="wrap faq" id="faq">
   <div>
-    <h2>{only ? "Questions about buying" : "Frequently Asked Questions"}</h2>
+    <h2>{title}</h2>
     <p>Missing something? Write to <Contact />, or <a href={`${site.github}/issues`}>open a public issue on GitHub</a>.</p>
   </div>
   <div>

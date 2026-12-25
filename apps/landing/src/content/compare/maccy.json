@@ -1,0 +1,128 @@
+{
+  "order": 10,
+  "name": "Maccy",
+  "maker": "the Maccy project",
+  "kind": "clipboard",
+  "tint": "#c9e64f",
+  "title": "Dashflow vs Maccy: a Maccy alternative with boards",
+  "description": "Maccy is a small, open-source clipboard list. Dashflow shows clips as cards and adds boards, a launcher and a window switcher. Compare both for Mac.",
+  "line": "Your clips as cards, sorted onto boards.",
+  "summary": "A small, open-source list of what you copied.",
+  "intro": "Maccy is a free, open source clipboard manager that shows what you copied as a simple list. It is best at staying small: you open it, type, and press Return. Dashflow shows clips as cards on boards, can sync them between your Macs with Pro, and adds a launcher and a window switcher.",
+  "icon": "../../assets/vs/maccy/maccy-icon.png",
+  "shot": {
+    "src": "../../assets/vs/maccy/maccy-search.webp",
+    "alt": "Maccy’s list with ’the’ typed into its search field. Nine clips are listed, matches are bold, and each has a shortcut from Command-1 to Command-9.",
+    "caption": "Search in Maccy (detail)",
+    "source": "https://apps.apple.com/us/app/maccy/id1527619437",
+    "fit": "contain"
+  },
+  "cells": {
+    "price": "Free, $9.99 in the App Store",
+    "open": "MIT",
+    "keep": "By number, 200 clips by default",
+    "search": true,
+    "boards": "Pins, no boards",
+    "sync": false,
+    "phone": false,
+    "launcher": false,
+    "switcher": false,
+    "system": "macOS 14 and later",
+    "latest": "2.8.0, 26 October 2026"
+  },
+  "duels": [
+    {
+      "title": "A list or cards",
+      "them": "Maccy shows one compact list. You type to search and pick a clip with Return or a shortcut.",
+      "us": "Dashflow shows large cards in the color and with the icon of the app they came from. Code keeps its highlighting, and links show their page."
+    },
+    {
+      "title": "Pins or boards",
+      "them": "You can pin clips in Maccy, name them, and call them up with a letter. There are no boards or folders.",
+      "us": "Dashflow sorts clips onto boards. Four starter boards are free, and boards of your own come with Pro.",
+      "shot": {
+        "src": "../../assets/vs/maccy/maccy-pins.webp",
+        "alt": "Maccy’s list with two pinned clips on top, named Shrug and Flip the Table. Each has a letter shortcut, and four other clips follow below.",
+        "caption": "Pinned clips stay in the list",
+        "source": "https://apps.apple.com/us/app/maccy/id1527619437",
+        "fit": "contain"
+      },
+      "clip": "pinboards"
+    },
+    {
+      "title": "What you get for free",
+      "them": "Maccy is ahead here. Everything is free if you download it from its website or GitHub, including search for text in images. The App Store version costs $9.99 and supports development.",
+      "us": "Dashflow Free shows the last 24 hours. A longer history, boards of your own, search inside images and PDFs, and sync are part of Pro."
+    },
+    {
+      "title": "On purpose, one thing",
+      "them": "Maccy does one job on purpose. Your history stays on your Mac, and there is no built-in sync.",
+      "us": "Dashflow also opens apps, finds files and switches windows. Pro can sync clips between your Macs through your iCloud.",
+      "clip": "launcher"
+    }
+  ],
+  "pickThem": [
+    "You want a clipboard manager that does nothing else.",
+    "You want every feature for free.",
+    "You use macOS 14 or 15.",
+    "You prefer a compact list and the keyboard."
+  ],
+  "pickUs": [
+    "You prefer large cards to a compact list.",
+    "You reuse clips and want them on boards.",
+    "You want your clips on more than one Mac. That needs Pro.",
+    "You also want a launcher and a window switcher."
+  ],
+  "faq": [
+    {
+      "q": "Is Maccy free?",
+      "a": "Yes, if you download it from maccy.app or GitHub, or install it with Homebrew. The App Store version costs $9.99 and supports the development. Dashflow is free too, but a history of more than 24 hours needs Pro."
+    },
+    {
+      "q": "Where can I download Maccy?",
+      "a": "From maccy.app, GitHub, Homebrew or the App Store. The maker warns of fake websites that imitate Maccy. It is open source, and its maker says all data stays on your Mac."
+    },
+    {
+      "q": "Does Maccy sync between Macs?",
+      "a": "No, Maccy has no built-in sync. Copies that reach your Mac through Apple’s Universal Clipboard can still appear in it. Dashflow Pro syncs history, pins and boards between Macs through your own iCloud."
+    },
+    {
+      "q": "How many items does Maccy keep?",
+      "a": "Maccy keeps 200 by default, and you can set a number from 1 to 999. Dashflow goes by time instead: 24 hours for free and up to one year with Pro. Beyond your pins, Dashflow keeps the newest 2,000 clips."
+    },
+    {
+      "q": "What is the shortcut for Maccy?",
+      "a": "Shift-Command-C opens Maccy, and you can also click its menu bar icon. Then type to search and press Return to copy the clip, or Option-Return to paste it."
+    },
+    {
+      "q": "What is a good Maccy alternative with boards?",
+      "a": "Dashflow shows clips as cards and sorts them onto boards. It needs macOS 26 and a Mac with Apple silicon. Maccy runs on macOS 14 and later, and is the better choice if you only want a simple list."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Maccy website",
+      "url": "https://maccy.app/"
+    },
+    {
+      "label": "Maccy on GitHub",
+      "url": "https://github.com/p0deje/Maccy"
+    },
+    {
+      "label": "Maccy releases",
+      "url": "https://github.com/p0deje/Maccy/releases"
+    },
+    {
+      "label": "Maccy in the App Store",
+      "url": "https://apps.apple.com/us/app/maccy/id1527619437"
+    },
+    {
+      "label": "Maccy: maintainer on folders",
+      "url": "https://github.com/p0deje/Maccy/issues/40"
+    },
+    {
+      "label": "Maccy: maintainer on sync",
+      "url": "https://github.com/p0deje/Maccy/issues/182"
+    }
+  ]
+}

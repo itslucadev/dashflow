@@ -1,0 +1,136 @@
+{
+  "order": 4,
+  "name": "Contexts",
+  "maker": "Contexts",
+  "kind": "switcher",
+  "tint": "#ffc04d",
+  "title": "Dashflow vs Contexts: an open-source alternative for Mac",
+  "description": "Contexts finds Mac windows by typing. Dashflow can show them as thumbnails and adds a launcher and clipboard history. Compare features and price.",
+  "line": "Find a window by its look or by its title.",
+  "summary": "A window switcher built around typing names.",
+  "intro": "Contexts is a window switcher built around text. It lists windows by app and title, and it is at its best when you type one or two letters to reach a window. Dashflow can show your windows as thumbnails, and adds a launcher and a clipboard history.",
+  "icon": "../../assets/vs/contexts/contexts-icon.png",
+  "shot": {
+    "src": "../../assets/vs/contexts/contexts-list.webp",
+    "alt": "The Contexts switcher as a light panel over a mountain wallpaper. Twelve windows are listed with app name, icon and window title, and Photos is selected. The narrow sidebar sits at the right edge of the screen.",
+    "caption": "Windows listed by app and title",
+    "source": "https://contexts.co/press/"
+  },
+  "cells": {
+    "price": "$9.99, 21-day trial",
+    "open": false,
+    "thumbs": "Selected window, according to AltTab",
+    "icons": "Beside each title",
+    "titles": true,
+    "search": true,
+    "tabs": "Not documented",
+    "minimized": true,
+    "spaces": true,
+    "shortcuts": "As many as you like",
+    "launcher": false,
+    "clipboard": false,
+    "system": "macOS Ventura, Sonoma and Sequoia (13 to 15), as listed on its website",
+    "latest": "3.9.0, 27 August 2022"
+  },
+  "duels": [
+    {
+      "title": "Names or pictures",
+      "them": "Contexts shows a compact list with app names, icons and window titles. Many windows fit into one panel.",
+      "us": "Dashflow starts with a list of titles too. Choose thumbnails in the settings, and you can spot a window by its look."
+    },
+    {
+      "title": "Typing: Contexts goes further",
+      "them": "Contexts remembers which window you picked for a query and puts it first the next time. With Fast Search you hold a key, type a letter or two and let go.",
+      "us": "Dashflow filters windows as you type only when you open the switcher from the menu, not while you hold the shortcut. If typing is your main way to switch, Contexts is the better choice.",
+      "shot": {
+        "src": "../../assets/vs/contexts/contexts-search.webp",
+        "alt": "The Contexts search panel over Xcode. The letters pp are typed, and the Pages window Project Plan - Milestone 2 is the first result, under the heading Last selected for pp.",
+        "caption": "Two letters find the Pages window",
+        "source": "https://contexts.co/"
+      }
+    },
+    {
+      "title": "A sidebar for the mouse",
+      "them": "Contexts has an auto-hiding sidebar that lists windows by Space, and a two-finger scroll gesture on the trackpad. You can switch without the keyboard.",
+      "us": "Dashflow has no window sidebar. Its switcher opens with a keyboard shortcut.",
+      "shot": {
+        "src": "../../assets/vs/contexts/contexts-spaces.webp",
+        "alt": "Contexts lists windows in groups named Full Screen, Desktop 1 and Desktop 2, with iMovie selected. A dark trackpad drawing at the lower left shows two fingers near its top right corner.",
+        "caption": "Windows grouped by Space, opened with a scroll gesture",
+        "source": "https://contexts.co/press/"
+      }
+    },
+    {
+      "title": "Shortcuts and filters",
+      "them": "Contexts is a window switcher. You can set up as many switchers as you want, each with its own shortcut and filters.",
+      "us": "Dashflow has two switcher shortcuts, each with its own filters. It can sort windows by Space. The same app also has a launcher, clipboard history, notes and file search.",
+      "shot": {
+        "src": "../../assets/vs/contexts/contexts-settings.webp",
+        "alt": "Contexts settings with four switcher shortcuts on the left. On the right are choices for Spaces, apps, minimized windows, hidden windows and apps without windows.",
+        "caption": "Each shortcut has its own filters",
+        "source": "https://contexts.co/",
+        "fit": "contain"
+      }
+    }
+  ],
+  "pickThem": [
+    "You think in names and like to switch by typing.",
+    "You want a search that remembers your choice for each query.",
+    "You want a window sidebar or a trackpad gesture.",
+    "You use macOS 13, 14 or 15. Dashflow needs macOS 26 or later."
+  ],
+  "pickUs": [
+    "You recognize windows by how they look.",
+    "You want a launcher and a clipboard history in the same app.",
+    "You want open source and a free window switcher.",
+    "You use macOS 26 or later on Apple silicon."
+  ],
+  "faq": [
+    {
+      "q": "Is Contexts for Mac free?",
+      "a": "No. Contexts has a 21-day trial, and a license then costs $9.99 plus tax where it applies. Dashflow’s window switcher is part of its free version."
+    },
+    {
+      "q": "Does Contexts work on macOS 26?",
+      "a": "The Contexts website lists macOS Ventura, Sonoma and Sequoia. It does not mention macOS 26, so try the free trial first. Dashflow is made for macOS 26 and later on Apple silicon."
+    },
+    {
+      "q": "Does Contexts show window previews?",
+      "a": "Contexts is mainly a list of names. AltTab’s comparison page says it shows a large preview of the selected window when you use the arrow keys, but the maker’s website does not describe this. Dashflow can show a thumbnail for each window."
+    },
+    {
+      "q": "Can Contexts replace Command-Tab?",
+      "a": "Yes. Contexts can take over Command-Tab and list each window on its own. Dashflow can use Command-Tab too, once you record it as the shortcut in Settings."
+    },
+    {
+      "q": "When was Contexts last updated?",
+      "a": "The newest entry in its release notes is version 3.9.0 from 27 August 2022. It added native Apple silicon support."
+    },
+    {
+      "q": "What is an open-source alternative to Contexts?",
+      "a": "Dashflow is open source under AGPL-3.0 and includes a window switcher. Contexts itself is not open source. Its search shortcuts, sidebar and gesture have no direct match in Dashflow."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Contexts website",
+      "url": "https://contexts.co/"
+    },
+    {
+      "label": "Contexts release notes",
+      "url": "https://contexts.co/whats-new/"
+    },
+    {
+      "label": "Contexts license agreement",
+      "url": "https://contexts.co/legal/eula/"
+    },
+    {
+      "label": "Contexts press page",
+      "url": "https://contexts.co/press/"
+    },
+    {
+      "label": "AltTab’s comparison with Contexts",
+      "url": "https://alt-tab.app/vs/contexts"
+    }
+  ]
+}

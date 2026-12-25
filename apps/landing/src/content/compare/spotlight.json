@@ -1,0 +1,159 @@
+{
+  "order": 2,
+  "name": "Spotlight",
+  "maker": "Apple",
+  "kind": "launcher",
+  "tint": "#8fd0ff",
+  "title": "Dashflow vs Spotlight: do you need more on your Mac?",
+  "description": "Spotlight opens apps, finds files and keeps clipboard history for up to 7 days. See what Dashflow adds, and when the built-in search is enough.",
+  "line": "A launcher with a window switcher and clipboard boards.",
+  "summary": "The search built into every Mac.",
+  "intro": "Spotlight is the search built into every Mac. Since macOS 26 it also runs actions and shows what you copied, and it is best at finding things across your apps, files and mail. Dashflow is a separate open-source app that adds a window switcher, clipboard boards and a history of up to a year with Pro.",
+  "also": ["clipboard"],
+  "keys": ["⌘", "space"],
+  "cells": {
+    "price": "Included with macOS",
+    "open": false,
+    "apps": true,
+    "files": "Yes, with filters for type and place",
+    "calculator": "Yes, with unit and currency conversion",
+    "clipboard": "30 minutes, 8 hours or 7 days",
+    "snippets": "Text replacements in macOS",
+    "emoji": "Character Viewer in macOS",
+    "switcher": "Command-Tab and Mission Control in macOS",
+    "tiling": "Part of macOS",
+    "ai": "Siri AI (beta) and Apple Intelligence, where available",
+    "extensions": "Actions from apps, and shortcuts",
+    "notes": "Through Apple’s Notes app",
+    "sync": "Universal Clipboard for the latest copy, history not documented",
+    "moves": "Not documented",
+    "keep": "30 minutes, 8 hours or 7 days",
+    "search": true,
+    "boards": "Not documented",
+    "phone": "Spotlight is on both, clipboard history not documented there",
+    "launcher": true,
+    "system": "Included with macOS",
+    "latest": "macOS 27.3.1, 21 December 2026"
+  },
+  "duels": [
+    {
+      "title": "Clipboard: days or months",
+      "them": "Spotlight shows copies from the last 30 minutes, 8 hours or 7 days, and you can search them.",
+      "us": "Dashflow shows copies as cards. The free version shows the last 24 hours. Pro keeps the newest 2,000 clips for up to a year.",
+      "clip": "clipboard"
+    },
+    {
+      "title": "Clips you use every week",
+      "them": "Apple describes how to search, copy and clear the clipboard history. Pins or boards are not documented.",
+      "us": "Pin a clip to a board and it stays. Four boards are free, and boards of your own come with Pro.",
+      "clip": "pinboards"
+    },
+    {
+      "title": "Getting back to a window",
+      "them": "Spotlight opens apps. For open windows, macOS has other tools: Command-Tab for apps, Command-` for the windows of one app, and Mission Control.",
+      "us": "Option-Tab lists open windows from all apps. You can show them as titles, app icons or thumbnails. Thumbnails need the Screen Recording permission.",
+      "clip": "switcher"
+    },
+    {
+      "title": "Where Spotlight does more",
+      "them": "Spotlight calculates, converts units and currencies, searches mail and messages, and runs hundreds of actions from apps. You can give an action a short quick key.",
+      "us": "Dashflow has no calculator, no AI and no actions from other apps. Its file search looks at names and folder paths, only in folders you choose."
+    }
+  ],
+  "pickThem": [
+    "You don’t want to install anything.",
+    "You want sums, conversions, mail and files in one search.",
+    "You want to run actions from your apps, or ask Siri.",
+    "Seven days of clipboard history are enough."
+  ],
+  "pickUs": [
+    "You want one list of the windows from all your apps.",
+    "You reuse clips and want them on boards.",
+    "You want clipboard history for longer than a week. That needs Pro.",
+    "You want open source."
+  ],
+  "faq": [
+    {
+      "q": "Does Spotlight have a clipboard history?",
+      "a": "Yes, since macOS 26. Open Spotlight with Command-Space and press Command-4. The first time, your Mac may ask whether to allow results from the clipboard."
+    },
+    {
+      "q": "How long does Spotlight keep clipboard history?",
+      "a": "The guide for macOS 27 names three choices in the Spotlight settings: 30 minutes, 8 hours or 7 days. Dashflow shows the last 24 hours for free, and up to a year with Pro, at most the newest 2,000 clips."
+    },
+    {
+      "q": "Can Spotlight switch between open windows?",
+      "a": "Apple does not describe a window switcher in Spotlight. macOS has Command-Tab for apps, Command-` for the windows of one app, and Mission Control. Dashflow lists the windows of all apps with Option-Tab."
+    },
+    {
+      "q": "Can I replace Spotlight on Command-Space?",
+      "a": "Yes. Change or turn off the Spotlight shortcut in the keyboard settings of your Mac, and Command-Space is free for another app. Dashflow uses Command-Space by default, and you can pick any other shortcut to keep both."
+    },
+    {
+      "q": "Is Spotlight good enough on its own?",
+      "a": "For opening apps, finding files, sums and the copies of the last week, it may be all you need. Dashflow makes sense if you also want a window switcher, boards for clips or a longer history."
+    },
+    {
+      "q": "Is there an open-source alternative to Spotlight for Mac?",
+      "a": "Dashflow is open source under AGPL-3.0 and needs macOS 26 or later on Apple silicon. It is not released yet. It does not cover everything Spotlight does: there is no calculator and no AI."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Apple: Find what you need with Spotlight",
+      "url": "https://support.apple.com/guide/mac-help/find-what-you-need-with-spotlight-mchlp1008/mac"
+    },
+    {
+      "label": "Apple: Spotlight settings",
+      "url": "https://support.apple.com/guide/mac-help/spotlight-settings-on-mac-mchl54d95e8a/mac"
+    },
+    {
+      "label": "Apple: Search your clipboard history",
+      "url": "https://support.apple.com/guide/mac-help/search-your-clipboard-history-mchl40d5b86b/mac"
+    },
+    {
+      "label": "Apple: Actions and shortcuts in Spotlight",
+      "url": "https://support.apple.com/guide/mac-help/take-actions-and-shortcuts-in-spotlight-mchl4953dfeb/mac"
+    },
+    {
+      "label": "Apple: Narrow your search results",
+      "url": "https://support.apple.com/guide/mac-help/narrow-search-results-in-spotlight-mchl4d69efd3/mac"
+    },
+    {
+      "label": "Apple: Calculations and conversions",
+      "url": "https://support.apple.com/guide/mac-help/get-calculations-and-conversions-in-spotlight-mchldd6ba066/26/mac/26"
+    },
+    {
+      "label": "Apple: Mac keyboard shortcuts",
+      "url": "https://support.apple.com/en-us/102650"
+    },
+    {
+      "label": "Apple: Change keyboard shortcuts",
+      "url": "https://support.apple.com/guide/mac-help/keyboard-shortcuts-mchlp2262/mac"
+    },
+    {
+      "label": "Apple: Tile windows",
+      "url": "https://support.apple.com/guide/mac-help/tile-app-windows-mchlef287e5d/mac"
+    },
+    {
+      "label": "Apple: macOS 26 announcement",
+      "url": "https://www.apple.com/newsroom/2025/06/macos-tahoe-26-makes-the-mac-more-capable-productive-and-intelligent-than-ever/"
+    },
+    {
+      "label": "Apple: security releases with version dates",
+      "url": "https://support.apple.com/en-us/100100"
+    },
+    {
+      "label": "Apple: trademark and copyright guidelines",
+      "url": "https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html"
+    },
+    {
+      "label": "Apple: Spotlight on iPhone",
+      "url": "https://support.apple.com/guide/iphone/search-on-iphone-iph3c511548/ios"
+    },
+    {
+      "label": "Apple: Universal Clipboard",
+      "url": "https://support.apple.com/guide/mac-help/copy-and-paste-between-devices-mchl70368996/mac"
+    }
+  ]
+}

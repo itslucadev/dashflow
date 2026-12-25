@@ -114,6 +114,8 @@ export const features: Feature[] = [
     line: "One search for apps and settings",
     more: [
       ["Dashflow vs Raycast", "/vs/raycast"],
+      ["Dashflow vs Alfred", "/vs/alfred"],
+      ["Dashflow vs Spotlight", "/vs/spotlight"],
       ["What is free and what is Pro", "/pricing"],
     ],
     name: "Launcher",
@@ -191,6 +193,8 @@ export const features: Feature[] = [
       ["How to alt-tab on a Mac", "/how-to-alt-tab-on-mac"],
       ["Why Cmd-Tab doesn’t switch windows", "/cmd-tab-doesnt-switch-windows"],
       ["Dashflow vs AltTab", "/vs/alttab"],
+      ["Dashflow vs Contexts", "/vs/contexts"],
+      ["Dashflow vs Mission Control", "/vs/mission-control"],
     ],
     name: "Window switcher",
     questions: [
@@ -230,7 +234,7 @@ export const features: Feature[] = [
         title: "Two shortcuts, two views",
       },
       {
-        text: "Windows on other Spaces and displays are in the list too. So are minimized ones, which Command-Tab won’t bring back.",
+        text: "Windows on other Spaces and displays are in the list too. So are minimized and hidden ones.",
         title: "Nothing left out",
       },
       {
@@ -375,6 +379,7 @@ export const features: Feature[] = [
     line: "Files by name, in the folders you choose",
     more: [
       ["Dashflow vs Raycast", "/vs/raycast"],
+      ["Dashflow vs Spotlight", "/vs/spotlight"],
       ["What stays on your Mac", "/privacy"],
     ],
     name: "File search",
@@ -643,7 +648,8 @@ export const features: Feature[] = [
         {
           items: [
             "Clipboard history, pins and boards",
-            "How Dashflow looks",
+            "How Dashflow and Keystrokes look",
+            "How long clips are kept",
             "Clipboard privacy and excluded apps",
           ],
           name: "Travels with you",
@@ -703,8 +709,8 @@ export const features: Feature[] = [
         title: "Deleted means deleted",
       },
       {
-        text: "Each Mac follows its own setting for how long to keep things. A clip that expires on one can stay on the other.",
-        title: "Each Mac keeps its own time",
+        text: "How long clips are kept syncs with the other settings. A clip that expires on your Mac stays in iCloud.",
+        title: "One setting for all Macs",
       },
     ],
     thingsTitle: "One history, in your hands",

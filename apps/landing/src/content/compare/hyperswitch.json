@@ -1,0 +1,118 @@
+{
+  "order": 8,
+  "name": "HyperSwitch",
+  "maker": "bahoom",
+  "kind": "switcher",
+  "tint": "#62d6de",
+  "title": "Dashflow vs HyperSwitch: an alternative for macOS 26",
+  "description": "HyperSwitch and Dashflow both show thumbnails of your Mac windows. Compare minimized windows, system requirements, updates and price.",
+  "line": "Window thumbnails, minimized windows included.",
+  "summary": "A small window switcher with thumbnails, offered as a beta.",
+  "intro": "HyperSwitch is a small window switcher that shows thumbnails of your windows, offered as a beta. It is best if you have an older Mac or want a simple thumbnail switcher. Dashflow also shows thumbnails, includes minimized windows, and comes with a launcher and a clipboard history.",
+  "icon": "../../assets/vs/hyperswitch/hyperswitch-icon.png",
+  "shot": {
+    "src": "../../assets/vs/hyperswitch/hyperswitch-windows.webp",
+    "alt": "HyperSwitch on an old version of Mac OS X. A dark bar shows thumbnails of two Finder windows, Activity Monitor and the Mac App Store, plus a Send Feedback window drawn as an envelope. The App Store is selected and has a close button.",
+    "caption": "The window switcher, on an old version of macOS",
+    "source": "https://bahoom.com/hyperswitch"
+  },
+  "cells": {
+    "price": "Beta, no price listed",
+    "open": false,
+    "thumbs": true,
+    "icons": "In the app switcher",
+    "titles": "Not documented",
+    "search": "Not documented",
+    "tabs": "Not documented",
+    "minimized": "No minimized windows, hidden ones not documented",
+    "spaces": "Has a setting for it, off by default",
+    "shortcuts": "Two, plus an app switcher",
+    "launcher": "Not documented",
+    "clipboard": "Not documented",
+    "system": "macOS 10.13 and later, Apple silicon and Intel",
+    "latest": "0.3.10-dev, 25 February 2024"
+  },
+  "duels": [
+    {
+      "title": "Minimized windows",
+      "them": "HyperSwitch has no option to show minimized windows yet. The maker lists this as a known issue.",
+      "us": "Minimized and hidden windows are in Dashflow’s switcher. You can also leave them out, or put them last."
+    },
+    {
+      "title": "Apps first, or windows",
+      "them": "HyperSwitch can add thumbnails to an app switcher: app icons on top, the selected app’s windows below.",
+      "us": "Dashflow shows windows as thumbnails, app icons or a list of titles. A second shortcut shows only the app you are in. It has no combined view.",
+      "shot": {
+        "src": "../../assets/vs/hyperswitch/hyperswitch-apps.webp",
+        "alt": "HyperSwitch’s app switcher on an old version of Mac OS X. Five app icons in a row with Finder selected, and thumbnails of its two windows, Shared and Documents, below.",
+        "caption": "App icons, with the app’s windows below",
+        "source": "https://bahoom.com/hyperswitch"
+      }
+    },
+    {
+      "title": "Older Macs",
+      "them": "HyperSwitch runs on macOS 10.13 and later, on Intel and Apple silicon. It is the better choice there.",
+      "us": "Dashflow needs macOS 26 or later and a Mac with Apple silicon."
+    },
+    {
+      "title": "Beta and updates",
+      "them": "The latest version, 0.3.10-dev, is from February 2024. It added support for Apple silicon and fixes for macOS 14. The maker’s page still calls it a beta.",
+      "us": "Dashflow is new and built for macOS 26. Its source code is open under AGPL-3.0."
+    }
+  ],
+  "pickThem": [
+    "You want a small thumbnail switcher and nothing else.",
+    "You have an Intel Mac, or a macOS older than 26.",
+    "You like app icons and window thumbnails in one view."
+  ],
+  "pickUs": [
+    "You need minimized windows in the switcher.",
+    "You want to close, minimize or hide a window from the switcher.",
+    "You want open source.",
+    "You also want a launcher and a clipboard history."
+  ],
+  "faq": [
+    {
+      "q": "Is HyperSwitch still being updated?",
+      "a": "The latest version is 0.3.10-dev from 25 February 2024. It added support for Apple silicon and fixes for macOS 14 Sonoma. The maker’s page still offers it as a beta."
+    },
+    {
+      "q": "Does HyperSwitch work on Apple silicon?",
+      "a": "Yes. Version 0.3.10-dev supports Apple silicon and Intel. The maker names fixes for macOS 14, but says nothing about newer versions."
+    },
+    {
+      "q": "Can HyperSwitch show minimized windows?",
+      "a": "No. The maker lists it as a known issue: there is no option for it yet. Dashflow’s switcher includes minimized windows, and you can turn that off."
+    },
+    {
+      "q": "What is a good HyperSwitch alternative?",
+      "a": "AltTab and Dashflow both show thumbnails and include minimized windows. AltTab is a pure window switcher and runs on macOS 12 and later. Dashflow adds a launcher and a clipboard history, but needs macOS 26 and Apple silicon."
+    },
+    {
+      "q": "Is HyperSwitch open source?",
+      "a": "No. Its licence does not allow passing on the source code or changed versions. Dashflow is open source under AGPL-3.0, with parts under GPL-3.0."
+    }
+  ],
+  "sources": [
+    {
+      "label": "HyperSwitch website",
+      "url": "https://bahoom.com/hyperswitch"
+    },
+    {
+      "label": "HyperSwitch download page",
+      "url": "https://bahoom.com/hyperswitch/get"
+    },
+    {
+      "label": "HyperSwitch update feed",
+      "url": "https://bahoom.com/hyperswitch/appcast.xml"
+    },
+    {
+      "label": "HyperSwitch 0.3.10-dev (settings and licence in the app)",
+      "url": "https://bahoom.com/hyperswitch/HyperSwitch.dmg"
+    },
+    {
+      "label": "AltTab’s comparison with HyperSwitch",
+      "url": "https://alt-tab.app/vs/hyperswitch"
+    }
+  ]
+}

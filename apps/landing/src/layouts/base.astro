@@ -1,14 +1,32 @@
 ---
 import { Font } from "astro:assets";
+import share from "../assets/share.jpg";
+import { pathOf } from "../data/links";
+import type { Link } from "../data/links";
 import { site } from "../site";
 import "../styles/global.css";
 
 interface Props {
   title?: string;
   description?: string;
+  /** The way to this page from the home page, for search results. */
+  trail?: Link[];
 }
 
-const { title = site.title, description = site.description } = Astro.props;
+const { title = site.title, description = site.description, trail } = Astro.props;
+
+// Everything that needs the final address waits for `site.url`. Until then search engines are asked to stay away.
+const at = (path: string) => new URL(path, Astro.site).href;
+const here = Astro.site && at(pathOf(Astro.url));
+
+/** What a shared link shows. */
+const preview = Astro.site && at(share.src);
+
+const crumbs = Astro.site && trail && {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [["Home", "/"], ...trail].map(([name, path], i) => ({ "@type": "ListItem", item: at(path), name, position: i + 1 })),
+};
 ---
 
 <!doctype html>
@@ -22,6 +40,10 @@ const { title = site.title, description = site.description } = Astro.props;
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    {here ? <link rel="canonical" href={here} /> : <meta name="robots" content="noindex" />}
+    {here && <meta property="og:url" content={here} />}
+    {preview && <meta property="og:image" content={preview} />}
+    {crumbs && <script type="application/ld+json" set:html={JSON.stringify(crumbs)} />}
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <Font cssVariable="--font-display" preload />

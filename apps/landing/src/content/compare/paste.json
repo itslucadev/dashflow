@@ -1,0 +1,146 @@
+{
+  "order": 9,
+  "name": "Paste",
+  "maker": "Paste",
+  "kind": "clipboard",
+  "tint": "#f0a0ff",
+  "title": "Dashflow vs Paste: an open-source Paste alternative",
+  "description": "Paste syncs clips to iPhone and iPad and shares boards. Dashflow is Mac only and open source, with a launcher and window switcher. Compare both.",
+  "line": "Clips on boards, beside a launcher and a window switcher.",
+  "summary": "A clipboard manager for Mac, iPhone and iPad.",
+  "intro": "Paste is a clipboard manager for Mac, iPhone and iPad. It is best at keeping one long history on all your Apple devices, and at boards you can share with others. Dashflow is for the Mac only, is open source, and puts a launcher and a window switcher next to its clipboard history.",
+  "icon": "../../assets/vs/paste/paste-icon.png",
+  "shot": {
+    "src": "../../assets/vs/paste/paste-pinboards.webp",
+    "alt": "A MacBook with Paste open as a bar of cards along the bottom of the screen. The Useful Links board is selected, and a right-click menu is open at Pin, with a list of boards to choose from.",
+    "caption": "Paste’s cards and pinboards",
+    "source": "https://pasteapp.io/media-kit",
+    "fit": "contain"
+  },
+  "clip": "pinboards",
+  "cells": {
+    "price": "$3.99 a month, $29.99 a year or $89.99 once",
+    "open": false,
+    "keep": "30 days by default, up to forever",
+    "search": true,
+    "boards": true,
+    "sync": "Through your iCloud",
+    "phone": true,
+    "launcher": "Not documented",
+    "switcher": "Not documented",
+    "system": "macOS 14 and later, plus iPhone and iPad",
+    "latest": "7.2.1, 18 December 2026"
+  },
+  "duels": [
+    {
+      "title": "Cards and boards",
+      "them": "Paste shows your clips as cards in a bar at the bottom of the screen. Pinboards hold what you reuse, and they don’t expire.",
+      "us": "Dashflow also shows clips as cards and sorts them onto boards. Four starter boards are free, and boards of your own come with Pro."
+    },
+    {
+      "title": "iPhone, iPad and shared boards",
+      "them": "Paste is ahead here. It runs on iPhone and iPad, syncs through your iCloud, and lets you invite others to a pinboard.",
+      "us": "Dashflow has no iPhone or iPad app and no shared boards. With Pro, it syncs history, pins and boards between your Macs through your iCloud."
+    },
+    {
+      "title": "How long clips are kept",
+      "them": "Paste keeps clips for 30 days unless you change it. You can choose one day, one week, one month, one year or forever.",
+      "us": "Dashflow Free shows the last 24 hours. Pro goes up to one year, and beyond your pins it keeps the newest 2,000 clips.",
+      "clip": "clipboard"
+    },
+    {
+      "title": "One tool or several",
+      "them": "Paste concentrates on the clipboard. It has extras for it, such as Paste Stack for pasting items in order and a connection to AI tools.",
+      "us": "Dashflow also opens apps, finds files and switches windows. Its code is public under AGPL-3.0.",
+      "clip": "launcher"
+    }
+  ],
+  "pickThem": [
+    "You want your clips on an iPhone or iPad.",
+    "You share boards with a team or your family.",
+    "You want to keep your history for longer than a year.",
+    "You use macOS 14 or 15."
+  ],
+  "pickUs": [
+    "You only need your clips on Macs.",
+    "You want open source.",
+    "You also want a launcher and a window switcher.",
+    "You want a free version with no time limit, and 24 hours of history is enough."
+  ],
+  "faq": [
+    {
+      "q": "Is Paste free on Mac?",
+      "a": "Paste has a free trial of seven days. After that it costs $3.99 a month, $29.99 a year or $89.99 once. It is also part of Setapp. Dashflow has a free version with the last 24 hours of history, and Pro costs $14.99 a year or $34.99 once."
+    },
+    {
+      "q": "Is there an open source alternative to Paste?",
+      "a": "Dashflow is open source under AGPL-3.0 and also shows clips as cards on boards. It does not have Paste’s iPhone and iPad app or shared boards. Maccy is another open source choice, with a plain list instead of cards."
+    },
+    {
+      "q": "How long does Paste keep clipboard history?",
+      "a": "Paste keeps it for 30 days by default, and you can choose between one day and forever. In Dashflow you see the last 24 hours for free and up to one year with Pro. Both keep clips you pin to a board."
+    },
+    {
+      "q": "Does Paste sync between Mac and iPhone?",
+      "a": "Yes. With iCloud sync on, Paste shares history and pinboards between Mac, iPhone and iPad. Dashflow Pro syncs between Macs only."
+    },
+    {
+      "q": "Can Paste search text in images?",
+      "a": "Yes, Paste recognizes text inside images and finds it when you search. Dashflow can do this too, for images and PDFs, as part of Pro."
+    },
+    {
+      "q": "How do Paste and Dashflow handle passwords?",
+      "a": "Both skip copies that are marked as confidential, and in both you can exclude whole apps. Paste’s help says that copies from some password manager browser extensions may still be saved. Dashflow leaves out Apple’s Passwords and Keychain Access from the start. An app that doesn’t mark its copies has to be excluded by you."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Paste website",
+      "url": "https://pasteapp.io/"
+    },
+    {
+      "label": "Paste pricing",
+      "url": "https://pasteapp.io/pricing"
+    },
+    {
+      "label": "Paste: history retention",
+      "url": "https://pasteapp.io/help/control-history-retention"
+    },
+    {
+      "label": "Paste: pinboards",
+      "url": "https://pasteapp.io/help/organize-with-pinboards"
+    },
+    {
+      "label": "Paste: shared pinboards",
+      "url": "https://pasteapp.io/help/shared-pinboards"
+    },
+    {
+      "label": "Paste: search and filters",
+      "url": "https://pasteapp.io/help/search-and-filters"
+    },
+    {
+      "label": "Paste: where your data is stored",
+      "url": "https://pasteapp.io/help/where-paste-stores-your-data"
+    },
+    {
+      "label": "Paste: excluding apps",
+      "url": "https://pasteapp.io/help/exclude-apps"
+    },
+    {
+      "label": "Paste: Paste Stack",
+      "url": "https://pasteapp.io/help/using-paste-stack"
+    },
+    {
+      "label": "Paste: download and requirements",
+      "url": "https://pasteapp.io/download"
+    },
+    {
+      "label": "Paste in the App Store",
+      "url": "https://apps.apple.com/us/app/paste-limitless-clipboard/id967805235"
+    },
+    {
+      "label": "Paste terms",
+      "url": "https://pasteapp.io/terms"
+    }
+  ]
+}

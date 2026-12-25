@@ -1,0 +1,54 @@
+---
+// The other app's real icon, or the shortcut of a part of macOS, or its first letter. Without an app: Dashflow's own.
+import { Image } from "astro:assets";
+import own from "../assets/icon.png";
+import type { App } from "../data/compare";
+
+interface Props {
+  app?: App;
+  size: number;
+  /** Beside its name an icon says nothing new, so it stays silent. */
+  alt?: string;
+  eager?: boolean;
+}
+
+const { app, size, alt = "", eager } = Astro.props;
+const icon = app ? app.icon : own;
+const keys = app?.keys ?? [app?.name.slice(0, 1) ?? ""];
+---
+
+{
+  icon ? (
+    <Image class="app-icon" src={icon} alt={alt} width={size} height={size} densities={[1, 2]} loading={eager ? "eager" : "lazy"} />
+  ) : (
+    <span class="app-icon keys" style={`--size:${size}px;--key:${size < 40 ? 0.56 : 0.36}`} aria-hidden="true">
+      {(size < 40 ? keys.slice(0, 1) : keys).map((key) => <span class:list={{ wide: key.length > 1 }}>{key}</span>)}
+    </span>
+  )
+}
+
+<style>
+  .app-icon {
+    flex: none;
+  }
+  .keys {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* The transparent margin that app icons have, too. */
+    padding: 0;
+    border: calc(var(--size) * 0.09) solid transparent;
+    background-clip: padding-box;
+    gap: calc(var(--size) * 0.06);
+    width: var(--size);
+    height: var(--size);
+    border-radius: calc(var(--size) * 0.23);
+    color: var(--deep);
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--line);
+    font: 600 calc(var(--size) * var(--key)) / 1 -apple-system, var(--font-body);
+  }
+  .keys .wide {
+    font-size: calc(var(--size) * 0.19);
+  }
+</style>
