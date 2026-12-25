@@ -5,7 +5,7 @@ description: The terms for the Official Build of Dashflow, License Keys, the Tri
 lead: The source code is free under its open-source licenses. These terms cover the ready-to-run app, the License Key and this website.
 ---
 
-Last updated: 24 December 2026. Dashflow isn't released yet, and nothing is on sale so far.
+Last updated: 25 December 2026. Dashflow isn't released yet, and nothing is on sale so far.
 
 ## Who you are dealing with
 
@@ -127,7 +127,7 @@ If you get Pro again, everything that hasn't expired comes back.
 
 ## New versions
 
-We publish new versions on GitHub, where you download them. A Dashflow Pro subscription includes all versions released while it runs. Dashflow Pro Lifetime includes every version we release. We announce new versions on our [changelog](/changelog).
+We publish new versions on GitHub, where you can download them. Dashflow also offers them to you in the app and installs one when you say so. A Dashflow Pro subscription includes all versions released while it runs. Dashflow Pro Lifetime includes every version we release. We announce new versions on our [changelog](/changelog).
 
 <!-- PROPOSAL: at least five years of updates for Lifetime. Luca and the lawyer have to confirm it. -->
 
