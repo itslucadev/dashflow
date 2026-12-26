@@ -1,12 +1,12 @@
-//! The Level Overlay: Dashflow's own brief display of what a Trackpad Control changed. Its size and
-//! timing follow SlideSense's HUD (MIT). It never takes clicks or the keyboard focus.
+//! The Level Overlay: Dashflow's own brief display of what a Trackpad Control changed, low in the
+//! middle of the display. Its timing follows SlideSense's HUD (MIT). It never takes clicks or the keyboard focus.
 use super::engine::Level;
 use objc2::{MainThreadMarker, MainThreadOnly, rc::Retained};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSAppearanceCustomization,
     NSBackingStoreType, NSColor, NSEvent, NSFont, NSFontWeightMedium, NSGlassEffectView, NSImage,
-    NSImageScaling, NSImageSymbolConfiguration, NSImageView, NSPanel, NSScreen, NSTextField,
-    NSView, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSImageScaling, NSImageSymbolConfiguration, NSImageView, NSPanel, NSScreen, NSTextAlignment,
+    NSTextField, NSView, NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
@@ -17,14 +17,16 @@ use std::{
     time::Duration,
 };
 
-const SIZE: NSSize = NSSize::new(210., 60.);
-const RADIUS: f64 = 16.;
-const INSET: f64 = 14.;
+const SIZE: NSSize = NSSize::new(280., 46.);
+const INSET: f64 = 18.;
 const ICON: f64 = 22.;
 const GAP: f64 = 12.;
-const BAR: f64 = 8.;
-/// The distance from the screen's edges.
+const BAR: f64 = 7.;
+/// Room for "100".
+const NUMBER: f64 = 28.;
+/// The distance from the screen's edges, the menu bar and the Dock.
 const MARGIN: f64 = 16.;
+const LOW: f64 = 28.;
 const STAY: f64 = 1.;
 const FADE_IN: f64 = 0.15;
 const FADE_OUT: f64 = 0.2;
@@ -35,11 +37,9 @@ pub enum Scene {
     Muted(f64),
     /// Nothing here can be changed: the symbol is struck through.
     Unavailable(Level),
-    Next,
-    Previous,
-    PlayPause,
-    Forward,
-    Back,
+    Copy,
+    Paste,
+    Undo,
 }
 impl Scene {
     fn symbol(self) -> &'static str {
@@ -53,12 +53,9 @@ impl Scene {
             Scene::Level(Level::Brightness, _) | Scene::Unavailable(Level::Brightness) => {
                 "sun.max.fill"
             }
-            Scene::Level(Level::Keyboard, _) | Scene::Unavailable(Level::Keyboard) => "light.max",
-            Scene::Next => "forward.fill",
-            Scene::Previous => "backward.fill",
-            Scene::PlayPause => "playpause.fill",
-            Scene::Forward => "chevron.forward.2",
-            Scene::Back => "chevron.backward.2",
+            Scene::Copy => "document.on.document",
+            Scene::Paste => "document.on.clipboard",
+            Scene::Undo => "arrow.uturn.backward",
         }
     }
     /// How full the bar is, or the words in its place.
@@ -67,11 +64,9 @@ impl Scene {
             Scene::Level(_, value) => Ok(value),
             Scene::Muted(_) => Ok(0.),
             Scene::Unavailable(_) => Err("Not available"),
-            Scene::Next => Err("Next Track"),
-            Scene::Previous => Err("Previous Track"),
-            Scene::PlayPause => Err("Play/Pause"),
-            Scene::Forward => Err("Forward"),
-            Scene::Back => Err("Back"),
+            Scene::Copy => Err("Copy"),
+            Scene::Paste => Err("Paste"),
+            Scene::Undo => Err("Undo"),
         }
     }
 }
@@ -84,6 +79,8 @@ struct Overlay {
     track: Retained<NSView>,
     fill: Retained<NSView>,
     label: Retained<NSTextField>,
+    /// The level in percent.
+    number: Retained<NSTextField>,
     /// Counts what was shown, so a fade that is no longer wanted hides nothing.
     shown: u64,
     visible: bool,
@@ -141,18 +138,30 @@ pub fn panel(main: MainThreadMarker, title: &str, size: NSSize) -> Retained<NSPa
 }
 
 /// A rounded glass surface that fills the panel, and the view for its content.
-pub fn glass(main: MainThreadMarker, panel: &NSPanel, size: NSSize) -> Retained<NSView> {
+pub fn glass(
+    main: MainThreadMarker,
+    panel: &NSPanel,
+    size: NSSize,
+    radius: f64,
+) -> Retained<NSView> {
     let bounds = NSRect::new(NSPoint::ZERO, size);
     let glass = NSGlassEffectView::initWithFrame(NSGlassEffectView::alloc(main), bounds);
-    glass.setCornerRadius(RADIUS);
+    glass.setCornerRadius(radius);
     let content = NSView::initWithFrame(NSView::alloc(main), bounds);
     glass.setContentView(Some(&content));
     panel.setContentView(Some(&glass));
     content
 }
 
-/// The top right corner of the display under the pointer.
-pub fn place(main: MainThreadMarker, panel: &NSPanel, size: NSSize) {
+#[derive(Clone, Copy, PartialEq)]
+pub enum Place {
+    TopRight,
+    /// Above the Dock, in the middle.
+    Bottom,
+}
+
+/// Moves the panel to its place on the display under the pointer.
+pub fn place(main: MainThreadMarker, panel: &NSPanel, size: NSSize, place: Place) {
     let pointer = NSEvent::mouseLocation();
     let screen = NSScreen::screens(main)
         .iter()
@@ -163,10 +172,16 @@ pub fn place(main: MainThreadMarker, panel: &NSPanel, size: NSSize) {
         })
         .or_else(|| NSScreen::mainScreen(main));
     if let Some(visible) = screen.map(|screen| screen.visibleFrame()) {
-        let origin = NSPoint::new(
-            visible.origin.x + visible.size.width - size.width - MARGIN,
-            visible.origin.y + visible.size.height - size.height - MARGIN,
-        );
+        let origin = match place {
+            Place::TopRight => NSPoint::new(
+                visible.origin.x + visible.size.width - size.width - MARGIN,
+                visible.origin.y + visible.size.height - size.height - MARGIN,
+            ),
+            Place::Bottom => NSPoint::new(
+                (visible.origin.x + (visible.size.width - size.width) / 2.).round(),
+                visible.origin.y + LOW,
+            ),
+        };
         panel.setFrame_display(NSRect::new(origin, size), true);
     }
 }
@@ -193,7 +208,7 @@ impl Overlay {
         let panel = panel(main, "Dashflow Level Overlay", SIZE);
         panel.setIgnoresMouseEvents(true);
         panel.setAlphaValue(0.);
-        let content = glass(main, &panel, SIZE);
+        let content = glass(main, &panel, SIZE, SIZE.height / 2.);
         let middle = SIZE.height / 2.;
         let icon = NSImageView::initWithFrame(
             NSImageView::alloc(main),
@@ -210,7 +225,7 @@ impl Overlay {
             main,
             NSRect::new(
                 NSPoint::new(left, middle - BAR / 2.),
-                NSSize::new(SIZE.width - left - INSET, BAR),
+                NSSize::new(SIZE.width - left - INSET - NUMBER - GAP, BAR),
             ),
         );
         let fill = rounded(main, NSRect::new(NSPoint::ZERO, NSSize::new(0., BAR)));
@@ -222,6 +237,16 @@ impl Overlay {
         label.setFrame(NSRect::new(
             NSPoint::new(left, middle - 8.),
             NSSize::new(SIZE.width - left - INSET, 16.),
+        ));
+        let number = NSTextField::labelWithString(&NSString::from_str(""), main);
+        number.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
+            13., weight,
+        )));
+        number.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        number.setAlignment(NSTextAlignment::Right);
+        number.setFrame(NSRect::new(
+            NSPoint::new(SIZE.width - INSET - NUMBER, middle - 8.),
+            NSSize::new(NUMBER, 16.),
         ));
         let slash = CAShapeLayer::new();
         let path = CGMutablePath::new();
@@ -243,6 +268,7 @@ impl Overlay {
         content.addSubview(&icon);
         content.addSubview(&track);
         content.addSubview(&label);
+        content.addSubview(&number);
         if let Some(layer) = content.layer() {
             layer.addSublayer(&slash);
         }
@@ -254,6 +280,7 @@ impl Overlay {
             track,
             fill,
             label,
+            number,
             shown: 0,
             visible: false,
         }
@@ -270,18 +297,28 @@ impl Overlay {
             .setHidden(!matches!(scene, Scene::Unavailable(_)));
         let content = scene.content();
         self.track.setHidden(content.is_err());
+        self.number.setHidden(content.is_err());
         self.label.setHidden(content.is_ok());
+        let mut size = SIZE;
         match content {
             Ok(value) => {
                 let width = self.track.frame().size.width * value;
                 self.fill.setHidden(width <= 0.);
                 // Narrower than high, the ends would no longer be round.
                 self.fill.setFrameSize(NSSize::new(width.max(BAR), BAR));
+                self.number
+                    .setStringValue(&NSString::from_str(&format!("{:.0}", value * 100.)));
             }
-            Err(words) => self.label.setStringValue(&NSString::from_str(words)),
+            Err(words) => {
+                self.label.setStringValue(&NSString::from_str(words));
+                // Only as wide as its words.
+                size.width =
+                    self.label.frame().origin.x + self.label.fittingSize().width.ceil() + INSET;
+            }
         }
         // Layer colors do not follow the glass from light to dark on their own.
         let (track, fill, slash) = (self.track.layer(), self.fill.layer(), self.slash.clone());
+        let surface = self.content.layer();
         self.content
             .effectiveAppearance()
             .performAsCurrentDrawingAppearance(&block2::RcBlock::new(move || {
@@ -289,10 +326,17 @@ impl Overlay {
                     track.setBackgroundColor(Some(&NSColor::quaternaryLabelColor().CGColor()));
                     fill.setBackgroundColor(Some(&NSColor::labelColor().CGColor()));
                 }
+                if let Some(surface) = &surface {
+                    // Glass alone is hard to read over a dark picture.
+                    let color = NSColor::textBackgroundColor().colorWithAlphaComponent(0.9);
+                    surface.setCornerRadius(SIZE.height / 2.);
+                    surface.setBackgroundColor(Some(&color.CGColor()));
+                }
                 slash.setStrokeColor(Some(&NSColor::labelColor().CGColor()));
             }));
         CATransaction::commit();
-        place(main, &self.panel, SIZE);
+        place(main, &self.panel, size, Place::Bottom);
+        self.content.setFrameSize(size);
         if !self.visible {
             self.visible = true;
             self.panel.orderFrontRegardless();

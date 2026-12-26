@@ -28,13 +28,13 @@ A macOS launcher and utility suite ported from Tinycast, with Switchy and Clippy
 
 ## Trackpad Controls
 
-**Trackpad Controls**: The feature that turns the edges and corners of the trackpad into controls for the Mac. _Avoid_: Slidr, trackpad gestures, Trackpad Pro
+**Trackpad Controls**: The feature that turns the left and right edge of the trackpad and the Trackpad Buttons into controls for the Mac. _Avoid_: Slidr, trackpad gestures, Trackpad Pro
 
-**Edge Slide**: One finger moving along an edge of the trackpad to change what that edge controls. _Avoid_: Swipe, edge gesture
+**Edge Slide**: One finger moving along the left or right edge of the trackpad to change what that edge controls. _Avoid_: Swipe, edge gesture
 
 **Basic Slides**: The two Edge Slides included in Dashflow Free, volume on the right edge and built-in display brightness on the left, with fixed settings. _Avoid_: Free gestures, default slides
 
-**Corner Double-Tap**: Two quick taps with one finger in a corner of the trackpad, which run the action chosen for that corner. _Avoid_: Hot corner, corner click
+**Trackpad Button**: One of four equal fields along the top of the trackpad; a double-tap with one finger runs the action chosen for it. _Avoid_: Corner, hot corner, quick action, section
 
 **Level Overlay**: Dashflow's own brief display of the level or action a Trackpad Control just changed. _Avoid_: HUD, OSD, macOS overlay
 

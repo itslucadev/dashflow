@@ -1,8 +1,8 @@
-//! Turns finger positions on one trackpad into Edge Slides, Corner Double-Taps and the three-finger
-//! tap. Free of AppKit and hardware: frames go in, `Action`s come out.
+//! Turns finger positions on one trackpad into Edge Slides, presses of the Trackpad Buttons and the
+//! three-finger tap. Free of AppKit and hardware: frames go in, `Action`s come out.
 //!
-//! Based on SlideSense's `SlideEngine` (MIT, see THIRD_PARTY_NOTICES.md). Differences: four edges
-//! and corners, an edge is chosen by the direction of the movement, levels follow the finger without
+//! Based on SlideSense's `SlideEngine` (MIT, see THIRD_PARTY_NOTICES.md). Differences: buttons
+//! along the top, a slide has to begin along its edge, levels follow the finger without
 //! steps, and a finger that leaves its edge, a palm or a released Hold Key ends the slide.
 
 /// A level an Edge Slide moves, from 0 to 1.
@@ -10,33 +10,33 @@
 pub enum Level {
     Volume,
     Brightness,
-    Keyboard,
 }
 
+/// What a double-tap on one of the Trackpad Buttons does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EdgeRole {
+pub enum Button {
     Off,
-    Level(Level),
-    Media,
-    Scrub,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CornerRole {
-    Off,
-    Mute,
+    Copy,
+    Paste,
+    Undo,
     Screenshot,
+    Mute,
+    ShowDesktop,
+    MissionControl,
+    LockScreen,
+    /// These three open something of Dashflow's own.
+    NewNote,
+    Clipboard,
+    Launcher,
 }
 
 /// What each part of the trackpad does.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
-    pub left: EdgeRole,
-    pub right: EdgeRole,
-    pub top: EdgeRole,
-    pub bottom: EdgeRole,
-    /// Top left, top right, bottom left, bottom right.
-    pub corners: [CornerRole; 4],
+    pub left: Level,
+    pub right: Level,
+    /// Along the top, from left to right.
+    pub buttons: [Button; 4],
     pub middle_click: bool,
     /// How far an edge reaches into the trackpad, as a fraction of its width.
     pub width: f64,
@@ -48,11 +48,9 @@ impl Default for Plan {
     /// The Basic Slides.
     fn default() -> Self {
         Self {
-            left: EdgeRole::Level(Level::Brightness),
-            right: EdgeRole::Level(Level::Volume),
-            top: EdgeRole::Off,
-            bottom: EdgeRole::Off,
-            corners: [CornerRole::Off; 4],
+            left: Level::Brightness,
+            right: Level::Volume,
+            buttons: [Button::Off; 4],
             middle_click: false,
             width: 0.09,
             fine: false,
@@ -97,13 +95,7 @@ pub enum Action {
     /// The slide passed a step the person should feel.
     Tick,
     Unavailable(Level),
-    Next,
-    Previous,
-    PlayPause,
-    Forward,
-    Back,
-    Mute,
-    Screenshot,
+    Press(Button),
     MiddleClick,
 }
 
@@ -111,8 +103,6 @@ pub enum Action {
 enum Edge {
     Left,
     Right,
-    Top,
-    Bottom,
 }
 
 /// Trackpads are about this much wider than high, so equal fractions are not equal distances.
@@ -132,67 +122,47 @@ const DRIFT: f64 = 0.1;
 const PALM: f64 = 20.;
 /// Trackpads lose a finger now and then: one that is back this soon and this near goes on sliding.
 const LOST: (f64, f64) = (0.12, 0.08);
-/// The movement along an edge that skips a track, and the one that sends one arrow key.
-const SKIP: f64 = 0.12;
-const SCRUB: f64 = 0.04;
 /// A tap is shorter than this, and the second tap of a double-tap lands this soon, in seconds.
 const TAP: f64 = 0.3;
-const DOUBLE_TAP: f64 = 0.35;
-/// A corner's size, as fractions of the trackpad's width and height.
-const CORNER: (f64, f64) = (0.12, 0.19);
+pub const DOUBLE_TAP: f64 = 0.35;
+/// How far the buttons reach down from the top, as a fraction of the trackpad's height.
+const BUTTONS: f64 = 0.19;
 /// Both taps of a double-tap land within this distance, as a fraction of the trackpad's height.
 const TOGETHER: f64 = 0.25;
 /// Where the lower quarter ends.
 const QUARTER: f64 = 0.25;
 
 impl Plan {
-    fn role(&self, edge: Edge) -> EdgeRole {
+    fn level(&self, edge: Edge) -> Level {
         match edge {
             Edge::Left => self.left,
             Edge::Right => self.right,
-            Edge::Top => self.top,
-            Edge::Bottom => self.bottom,
         }
     }
     /// How far a point is inside the trackpad from an edge, as a fraction of the trackpad's width.
-    fn depth(edge: Edge, x: f64, y: f64) -> f64 {
+    fn depth(edge: Edge, x: f64) -> f64 {
         match edge {
             Edge::Left => x,
             Edge::Right => 1. - x,
-            Edge::Top => (1. - y) / ASPECT,
-            Edge::Bottom => y / ASPECT,
         }
     }
-    /// The edge a slide from this point in this direction follows, when it does something.
-    fn edge(&self, x: f64, y: f64, vertical: bool) -> Option<Edge> {
-        let edges = if vertical {
-            [Edge::Left, Edge::Right]
-        } else {
-            [Edge::Bottom, Edge::Top]
-        };
-        if vertical && self.bottom_quarter && y > QUARTER {
+    /// The edge a slide from this point follows.
+    fn edge(&self, x: f64, y: f64) -> Option<Edge> {
+        if self.bottom_quarter && y > QUARTER {
             return None;
         }
-        edges.into_iter().find(|edge| {
-            self.role(*edge) != EdgeRole::Off && Self::depth(*edge, x, y) <= self.width
-        })
+        [Edge::Left, Edge::Right]
+            .into_iter()
+            .find(|edge| Self::depth(*edge, x) <= self.width)
     }
-    /// What a double-tap here does. A corner that is on wins over the edges it lies on.
-    fn tap(&self, x: f64, y: f64) -> Option<Action> {
-        let (left, right) = (x <= CORNER.0, x >= 1. - CORNER.0);
-        let (top, bottom) = (y >= 1. - CORNER.1, y <= CORNER.1);
-        let corner = [top && left, top && right, bottom && left, bottom && right]
-            .iter()
-            .position(|here| *here)
-            .map_or(CornerRole::Off, |i| self.corners[i]);
-        match corner {
-            CornerRole::Mute => Some(Action::Mute),
-            CornerRole::Screenshot => Some(Action::Screenshot),
-            CornerRole::Off => self
-                .edge(x, y, false)
-                .filter(|edge| self.role(*edge) == EdgeRole::Media)
-                .map(|_| Action::PlayPause),
+    /// The button at this point, when it does something.
+    fn button(&self, x: f64, y: f64) -> Option<Button> {
+        if y < 1. - BUTTONS {
+            return None;
         }
+        let place = (x * self.buttons.len() as f64) as usize;
+        let button = self.buttons[place.min(self.buttons.len() - 1)];
+        (button != Button::Off).then_some(button)
     }
 }
 
@@ -220,10 +190,6 @@ enum Motion {
     /// The level is not known yet; the finger's movement counts from when it is.
     Waiting(Level),
     Level(Fader),
-    Media {
-        skipped: bool,
-    },
-    Scrub,
 }
 struct Fader {
     level: Level,
@@ -269,7 +235,7 @@ struct Lost {
 }
 
 struct Tap {
-    action: Action,
+    button: Button,
     at: f64,
     point: (f64, f64),
 }
@@ -284,6 +250,8 @@ pub struct Engine {
     group: Option<Group>,
     /// The last tap, waiting for a second one.
     tapped: Option<Tap>,
+    /// The time of the last frame.
+    now: f64,
 }
 
 impl Engine {
@@ -296,6 +264,7 @@ impl Engine {
         host: &impl Host,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
+        self.now = at;
         self.palms.retain(|id| contacts.iter().any(|c| c.id == *id));
         for contact in contacts {
             if contact.size >= PALM && !self.palms.contains(&contact.id) {
@@ -345,8 +314,8 @@ impl Engine {
         }
         if let Kind::Resting = touch.kind {
             let (dx, dy) = ((finger.x - touch.from.0) * ASPECT, finger.y - touch.from.1);
-            if dx.hypot(dy) >= START && !host.may_start() {
-                // It rested here before the typing or the drag began.
+            if !host.may_start() {
+                // The typing began or the trackpad was pressed under the resting finger.
                 touch.kind = Kind::Ignored;
             } else if dx.hypot(dy) >= START {
                 let vertical = dy.abs() > dx.abs();
@@ -354,7 +323,7 @@ impl Engine {
             }
         }
         if let Kind::Slide(slide) = &mut touch.kind {
-            if Plan::depth(slide.edge, finger.x, finger.y) > plan.width + DRIFT {
+            if Plan::depth(slide.edge, finger.x) > plan.width + DRIFT {
                 touch.kind = Kind::Ignored;
             } else if let Err(level) = slide.check(finger, plan, host) {
                 actions.push(Action::Unavailable(level));
@@ -376,8 +345,7 @@ impl Engine {
         };
         let brief = at - touch.at <= TAP;
         match touch.kind {
-            // A second slide on the same spot is a second track, not the rest of the first one.
-            Kind::Slide(slide) if !matches!(slide.motion, Motion::Media { .. }) => {
+            Kind::Slide(slide) => {
                 self.lost = Some(Lost {
                     slide,
                     at,
@@ -385,20 +353,20 @@ impl Engine {
                 });
             }
             Kind::Resting if brief && host.held() => {
-                let Some(action) = plan.tap(touch.from.0, touch.from.1) else {
+                let Some(button) = plan.button(touch.from.0, touch.from.1) else {
                     return;
                 };
                 match earlier {
                     Some(first)
-                        if first.action == action
+                        if first.button == button
                             && touch.at - first.at <= DOUBLE_TAP
                             && distance(first.point, touch.from) <= TOGETHER =>
                     {
-                        actions.push(action);
+                        actions.push(Action::Press(button));
                     }
                     _ => {
                         self.tapped = Some(Tap {
-                            action,
+                            button,
                             at,
                             point: touch.from,
                         });
@@ -423,23 +391,29 @@ impl Engine {
         plan: &Plan,
         host: &impl Host,
     ) -> Kind {
-        if !host.held() {
+        if !vertical || !host.held() {
             return Kind::Ignored;
         }
-        let Some(edge) = plan.edge(from.0, from.1, vertical) else {
+        let Some(edge) = plan.edge(from.0, from.1) else {
             return Kind::Ignored;
-        };
-        let motion = match plan.role(edge) {
-            EdgeRole::Level(level) => Motion::Waiting(level),
-            EdgeRole::Media => Motion::Media { skipped: false },
-            EdgeRole::Scrub => Motion::Scrub,
-            EdgeRole::Off => return Kind::Ignored,
         };
         Kind::Slide(Slide {
             edge,
-            anchor: Slide::along(edge, finger),
-            motion,
+            anchor: finger.y,
+            motion: Motion::Waiting(plan.level(edge)),
         })
+    }
+
+    /// Whether a button was tapped once and a second tap may still follow, as of the last frame.
+    pub fn tapped_once(&self) -> bool {
+        self.tapped.is_some()
+            && self.touch.as_ref().is_none_or(|touch| {
+                matches!(touch.kind, Kind::Resting) && self.now - touch.at <= TAP
+            })
+    }
+    /// Whether a finger is on the trackpad.
+    pub fn touched(&self) -> bool {
+        self.touch.is_some()
     }
 
     /// When the finger landed that slides or still may, so its pointer position can be told apart
@@ -478,18 +452,12 @@ impl Group {
 }
 
 impl Slide {
-    fn along(edge: Edge, finger: &Contact) -> f64 {
-        match edge {
-            Edge::Left | Edge::Right => finger.y,
-            Edge::Top | Edge::Bottom => finger.x,
-        }
-    }
     /// Looks up the level once it is known; the level comes back as an error when it cannot change.
     fn check(&mut self, finger: &Contact, plan: &Plan, host: &impl Host) -> Result<(), Level> {
         match &self.motion {
             Motion::Waiting(level) => match host.level(*level) {
                 Reading::At(value) => {
-                    self.anchor = Self::along(self.edge, finger);
+                    self.anchor = finger.y;
                     self.motion = Motion::Level(Fader {
                         level: *level,
                         start: value,
@@ -506,7 +474,7 @@ impl Slide {
         }
     }
     fn follow(&mut self, finger: &Contact, plan: &Plan, actions: &mut Vec<Action>) {
-        let along = Self::along(self.edge, finger);
+        let along = finger.y;
         let moved = along - self.anchor;
         match &mut self.motion {
             Motion::Waiting(_) => {}
@@ -520,32 +488,6 @@ impl Slide {
                     fader.start = value;
                 }
                 fader.move_to(value, plan, actions);
-            }
-            Motion::Media { skipped } => {
-                if !*skipped && moved.abs() >= SKIP {
-                    *skipped = true;
-                    actions.push(if moved > 0. {
-                        Action::Next
-                    } else {
-                        Action::Previous
-                    });
-                    actions.push(Action::Tick);
-                }
-            }
-            Motion::Scrub => {
-                let action = if moved > 0. {
-                    Action::Forward
-                } else {
-                    Action::Back
-                };
-                let steps = (moved.abs() / SCRUB).floor();
-                self.anchor += steps * SCRUB * moved.signum();
-                for _ in 0..steps as usize {
-                    actions.push(action);
-                }
-                if steps > 0. {
-                    actions.push(Action::Tick);
-                }
             }
         }
     }

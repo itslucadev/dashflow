@@ -1,6 +1,6 @@
 //! The one-time notice that the trackpad's edges now do something, with a way out. It appears where
-//! the Level Overlay does and waits for an answer.
-use super::overlay::{glass, panel, place, symbol};
+//! notifications do and waits for an answer.
+use super::overlay::{Place, glass, panel, place, symbol};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained,
     runtime::AnyObject, sel,
@@ -68,7 +68,7 @@ pub fn show(main: MainThreadMarker, answer: fn(bool)) {
         return;
     }
     let panel = panel(main, "Trackpad Controls", SIZE);
-    let content = glass(main, &panel, SIZE);
+    let content = glass(main, &panel, SIZE, 16.);
     let width = SIZE.width - TEXT - INSET;
 
     let icon = NSImageView::initWithFrame(
@@ -131,7 +131,7 @@ pub fn show(main: MainThreadMarker, answer: fn(bool)) {
     content.addSubview(&icon);
     content.addSubview(&title);
     content.addSubview(&text);
-    place(main, &panel, SIZE);
+    place(main, &panel, SIZE, Place::TopRight);
     panel.orderFrontRegardless();
     NOTICE.set(Some((panel, buttons)));
 }

@@ -18,8 +18,20 @@ pub(crate) enum Kind {
     Long,
 }
 
-const TRACKPAD_EDGE: &[&str] = &["media", "keyboard", "scrub", "off"];
-const TRACKPAD_CORNER: &[&str] = &["off", "mute", "screenshot"];
+const TRACKPAD_BUTTON: &[&str] = &[
+    "off",
+    "copy",
+    "paste",
+    "undo",
+    "screenshot",
+    "mute",
+    "show-desktop",
+    "mission-control",
+    "lock-screen",
+    "new-note",
+    "clipboard",
+    "launcher",
+];
 
 /// The iCloud-synced keys, in the order of the `SyncedSettings` shape in `app.contract`: appearance,
 /// clipboard privacy and how Trackpad Controls behaves. Shortcuts, module switches, paths, hidden apps and permissions stay on the Mac.
@@ -104,12 +116,10 @@ pub(crate) const KEYS: &[(&str, Kind)] = &[
         "trackpadHoldKey",
         Kind::Choice(&["none", "fn", "control", "option", "command", "shift"]),
     ),
-    ("trackpadTop", Kind::Choice(TRACKPAD_EDGE)),
-    ("trackpadBottom", Kind::Choice(TRACKPAD_EDGE)),
-    ("trackpadTopLeft", Kind::Choice(TRACKPAD_CORNER)),
-    ("trackpadTopRight", Kind::Choice(TRACKPAD_CORNER)),
-    ("trackpadBottomLeft", Kind::Choice(TRACKPAD_CORNER)),
-    ("trackpadBottomRight", Kind::Choice(TRACKPAD_CORNER)),
+    ("trackpadButton1", Kind::Choice(TRACKPAD_BUTTON)),
+    ("trackpadButton2", Kind::Choice(TRACKPAD_BUTTON)),
+    ("trackpadButton3", Kind::Choice(TRACKPAD_BUTTON)),
+    ("trackpadButton4", Kind::Choice(TRACKPAD_BUTTON)),
     ("trackpadMiddleClick", Kind::Flag),
     ("trackpadExternal", Kind::Flag),
 ];

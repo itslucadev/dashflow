@@ -12,5 +12,5 @@ The feature is on by default, unlike its Pro neighbour Keystrokes, because the B
 ## Considered Options
 
 - **Public APIs only:** no Edge Slides at all.
-- **The macOS volume and brightness overlay:** according to a SlideSense pull request, current macOS shows it only for real or simulated key presses, which limits a slide to the keyboard's 16 steps. It also has no display for media. We draw the Level Overlay ourselves.
+- **The macOS volume and brightness overlay:** according to a SlideSense pull request, current macOS shows it only for real or simulated key presses, which limits a slide to the keyboard's 16 steps. We draw the Level Overlay ourselves.
 - **Slidr as the reference app:** closed source, and Lucas does not want it installed. What SlideSense lacks follows Slidr's public description and cannot be claimed as compared.
