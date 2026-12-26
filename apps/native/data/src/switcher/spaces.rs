@@ -3,7 +3,7 @@
 //! macOS has no public API for Mission Control Spaces, so this calls the same private
 //! WindowServer functions Switchy does (`CGSCopyManagedDisplaySpaces`,
 //! `CGSCopyWindowsWithOptionsAndTags`, `CGSCopyActiveMenuBarDisplayIdentifier`,
-//! `CGSHWCaptureWindowList`) plus `_AXUIElementGetWindow`. Each is looked up with `dlsym`, so a macOS release that drops one
+//! `CGSHWCaptureWindowList`, `SLSWindowQueryWindows`) plus `_AXUIElementGetWindow`. Each is looked up with `dlsym`, so a macOS release that drops one
 //! degrades to "no Space information" (every Space filter then lets windows through) instead of
 //! failing to launch. This is the second deliberate exception to `macos.rs`'s public-API-only
 //! rule, next to `hotkey.rs`.
@@ -35,6 +35,10 @@ type CopyWindows =
     unsafe extern "C" fn(u32, u32, CFArrayRef, u32, *mut u64, *mut u64) -> CFArrayRef;
 type MenuBarDisplay = unsafe extern "C" fn(u32) -> CFStringRef;
 type AxWindow = unsafe extern "C" fn(*const c_void, *mut u32) -> i32;
+type QueryWindows = unsafe extern "C" fn(u32, CFArrayRef, i32) -> *const c_void;
+type QueryResult = unsafe extern "C" fn(*const c_void) -> *const c_void;
+type IteratorAdvance = unsafe extern "C" fn(*const c_void) -> bool;
+type IteratorWindow = unsafe extern "C" fn(*const c_void) -> u32;
 type CaptureWindows = unsafe extern "C" fn(u32, *mut u32, u32, u32) -> CFArrayRef;
 
 /// Switchy's `CGSWindowCaptureOptions`: ignoreGlobalClipShape | bestResolution | fullSize.
@@ -244,6 +248,9 @@ pub struct Surface {
     pub level: i64,
     pub width: f64,
     pub height: f64,
+    /// Attached to another window, as a sheet is, or the sharing control macOS adds to a window
+    /// while its app is recorded.
+    pub attached: bool,
 }
 
 /// Every WindowServer surface by wid, and each regular app's normal-layer windows on any Space by
@@ -294,6 +301,7 @@ pub fn windows_by_owner(spaces: &Spaces) -> Owned {
                 level,
                 width,
                 height,
+                attached: false,
             },
         );
         if level != 0 || spaces.of_window(wid).is_empty() {
@@ -303,7 +311,51 @@ pub fn windows_by_owner(spaces: &Spaces) -> Owned {
             owned.by_owner.entry(pid as i32).or_default().push(wid);
         }
     }
+    let wids: Vec<u32> = owned.surfaces.keys().copied().collect();
+    for wid in attached(&wids).unwrap_or_default() {
+        if let Some(surface) = owned.surfaces.get_mut(&wid) {
+            surface.attached = true;
+        }
+    }
     owned
+}
+
+/// Those of `wids` that WindowServer attaches to a parent window, in one query for all of them
+/// (Switchy's `WindowServerQuery`). None if a private call is gone.
+fn attached(wids: &[u32]) -> Option<Vec<u32>> {
+    let connection: MainConnection = symbol(c"CGSMainConnectionID")?;
+    let query: QueryWindows = symbol(c"SLSWindowQueryWindows")?;
+    let result: QueryResult = symbol(c"SLSWindowQueryResultCopyWindows")?;
+    let advance: IteratorAdvance = symbol(c"SLSWindowIteratorAdvance")?;
+    let window: IteratorWindow = symbol(c"SLSWindowIteratorGetWindowID")?;
+    let parent: IteratorWindow = symbol(c"SLSWindowIteratorGetParentID")?;
+    let list: Vec<CFNumber> = wids
+        .iter()
+        .map(|wid| CFNumber::from(i64::from(*wid)))
+        .collect();
+    let list = CFArray::from_CFTypes(&list);
+    // SAFETY: Both calls return an owned CF object or null; the iterator getters only read the
+    // snapshot, which outlives the loop.
+    unsafe {
+        let found = query(connection(), list.as_concrete_TypeRef(), wids.len() as i32);
+        if found.is_null() {
+            return None;
+        }
+        let found = CFType::wrap_under_create_rule(found);
+        let iterator = result(found.as_CFTypeRef());
+        if iterator.is_null() {
+            return None;
+        }
+        let iterator = CFType::wrap_under_create_rule(iterator);
+        let iterator = iterator.as_CFTypeRef();
+        let mut attached = Vec::new();
+        while advance(iterator) {
+            if parent(iterator) != 0 {
+                attached.push(window(iterator));
+            }
+        }
+        Some(attached)
+    }
 }
 
 /// Accessibility facts about a window element, Switchy's `SemanticSurface`.
@@ -316,7 +368,8 @@ pub struct Semantic<'a> {
 }
 
 /// Whether a window element is somewhere to switch to: Switchy's `WindowAdmissionResolver` for
-/// discovery. Rules are ordered by authority. A floating panel or system dialog never is. Above the
+/// discovery. Rules are ordered by authority. A window attached to another one is reached through
+/// that one. A floating panel or system dialog never is. Above the
 /// normal level only a fullscreen or `AXMain` surface is (menu bar strips, HUDs and a fullscreen
 /// Space's black backdrop are not). `AXMain` and `AXStandardWindow` are, a dialog only titled, and a
 /// custom window root only titled and substantial.
@@ -328,7 +381,11 @@ pub fn admitted(surface: Option<Surface>, semantic: &Semantic) -> bool {
         level: 0,
         width: MIN_WIDTH,
         height: MIN_HEIGHT,
+        attached: false,
     });
+    if surface.attached {
+        return false;
+    }
     if matches!(semantic.subrole, "AXFloatingWindow" | "AXSystemDialog") {
         return false;
     }
