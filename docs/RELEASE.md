@@ -22,7 +22,7 @@ What a release needs beyond the license check ("Release check: licensing" in `do
 
 ## The website
 
-`apps/landing` runs on Vercel at https://getdashflow.vercel.app, project `dashflow` (Root Directory `apps/landing`, settings in its `vercel.json`): every merge into `main` goes live, every pull request gets a preview. Before the release, fill the placeholders in capitals on the legal pages, set `url`, `contact`, `downloadUrl` and the live checkout links in `src/site.ts`, and make the repository public.
+`apps/landing` runs on Vercel at https://getdashflow.vercel.app, project `dashflow` (Root Directory `apps/landing`, settings in its `vercel.json`): every merge into `main` goes live, every pull request gets a preview. Before the release, fill the gaps in `seller` and set `url`, `downloadUrl` and the live checkout links in `src/site.ts`; `seller` fills the legal pages, and the build refuses `url` while it has gaps. Then have a lawyer check the notes marked PROPOSAL, and make the repository public.
 
 ## Trying an update
 

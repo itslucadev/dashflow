@@ -1,3 +1,19 @@
+/** Who sells Dashflow, as the law wants it on the legal notice, the privacy policy and the terms. */
+interface Seller {
+  name: string;
+  /** Null while Luca has not given it: the pages then show a visible gap. */
+  street: string | null;
+  /** Postcode and city. */
+  city: string | null;
+  phone: string | null;
+  /** The company that runs the mailbox behind `contact`, such as "Fastmail Pty Ltd, Australia". */
+  mailProvider: string;
+  /** The numbers only if there are any; without them there is no line. */
+  vatId?: string;
+  businessId?: string;
+  register?: string;
+}
+
 export const site = {
   /**
    * Polar's checkout links. At the first release: the live links, and test: false.
@@ -12,9 +28,8 @@ export const site = {
     team: null as string | null,
     test: true,
   },
-  /** The public support address. There is none yet: pages show [CONTACT EMAIL] until it is set. Never a private address. */
-  // SAFETY: only widens null to the type it has once the address exists.
-  contact: null as string | null,
+  /** The public support address, the one lucabecker.dev shows too. */
+  contact: "mail@lucabecker.dev",
   description:
     "One dash away: Dashflow is an open-source launcher, window switcher and clipboard history for your Mac.",
   /** Set at the first release. Until then every download button leads to #get. */
@@ -24,6 +39,15 @@ export const site = {
   name: "Dashflow",
   /** Polar's hosted customer portal. At the first release: the live organization's URL, and test: false. */
   portal: { test: true, url: "https://sandbox.polar.sh/dashflow-inc/portal" },
+  /** Public on three pages. The build refuses `url` while something is null. */
+  // SAFETY: only widens to the optional numbers and to what is still missing.
+  seller: {
+    city: null,
+    mailProvider: "Hostinger",
+    name: "Luca Becker",
+    phone: null,
+    street: null,
+  } as Seller,
   /** In US dollars. Pro and Lifetime: decided in docs/adr/0002. `team`, per person and year: a PROPOSAL (docs/adr/0004) for Luca to confirm. */
   price: { lifetime: "$34.99", team: "$12.99", yearly: "$14.99" },
   /** The smallest Dashflow Team. A PROPOSAL like its price. */

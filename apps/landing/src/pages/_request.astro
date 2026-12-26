@@ -33,7 +33,7 @@ interface Props {
 
 const { copies, description, title } = Astro.props;
 const seller = "support@polar.sh";
-const mail = ({ body, subject }: Copy) => `mailto:${seller}?${site.contact ? `cc=${encodeURIComponent(site.contact)}&` : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replaceAll("\n", "\r\n"))}`;
+const mail = ({ body, subject }: Copy) => `mailto:${seller}?cc=${encodeURIComponent(site.contact)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replaceAll("\n", "\r\n"))}`;
 ---
 
 <Base title={`${title} - Dashflow`} description={description}>

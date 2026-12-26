@@ -3,6 +3,10 @@ import Contact from "../components/contact.astro";
 import Footer from "../components/footer.astro";
 import Header from "../components/header.astro";
 import Base from "../layouts/base.astro";
+import { site } from "../site";
+
+const { seller } = site;
+const hasNumbers = seller.vatId || seller.businessId || seller.register;
 ---
 
 <Base title="Legal notice (Impressum) - Dashflow" description="Who is behind Dashflow and how to reach us. Impressum nach § 5 DDG.">
@@ -14,19 +18,25 @@ import Base from "../layouts/base.astro";
         <h2>Impressum</h2>
         <p>Angaben gemäß § 5 DDG und § 18 Abs. 1 MStV</p>
         <address>
-          <mark>[VORNAME NACHNAME]</mark><br />
-          <mark>[STRASSE HAUSNUMMER]</mark><br />
-          <mark>[PLZ ORT]</mark><br />
+          {seller.name}<br />
+          {seller.street ?? <mark>[STRASSE HAUSNUMMER]</mark>}<br />
+          {seller.city ?? <mark>[PLZ ORT]</mark>}<br />
           Deutschland
         </address>
         <h3>Kontakt</h3>
-        <p>E-Mail: <Contact /><br />Telefon: <mark>[TELEFON ODER ZWEITER SCHNELLER KONTAKTWEG]</mark></p>
-        <h3>Nummern, falls vorhanden</h3>
-        <p>
-          Umsatzsteuer-Identifikationsnummer: <mark>[UST-ID ODER ZEILE LÖSCHEN]</mark><br />
-          Wirtschafts-Identifikationsnummer: <mark>[W-IDNR. ODER ZEILE LÖSCHEN]</mark><br />
-          Register: <mark>[GERICHT UND NUMMER ODER ZEILE LÖSCHEN]</mark>
-        </p>
+        <p>E-Mail: <Contact /><br />Telefon: {seller.phone ?? <mark>[TELEFON ODER ZWEITER SCHNELLER KONTAKTWEG]</mark>}</p>
+        {
+          hasNumbers && (
+            <>
+            <h3>Nummern</h3>
+            <p>
+              {seller.vatId && <>Umsatzsteuer-Identifikationsnummer: {seller.vatId}<br /></>}
+              {seller.businessId && <>Wirtschafts-Identifikationsnummer: {seller.businessId}<br /></>}
+              {seller.register && <>Register: {seller.register}</>}
+            </p>
+            </>
+          )
+        }
         <h3>Verkauf</h3>
         <p>Polar Software, Inc. verkauft die License Keys für Dashflow als unser Wiederverkäufer und ist beim Kauf dein Vertragspartner.</p>
         <p><a href="/cancel">Verträge hier kündigen</a><br /><a href="/withdraw">Vertrag widerrufen</a></p>
@@ -38,19 +48,25 @@ import Base from "../layouts/base.astro";
         <h2>Legal notice</h2>
         <p>Information under section 5 DDG and section 18(1) MStV (Germany)</p>
         <address>
-          <mark>[FIRST NAME LAST NAME]</mark><br />
-          <mark>[STREET AND NUMBER]</mark><br />
-          <mark>[POSTCODE CITY]</mark><br />
+          {seller.name}<br />
+          {seller.street ?? <mark>[STREET AND NUMBER]</mark>}<br />
+          {seller.city ?? <mark>[POSTCODE CITY]</mark>}<br />
           Germany
         </address>
         <h3>Contact</h3>
-        <p>Email: <Contact /><br />Phone: <mark>[PHONE OR A SECOND FAST CONTACT]</mark></p>
-        <h3>Numbers, if there are any</h3>
-        <p>
-          VAT ID: <mark>[VAT ID OR DELETE THIS LINE]</mark><br />
-          Business ID (Wirtschafts-IdNr.): <mark>[BUSINESS ID OR DELETE THIS LINE]</mark><br />
-          Register: <mark>[COURT AND NUMBER OR DELETE THIS LINE]</mark>
-        </p>
+        <p>Email: <Contact /><br />Phone: {seller.phone ?? <mark>[PHONE OR A SECOND FAST CONTACT]</mark>}</p>
+        {
+          hasNumbers && (
+            <>
+            <h3>Numbers</h3>
+            <p>
+              {seller.vatId && <>VAT ID: {seller.vatId}<br /></>}
+              {seller.businessId && <>Business ID (Wirtschafts-IdNr.): {seller.businessId}<br /></>}
+              {seller.register && <>Register: {seller.register}</>}
+            </p>
+            </>
+          )
+        }
         <h3>Sales</h3>
         <p>Polar Software, Inc. sells the License Keys for Dashflow as our reseller and is your contract partner for the purchase.</p>
         <p><a href="/cancel">Cancel a contract</a><br /><a href="/withdraw">Withdraw from a contract</a></p>
