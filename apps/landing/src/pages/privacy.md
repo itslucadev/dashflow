@@ -97,7 +97,7 @@ We delete any proof as soon as we have decided, and keep only the date and the c
 
 This website sets no cookies and uses no analytics. Fonts, images and videos come from the website itself.
 
-[HOSTING PROVIDER] delivers the pages for us. To do that, it processes your IP address, the time, the page you asked for and your browser's details. The legal basis is our legitimate interest in a working and secure website (Article 6(1)(f) GDPR). Logs are deleted after [LOG RETENTION PERIOD].
+Vercel Inc., USA, delivers the pages for us. To do that, it processes your IP address, the time, the page you asked for and your browser's details. The legal basis is our legitimate interest in a working and secure website (Article 6(1)(f) GDPR). Logs are deleted after [LOG RETENTION PERIOD].
 
 Links to GitHub, Polar and other websites take you to services with their own privacy policies.
 
