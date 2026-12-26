@@ -262,10 +262,10 @@ fn migrate(db: &Connection) -> Result<(), String> {
 /// always there, and nothing is pinned to it.
 const DEFAULT_BOARDS: [(&str, &str, &str); 5] = [
     ("clipboard", "Clipboard", "blue"),
-    ("links", "Useful Links", "cyan"),
-    ("notes", "Important Notes", "yellow"),
-    ("emails", "Email Templates", "mint"),
-    ("code", "Code Snippets", "purple"),
+    ("links", "Links", "cyan"),
+    ("notes", "Notes", "yellow"),
+    ("emails", "Replies", "mint"),
+    ("code", "Code", "purple"),
 ];
 
 /// A Default Pinboard's place among them, `None` for a Custom Pinboard.

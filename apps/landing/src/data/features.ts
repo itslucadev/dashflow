@@ -252,7 +252,7 @@ export const features: Feature[] = [
       at: 0.7,
       focus: "0% 100%",
       label:
-        "A message is pinned to the Email Templates board, then the other boards are shown.",
+        "A message is pinned to the Replies board, then the other boards are shown.",
       name: "pinboards",
       phone: { focus: "0% 100%", zoom: 1 },
     },
@@ -318,7 +318,7 @@ export const features: Feature[] = [
         title: "Cards you recognize",
       },
       {
-        text: "Right-click a card and pin it to a board: links, notes, email templates, code. Pinned clips never expire.",
+        text: "Right-click a card and pin it to a board: links, notes, replies, code. Pinned clips never expire.",
         title: "Boards for what you reuse",
       },
       {
