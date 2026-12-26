@@ -59,9 +59,9 @@ mod switcher;
 mod system;
 #[cfg(target_os = "macos")]
 mod tools;
-mod updates;
 #[cfg(target_os = "macos")]
 mod trackpad;
+mod updates;
 #[cfg(target_os = "macos")]
 mod web;
 
