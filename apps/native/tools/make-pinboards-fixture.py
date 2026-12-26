@@ -13,9 +13,9 @@ import zipfile
 BOARDS = [
     ("clipboard", "Clipboard", "blue"),
     ("links", "Reading List", "red"),
-    ("notes", "Important Notes", "yellow"),
-    ("emails", "Email Templates", "mint"),
-    ("code", "Code Snippets", "purple"),
+    ("notes", "Notes", "yellow"),
+    ("emails", "Replies", "mint"),
+    ("code", "Code", "purple"),
     ("board-1700000000000000000", "Invoices", "pink"),
 ]
 CLIPS = [

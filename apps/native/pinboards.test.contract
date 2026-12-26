@@ -156,7 +156,7 @@ test "Pinboards: Default Pinboards work in full in Dashflow Free, can be deleted
   clock data
   expect state boards.length == 5
   expect state boards.1.id == "links"
-  expect state boards.1.name == "Useful Links"
+  expect state boards.1.name == "Links"
   expect tree missing "restore-boards-offer"
   tap "board-notes"
   clock data

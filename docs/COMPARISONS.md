@@ -32,7 +32,7 @@ Check prices, versions and system requirements of all apps again before each rel
 
 To take a maker's pictures off a page, remove `shot`, every `duels[].shot` and `icon` from its JSON file. The page works without them: the first letter stands in for the icon.
 
-Several pictures also show other people's work: link previews, wallpapers, artworks and logos (Paste, Contexts, HyperSwitch, Witch, TabTab, Raycast). A maker's permission may not cover that. Paste's picture also shows four boards with the same names as Dashflow's starter boards: rename ours or remove the picture before release.
+Several pictures also show other people's work: link previews, wallpapers, artworks and logos (Paste, Contexts, HyperSwitch, Witch, TabTab, Raycast). A maker's permission may not cover that.
 
 The free-shaped icons (Alfred, Contexts, HyperSwitch, Witch) got transparent margin, so all look the same size. Nothing else was changed.
 
