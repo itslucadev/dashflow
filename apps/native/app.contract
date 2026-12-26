@@ -818,6 +818,7 @@ component Dashflow
   state clipRetention = "month" persist
   state clipPreset = "custom" persist
   state recordingShortcut = ""
+  state recordingTab = ""
   state hadFocus = false
   state presentation = 0
   state shortcutsRevealed = false
@@ -2023,13 +2024,22 @@ component Dashflow
     after(1, noteFocus)
   task focusLost when opened and hadFocus and not page.hasFocus
     after(1, dismissOnBlur)
+  // The button itself records: `keyboard` on the root hears the keys whatever has the focus.
   action beginShortcut(id: string)
-    recordingShortcut = id
-    showPopover("shortcut-recorder", source=`${id}-keys`)
-    focus("shortcut-capture")
+    if recordingShortcut == id
+      cancelShortcut()
+    else
+      recordingShortcut = id
+      recordingTab = settingsTab
   action cancelShortcut
     recordingShortcut = ""
-    hidePopover("shortcut-recorder")
+  action holdRecording
+    stopPropagation()
+  action leaveRecording
+    if recordingShortcut != ""
+      cancelShortcut()
+  task recordingLeft when recordingShortcut != "" and (mode != "settings" or settingsTab != recordingTab or (hadFocus and not page.hasFocus))
+    after(1, leaveRecording)
   action clearShortcut
     if recordingShortcut == "launcher"
       launcherKeys = ""
@@ -2056,13 +2066,13 @@ component Dashflow
     else
       clipboardKeys = ""
     cancelShortcut()
-  action ignoreShortcutInput(value: string)
-    preventDefault()
   action captureShortcut(k: string, e: KeyboardEvent)
     preventDefault()
     stopPropagation()
     if k == "Escape"
       cancelShortcut()
+    else if (k == "Backspace" or k == "Delete") and not (e.ctrlKey or e.altKey or e.metaKey or e.shiftKey)
+      clearShortcut()
     else if not e.isComposing and k != "Control" and k != "Alt" and k != "Meta" and k != "Shift" and k != "Dead" and (e.ctrlKey or e.altKey or e.metaKey or (k.startsWith("F") and k.length > 1))
       let key = k == " " ? "Space" : k == "+" ? "Plus" : e.code.startsWith("Key") ? e.code.slice(3) : e.code.startsWith("Digit") ? e.code.slice(5) : k.length == 1 ? k.toUpperCase() : k
       let chord = `${e.ctrlKey ? "Control+" : ""}${e.altKey ? "Alt+" : ""}${e.shiftKey ? "Shift+" : ""}${e.metaKey ? "Meta+" : ""}${key}`
@@ -3768,7 +3778,7 @@ component Dashflow
               if operationError != "" or documentError != ""
                 text (operationError != "" ? operationError : documentError) padding=`${round(4 * ui)}px ${round(16 * ui)}px` color="-exact-system-red"
       else
-        row testId="tinycast-settings" id="tinycast-settings" tabindex=0 height="100%" background-color="-exact-background"
+        row testId="tinycast-settings" id="tinycast-settings" tabindex=0 pointerdown=leaveRecording height="100%" background-color="-exact-background"
           column width="16.076923rem" flex-shrink=0 margin=7 border-radius=20 backgroundMaterial="glass" background-color="light-dark(#ffffff80,#25252580)" border="1px solid light-dark(#ffffff80,#ffffff12)" padding="45px 8px 12px" gap=10 box-sizing="border-box"
             row height=26 flex-shrink=0 padding="0px 8px" gap=6 align-items="center" border-radius=13 background-color="light-dark(#0000000a,#ffffff10)" box-sizing="border-box"
               image "symbol:search" width=13 height=13 aria-hidden=true color="-exact-secondary-label"
@@ -3821,7 +3831,7 @@ component Dashflow
                     text "Global Shortcuts"
                   row gap=16
                     text "Show Launcher" font-size=13 flex=1
-                    ShortcutButton(identity="launcher", keys=launcherKeys, begin=beginShortcut)
+                    ShortcutButton(identity="launcher", keys=launcherKeys, recording=(recordingShortcut == "launcher"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   if launcherEnabled and launcherKeys != "" and recordingShortcut == "" and not launcherShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red" testId="launcher-conflict"
@@ -4081,7 +4091,7 @@ component Dashflow
                     text "Keystrokes"
                   row
                     text "Toggle Keystrokes" font-size=13 flex=1
-                    ShortcutButton(identity="keycast", keys=keycastKeys, begin=beginShortcut)
+                    ShortcutButton(identity="keycast", keys=keycastKeys, recording=(recordingShortcut == "keycast"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   if keycastKeys != "" and recordingShortcut == "" and license.unlocked and not keycastShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
@@ -4160,37 +4170,37 @@ component Dashflow
                     text "Shortcuts"
                   row
                     text "Larger keystrokes" font-size=13 flex=1
-                    ShortcutButton(identity="keycastLarger", keys=keycastLargerKeys, begin=beginShortcut)
+                    ShortcutButton(identity="keycastLarger", keys=keycastLargerKeys, recording=(recordingShortcut == "keycastLarger"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   if keycastLargerKeys != "" and recordingShortcut == "" and keycastOn and not keycastLargerShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Smaller keystrokes" font-size=13 flex=1
-                    ShortcutButton(identity="keycastSmaller", keys=keycastSmallerKeys, begin=beginShortcut)
+                    ShortcutButton(identity="keycastSmaller", keys=keycastSmallerKeys, recording=(recordingShortcut == "keycastSmaller"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   if keycastSmallerKeys != "" and recordingShortcut == "" and keycastOn and not keycastSmallerShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Next style" font-size=13 flex=1
-                    ShortcutButton(identity="keycastStyle", keys=keycastStyleKeys, begin=beginShortcut)
+                    ShortcutButton(identity="keycastStyle", keys=keycastStyleKeys, recording=(recordingShortcut == "keycastStyle"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   if keycastStyleKeys != "" and recordingShortcut == "" and keycastOn and not keycastStyleShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Next background" font-size=13 flex=1
-                    ShortcutButton(identity="keycastBackground", keys=keycastBackgroundKeys, begin=beginShortcut)
+                    ShortcutButton(identity="keycastBackground", keys=keycastBackgroundKeys, recording=(recordingShortcut == "keycastBackground"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   if keycastBackgroundKeys != "" and recordingShortcut == "" and keycastOn and not keycastBackgroundShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Next display mode" font-size=13 flex=1
-                    ShortcutButton(identity="keycastMode", keys=keycastModeKeys, begin=beginShortcut)
+                    ShortcutButton(identity="keycastMode", keys=keycastModeKeys, recording=(recordingShortcut == "keycastMode"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   if keycastModeKeys != "" and recordingShortcut == "" and keycastOn and not keycastModeShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
                   row
                     text "Position customizer" font-size=13 flex=1
-                    ShortcutButton(identity="keycastPlace", keys=keycastPlaceKeys, begin=beginShortcut)
+                    ShortcutButton(identity="keycastPlace", keys=keycastPlaceKeys, recording=(recordingShortcut == "keycastPlace"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   if keycastPlaceKeys != "" and recordingShortcut == "" and keycastOn and not keycastPlaceShortcut.registered
                     row
                       text "Shortcut unavailable. Choose another combination." font-size=12 color="-exact-system-red"
@@ -4415,7 +4425,7 @@ component Dashflow
                     text "Window Switching"
                   row gap=16
                     text "Show Switcher" font-size=13 flex=1
-                    ShortcutButton(identity="switcher", keys=switcherKeys, begin=beginShortcut)
+                    ShortcutButton(identity="switcher", keys=switcherKeys, recording=(recordingShortcut == "switcher"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   row
                     text "Order" font-size=13 flex=1
                     select value=switcherOrder change=setSwitcherOrder testId="switcher-order" aria-label="Window order"
@@ -4507,7 +4517,7 @@ component Dashflow
                     text "Window Switching: Second Shortcut"
                   row gap=16
                     text "Show Switcher" font-size=13 flex=1
-                    ShortcutButton(identity="switcher2", keys=switcherKeys2, begin=beginShortcut)
+                    ShortcutButton(identity="switcher2", keys=switcherKeys2, recording=(recordingShortcut == "switcher2"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                   row
                     text "Order" font-size=13 flex=1
                     select value=switcherOrder2 change=setSwitcherOrder2 testId="switcher2-order" aria-label="Order (shortcut 2)"
@@ -4590,7 +4600,7 @@ component Dashflow
                     text "Clipboard History"
                   row gap=16
                     text "Show Clipboard" font-size=13 flex=1
-                    ShortcutButton(identity="clipboard", keys=clipboardKeys, begin=beginShortcut)
+                    ShortcutButton(identity="clipboard", keys=clipboardKeys, recording=(recordingShortcut == "clipboard"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                 section
                   header
                     text "History"
@@ -4781,7 +4791,7 @@ component Dashflow
                     image "symbol:emoji" width=24 height=24 padding=5 border-radius=6 background-color="light-dark(#0000000a,#ffffff0b)" box-sizing="border-box"
                     text "Search Emoji & Symbols" font-size=13 flex=1
                     input value=emojiAlias input=editEmojiAlias appearance="none" text-align="left" font-size=13 height=24 padding="2px 6px" box-sizing="border-box" border-radius=6 border="1px solid light-dark(#0000001f,#ffffff26)" background-color="light-dark(#00000003,#ffffff08)" placeholder="Add Alias" aria-label="Emoji command alias" testId="emoji-alias" width=120
-                    ShortcutButton(identity="emoji", keys=emojiKeys, begin=beginShortcut)
+                    ShortcutButton(identity="emoji", keys=emojiKeys, recording=(recordingShortcut == "emoji"), begin=beginShortcut, clear=clearShortcut, hold=holdRecording)
                     input type="checkbox" checked=charactersEnabled change=toggleCharacters testId="emoji-command-enabled" aria-label="Enable Search Emoji & Symbols"
                 section
                   header
@@ -5007,15 +5017,6 @@ component Dashflow
           text "Replace"
         button press=importSettingsFile commandfor="confirm-settings-file" command="close" testId="import-settings-file"
           text "Import"
-      column id="shortcut-recorder" popover="manual" role="dialog" aria-label="Record shortcut" width="20rem" padding=16 gap=12
-        text "Record Shortcut" font-size=14 font-weight=600
-        text "Press a key combination. Escape cancels." font-size=12 color="-exact-secondary-label"
-        input id="shortcut-capture" testId="shortcut-capture" value="" input=ignoreShortcutInput aria-label="Press shortcut" placeholder="Press shortcut…"
-        row gap=8 justify-content="flex-end"
-          button press=clearShortcut testId="clear-shortcut"
-            text "Clear"
-          button press=cancelShortcut testId="cancel-shortcut"
-            text "Cancel"
       button display=(showMenuBar ? "flex" : "none") -exact-menu="status" testId="tray" aria-label="Dashflow" popovertarget="tray-menu"
         image "symbol:icon.breaker"
       column id="tray-menu" popover="auto" role="menu" aria-label="Dashflow"
