@@ -3,11 +3,21 @@ component ShortcutButton
   props
     identity: string
     keys: string
+    recording: bool
     begin: action
+    clear: action
+    // Keeps the press from ending the recording, as a press anywhere else in Settings does.
+    hold: action
   view
-    button id=`${identity}-keys` testId=`${identity}-keys` press=begin(identity) aria-label=`Change ${identity} shortcut` appearance="none" width=120 height=22 padding="2px 6px" box-sizing="border-box" border-radius=6 border="1px solid light-dark(#00000018,#ffffff25)" background-color="light-dark(#00000005,#ffffff08)" display="flex" align-items="center" justify-content="center" gap=4
-      if keys == ""
-        text "Record Shortcut" font-size=11 color="-exact-secondary-label"
-      else
-        for part in keys.split("+") key=part
-          text (part == "Control" ? "⌃" : part == "Alt" ? "⌥" : part == "Shift" ? "⇧" : part == "Meta" or part == "Command" ? "⌘" : part == "Tab" ? "⇥" : part == "Enter" ? "↵" : part == "Backspace" ? "⌫" : part == "ArrowLeft" ? "←" : part == "ArrowRight" ? "→" : part == "ArrowUp" ? "↑" : part == "ArrowDown" ? "↓" : part == "Plus" ? "+" : part) font-size=11 color="-exact-secondary-label" padding="1px 4px" border-radius=4 background-color="light-dark(#00000008,#ffffff0d)" white-space="nowrap"
+    row width=120 height=22 box-sizing="border-box" border-radius=6 border=(recording ? "1px solid AccentColor" : "1px solid light-dark(#00000018,#ffffff25)") background-color="light-dark(#00000005,#ffffff08)" align-items="center"
+      button id=`${identity}-keys` testId=`${identity}-keys` press=begin(identity) pointerdown=hold aria-pressed=recording aria-label=`Change ${identity} shortcut` appearance="none" flex=1 min-width=0 height="100%" padding="2px 6px" box-sizing="border-box" border="none" background-color="transparent" display="flex" align-items="center" justify-content="center" gap=4
+        if recording
+          text "Type Shortcut…" font-size=11 color="AccentColor" white-space="nowrap"
+        else if keys == ""
+          text "Record Shortcut" font-size=11 color="-exact-secondary-label"
+        else
+          for part in keys.split("+") key=part
+            text (part == "Control" ? "⌃" : part == "Alt" ? "⌥" : part == "Shift" ? "⇧" : part == "Meta" or part == "Command" ? "⌘" : part == "Tab" ? "⇥" : part == "Enter" ? "↵" : part == "Backspace" ? "⌫" : part == "ArrowLeft" ? "←" : part == "ArrowRight" ? "→" : part == "ArrowUp" ? "↑" : part == "ArrowDown" ? "↓" : part == "Plus" ? "+" : part) font-size=11 color="-exact-secondary-label" padding="1px 4px" border-radius=4 background-color="light-dark(#00000008,#ffffff0d)" white-space="nowrap"
+      if recording and keys != ""
+        button press=clear pointerdown=hold testId=`${identity}-clear` aria-label=`Remove ${identity} shortcut` appearance="none" width=20 height="100%" padding=0 border="none" background-color="transparent" display="flex" align-items="center" justify-content="center"
+          image "symbol:sf/xmark.circle.fill" width=11 height=11 color="-exact-secondary-label" aria-hidden=true

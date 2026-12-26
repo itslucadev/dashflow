@@ -207,3 +207,31 @@ test "Compact Shortcuts: pick, order and remove; a feature turned off leaves the
   tap "settings-File Search"
   tap "toggle-files"
   type "tinycast-settings" key "Escape"
+
+test "a shortcut is recorded in its button, cancelled and removed"
+  tap "tray"
+  tap "tray-open"
+  clock data
+  type "search" "Finder"
+  clock data
+  tap "app-menu-button"
+  tap "settings"
+  clock data
+  clock +350 real
+  tap "settings-Emoji & Symbols"
+  tap "emoji-keys"
+  expect state recordingShortcut == "emoji"
+  type "emoji-keys" key "Control+Alt+Meta+Enter"
+  expect state emojiKeys == "Control+Alt+Meta+Enter"
+  expect state recordingShortcut == ""
+  tap "emoji-keys"
+  type "emoji-keys" key "Escape"
+  expect state recordingShortcut == ""
+  expect state emojiKeys == "Control+Alt+Meta+Enter"
+  tap "emoji-keys"
+  tap "settings-search"
+  expect state recordingShortcut == ""
+  tap "emoji-keys"
+  tap "emoji-clear"
+  expect state emojiKeys == ""
+  expect state recordingShortcut == ""
