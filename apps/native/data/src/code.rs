@@ -1,4 +1,4 @@
-//! Code clips: Clippy's `ClipboardCodeLanguage` - the ten languages, how copied text is detected
+//! Code clips: the source app's `ClipboardCodeLanguage` - the ten languages, how copied text is detected
 //! as one of them, and the layered syntax highlight its card shows.
 use regex::Regex;
 use std::sync::OnceLock;
@@ -33,7 +33,7 @@ impl Language {
         }
     }
 
-    /// The stored form of the language (the raw value of Clippy's enum).
+    /// The stored form of the language (the raw value of the source app's enum).
     pub fn key(self) -> &'static str {
         match self {
             Language::Swift => "swift",
@@ -144,7 +144,7 @@ pub fn detect(text: &str) -> Option<Language> {
     (signals >= 3 && (value.contains('\n') || count >= 24)).then_some(Language::Generic)
 }
 
-/// The colors of Clippy's highlight on its #1a1a1a code surface (system colors, dark appearance).
+/// The colors of the source app's highlight on its #1a1a1a code surface (system colors, dark appearance).
 const BASE: &str = "#e0e0e0";
 const NUMBER: &str = "#ff9f0a";
 const KEYWORD: &str = "#ff375f";

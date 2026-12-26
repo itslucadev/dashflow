@@ -1141,7 +1141,7 @@ component Dashflow
   derive boards = pinboards.boards
   // Paste needs Accessibility access; asked again while the shelf is open so the banner follows the grant.
   resource denied = accessibilityDenied() when clipboardEnabled and mode == "clipboard" and opened as shape bool else empty()
-  // Every stored pasteboard representation of the clip being inspected (Clippy's Inspect Clipboard Data).
+  // Every stored pasteboard representation of the clip being inspected (Inspect Clipboard Data).
   resource inspection = inspectClip(inspecting) when inspecting != "" as shape Inspection else empty(rows=[], types=[])
   resource launcher = launcherStatus() as shape LauncherStatus else empty(shown=0, position=[], moved=0, resigned=0)
   resource motion = exactViewport() as shape Motion else empty(prefersReducedMotion=false, prefersColorScheme="light", height=0)
@@ -1473,7 +1473,7 @@ component Dashflow
   derive surfaceOptions = SurfaceOptions(width=clipWidth, cardHeight=cardHeight, cardWidth=cardWidth, padding=clipPad, gap=clipGap, location=clipLocation, margin=clipMargin, radius=clipRadius, columns=(clipSide ? clipColumns : 1), motion=clipMotion, animate=animated, followCursor=followCursor, draggable=launcherDraggable, scale=ui, chrome=clipChrome, position=launcherPosition, capsuleWidth=capsuleWidth, barHeight=barH, barWidth=barW, shareVisible=clipShareVisible)
   derive error = match activated { case some(r) => r.error, case none => "" }
   derive clipError = pasteFailed ? (match pasted { case some(r) => r.error, case none => "" }) : ""
-  // Clippy's message chrome: the license notice, the access banner and the inline paste error, 34 pt each and 6 pt apart,
+  // Clipboard's message chrome: the license notice, the access banner and the inline paste error, 34 pt each and 6 pt apart,
   // plus the gap under the top bar. Reserved in the panel height so the cards keep their size.
   derive clipBanners = (licenseNoticeOn ? 1 : 0) + (denied ? 1 : 0) + (clipError != "" ? 1 : 0)
   derive clipChrome = clipBanners == 0 ? 0 : round((clipBanners * 34 + (clipBanners - 1) * 6) * ui) + clipGap
@@ -2000,7 +2000,7 @@ component Dashflow
       closing = true
       send faded = fadeOutSurface(0.25)
     else if mode == "clipboard" and animated and not closing
-      // Clippy's exit animation: the shelf slides, scales or fades away before the window is hidden.
+      // Clipboard's exit animation: the shelf slides, scales or fades away before the window is hidden.
       closing = true
       send dismissed = dismissClipboard(SurfaceOptions(surfaceOptions, animate=animated))
     else if not closing
@@ -2306,7 +2306,7 @@ component Dashflow
     selected = 0
     if compactMode
       forceExpanded = true
-  // The context menu names the card it opened on, as a right click does in Clippy.
+  // The context menu names the card it opened on, as a right click on a card does.
   action chooseClip(i: number)
     clipSelected = i
     match cards.at(i)
@@ -2314,7 +2314,7 @@ component Dashflow
         aimedClip = c.id
       case none
         aimedClip = ""
-  // Clippy pastes on a single click: the click selects the card and pastes it.
+  // Clipboard pastes on a single click: the click selects the card and pastes it.
   action clickClip(i: number)
     clipSelected = i
     match cards.at(i)
@@ -2350,7 +2350,7 @@ component Dashflow
     else
       pasteFailed = true
       refresh clips
-  // Pinning toggles: a second pick of the same pinboard unpins, as Clippy's checkmarked menu does.
+  // Pinning toggles: a second pick of the same pinboard unpins, as the menu's checkmarks show.
   action pinSelected(id: string)
     match cards.at(clipSelected)
       case some(c)
@@ -2416,7 +2416,7 @@ component Dashflow
       cancelRename()
     else
       boardError = match boardEdited { case some(r) => r.error, case none => "" }
-  // Losing focus cancels the rename unless a submit is already on its way, as Clippy does.
+  // Losing focus cancels the rename unless a submit is already on its way.
   action blurRename
     if renamingBoard != "" and not pending(boardEdited)
       cancelRename()
@@ -2462,7 +2462,7 @@ component Dashflow
       focus("clip-search")
     else
       boardError = match addedBoard { case some(r) => r.error, case none => "" }
-  // Clippy adds a valid name when the field loses focus and drops the field when it is empty.
+  // Clipboard adds a valid name when the field loses focus and drops the field when it is empty.
   action blurNewBoard
     if addingBoard and not pending(addedBoard)
       if boardName.trim() == ""
@@ -2503,7 +2503,7 @@ component Dashflow
     clipQuery = ""
     clipSelected = 0
     focus("clip-search")
-  // Clippy's side grid steps by the column count; the shelf row only moves sideways. Edges hold.
+  // Clipboard's side grid steps by the column count; the shelf row only moves sideways. Edges hold.
   action moveClip(k: string)
     let cols = clipSide ? clipColumns : 1
     let horizontal = k == "ArrowLeft" or k == "ArrowRight"
@@ -3443,7 +3443,7 @@ component Dashflow
                 row width="100%" height=round(38 * ui) align-items="center" justify-content="center"
                   text (catalog.notice == "" or catalog.notice.startsWith("Allow Screen") ? "No Window" : catalog.notice) testId="window-notice" font-size=round(13 * ui) color="-exact-secondary-label" text-align="center"
       else if mode == "clipboard"
-        column testId="clippy-shelf" height="100%" position="relative" padding=clipPad gap=clipGap border-radius=clipRadius backgroundMaterial=(clipMaterial == "glass" ? "glass" : "none") background-color=(clipMaterial == "glass" ? "transparent" : "light-dark(#f5f5f5,#202020)") box-sizing="border-box"
+        column testId="clipboard-shelf" height="100%" position="relative" padding=clipPad gap=clipGap border-radius=clipRadius backgroundMaterial=(clipMaterial == "glass" ? "glass" : "none") background-color=(clipMaterial == "glass" ? "transparent" : "light-dark(#f5f5f5,#202020)") box-sizing="border-box"
           // Search, pinboards and add sit centred above the cards, as in Paste.
           row height=round(38 * ui) flex-shrink=0 gap=round(8 * ui) align-items="center" justify-content="center" position="relative" padding-left=(clipSide and not clipSearchOpen ? round(48 * ui) : 0) box-sizing="border-box" testId="clip-toolbar"
             // A side panel has no room for the orb beside an open search.
@@ -3520,7 +3520,7 @@ component Dashflow
                   if clipsLeftOut != ""
                     ProMarker(control="history-pro", note=clipsLeftOut, open=openLicense, scale=ui)
               for c, i in cards key=c.id
-                column id=`clip-${c.id}` testId=`clip-${c.id}` press=clickClip(i) dblclick=doubleClickClip(i) hover=hoverClip(i) contextPopover="clippy-card-menu" contextmenu=chooseClip(i) role="option" aria-selected=(clipSelected == i) aria-label=`${c.title}, ${c.kind}, copied from ${c.source}` width=cardWidth height=cardHeight flex-shrink=0 box-sizing="border-box" border-radius=round(22 * ui) overflow="hidden" position="relative"
+                column id=`clip-${c.id}` testId=`clip-${c.id}` press=clickClip(i) dblclick=doubleClickClip(i) hover=hoverClip(i) contextPopover="clipboard-card-menu" contextmenu=chooseClip(i) role="option" aria-selected=(clipSelected == i) aria-label=`${c.title}, ${c.kind}, copied from ${c.source}` width=cardWidth height=cardHeight flex-shrink=0 box-sizing="border-box" border-radius=round(22 * ui) overflow="hidden" position="relative"
                   // The header takes the source app's color, its icon large and cut off at the corner.
                   row position="relative" overflow="hidden" height=round(52 * ui) flex-shrink=0 padding=`0px ${c.icon != "" ? round(64 * ui) : round(12 * ui)}px 0px ${round(12 * ui)}px` gap=round(6 * ui) align-items="center" background-color=c.accent box-sizing="border-box" testId=`clip-header-${c.id}`
                     column flex=1 gap=round(1 * ui) min-width=0
@@ -3575,32 +3575,32 @@ component Dashflow
                       row height=round(30 * ui) flex-shrink=0 justify-content="center" align-items="center"
                         text c.metadata testId=`clip-footer-${c.id}` font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap"
                   // The edge is drawn over the content in the card's own shape, flush with it: a hairline, or
-                  // when selected Clippy's 5 pt stroke centred on the edge, so 2.5 pt show inside and nothing moves.
+                  // when selected a 5 pt stroke centred on the edge, so 2.5 pt show inside and nothing moves.
                   column position="absolute" inset=0 border-radius=round(22 * ui) border-style="solid" border-width=(clipSelected == i or clipHover == i ? 2.5 * ui : 1) border-color=(clipSelected == i or clipHover == i ? "light-dark(#007aff,#0a84ff)" : c.kind == "Color" ? `${c.ink}33` : "light-dark(#0000001a,#00000052)") box-sizing="border-box" pointer-events="none" testId=(clipSelected == i or clipHover == i ? `clip-ring-${c.id}` : `clip-edge-${c.id}`)
               // The end of what Dashflow Free shows.
               if clipsLeftOut != "" and cards.length > 0
                 column grid-column="1 / -1" height=(clipSide ? "auto" : cardHeight) padding=`0px ${round(8 * ui)}px` box-sizing="border-box" flex-shrink=0 justify-content="center" align-items="center"
                   ProMarker(control="history-pro", note=clipsLeftOut, open=openLicense, scale=ui)
-          column id="clippy-card-menu" testId="clippy-card-menu" popover="auto" role="menu"
+          column id="clipboard-card-menu" testId="clipboard-card-menu" popover="auto" role="menu"
             if board == "clipboard"
               button popovertarget="pin-menu" testId="pin-clip"
                 text "Pin to Pinboard"
             else
-              button press=pinSelected(board) testId="pin-clip" disabled=boardLocked popovertarget="clippy-card-menu" popovertargetaction="hide"
+              button press=pinSelected(board) testId="pin-clip" disabled=boardLocked popovertarget="clipboard-card-menu" popovertargetaction="hide"
                 text (pinnedHere ? `Remove from ${boardTitle}` : `Pin to ${boardTitle}`)
             hr
-            button press=inspectSelected testId="inspect-clip" popovertarget="clippy-card-menu" popovertargetaction="hide"
+            button press=inspectSelected testId="inspect-clip" popovertarget="clipboard-card-menu" popovertargetaction="hide"
               text "Inspect Clipboard Data"
             hr
-            button press=deleteSelected testId="delete-clip" destructive=true popovertarget="clippy-card-menu" popovertargetaction="hide"
+            button press=deleteSelected testId="delete-clip" destructive=true popovertarget="clipboard-card-menu" popovertargetaction="hide"
               text "Delete"
           column id="pin-menu" popover="auto" role="menu" aria-label="Pin to pinboard" position-area="right span-bottom"
             for b in boards.filter(b => b.id != "clipboard") key=b.id
-              button press=pinSelected(b.id) role="menuitemcheckbox" aria-checked=(match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(b.id), case none => false }) testId=`pin-${b.id}` disabled=b.locked popovertarget="clippy-card-menu" popovertargetaction="hide"
+              button press=pinSelected(b.id) role="menuitemcheckbox" aria-checked=(match cards.at(clipSelected) { case some(c) => c.pinnedBoards.includes(b.id), case none => false }) testId=`pin-${b.id}` disabled=b.locked popovertarget="clipboard-card-menu" popovertargetaction="hide"
                 text b.name
             if boards.filter(b => b.locked).length > 0
               hr
-              button press=openLicense testId="pin-menu-pro" popovertarget="clippy-card-menu" popovertargetaction="hide"
+              button press=openLicense testId="pin-menu-pro" popovertarget="clipboard-card-menu" popovertargetaction="hide"
                 text "Unlock Custom Pinboards with Pro…"
           column id="board-menu" testId="board-menu" popover="auto" role="menu"
             button press=beginRename testId="rename-board-item" disabled=aimedLocked popovertarget="board-menu" popovertargetaction="hide"

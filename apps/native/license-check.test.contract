@@ -69,7 +69,7 @@ test "License: a check that hangs delays neither the start nor an overlay"
   tap "tray"
   tap "tray-clipboard"
   clock +350 real
-  expect tree has "clippy-shelf"
+  expect tree has "clipboard-shelf"
   expect state license.unlocked == true
   request POST "http://127.0.0.1:47321/control/release"
   clock data
@@ -236,7 +236,7 @@ test "License: a rejected License Key returns to Free with one notice and can be
   clock +350 real
   clock data
   expect text "license-notice-text" == "Dashflow is now Free. Polar no longer accepts your License Key. Nothing was deleted."
-  type "clippy-shelf" key "Escape"
+  type "clipboard-shelf" key "Escape"
   clock +400
   tap "tray"
   tap "tray-clipboard"
@@ -244,7 +244,7 @@ test "License: a rejected License Key returns to Free with one notice and can be
   clock +350 real
   clock data
   expect tree missing "license-notice"
-  type "clippy-shelf" key "Escape"
+  type "clipboard-shelf" key "Escape"
   clock +400
   reload
   tap "tray"
@@ -253,7 +253,7 @@ test "License: a rejected License Key returns to Free with one notice and can be
   clock +350 real
   clock data
   expect tree missing "license-notice"
-  type "clippy-shelf" key "Escape"
+  type "clipboard-shelf" key "Escape"
   clock +400
   tap "tray"
   tap "tray-settings"
@@ -406,7 +406,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   clock data
   expect state license.unlocked == true
   expect tree missing "license-notice"
-  type "clippy-shelf" key "Escape"
+  type "clipboard-shelf" key "Escape"
   clock +400
   request POST "http://127.0.0.1:47321/control/clock" {"days": 30, "hours": 1}
   clock +61000
@@ -418,7 +418,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   clock +350 real
   clock data
   expect text "license-notice-text" == "Dashflow is now Free. No successful license check for 30 days. Connect to the internet and check again."
-  type "clippy-shelf" key "Escape"
+  type "clipboard-shelf" key "Escape"
   clock +400
   tap "tray"
   tap "tray-clipboard"
@@ -426,7 +426,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   clock +350 real
   clock data
   expect tree missing "license-notice"
-  type "clippy-shelf" key "Escape"
+  type "clipboard-shelf" key "Escape"
   clock +400
   reload
   tap "tray"
@@ -435,7 +435,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   clock +350 real
   clock data
   expect tree missing "license-notice"
-  type "clippy-shelf" key "Escape"
+  type "clipboard-shelf" key "Escape"
   clock +400
   // Polar rejects the License Key while Pro is locked already.
   request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "revoked"}
@@ -449,7 +449,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   clock +350 real
   clock data
   expect tree missing "license-notice"
-  type "clippy-shelf" key "Escape"
+  type "clipboard-shelf" key "Escape"
   clock +400
   tap "tray"
   tap "tray-settings"

@@ -11,7 +11,7 @@ pub fn png_url(data: &[u8]) -> String {
     format!("data:image/png;base64,{}", STANDARD.encode(data))
 }
 
-/// The longest side of a clip thumbnail, as in Clippy's `thumbnailData`.
+/// The longest side of a clip thumbnail, as in the source app's `thumbnailData`.
 pub const THUMBNAIL_SIDE: f64 = 480.0;
 
 pub fn preview(data: &[u8], width: usize, height: usize) -> String {
@@ -200,7 +200,7 @@ pub fn raster(image: &NSImage, width: usize, height: usize) -> String {
     png.map(|d| png_url(&d)).unwrap_or_default()
 }
 
-/// Pixel size of the first representation, which is what Clippy shows for an image
+/// Pixel size of the first representation, which is what the source app shows for an image
 /// (`representations.first` pixelsWide x pixelsHigh).
 pub fn pixel_size(image: &NSImage) -> Option<(i64, i64)> {
     let representation = image.representations().firstObject()?;
@@ -227,7 +227,7 @@ pub fn thumbnail(image: &NSImage) -> Option<Vec<u8>> {
     })
 }
 
-/// Page 1 of a PDF on white, fitted into 480 x 320 as Clippy's `PDFPage.thumbnail`, and the
+/// Page 1 of a PDF on white, fitted into 480 x 320 as the source app's `PDFPage.thumbnail`, and the
 /// document's page count. `None` when the data is not a readable PDF.
 pub fn pdf_thumbnail(data: &[u8]) -> Option<(Vec<u8>, usize)> {
     let document = NSPDFImageRep::imageRepWithData(&NSData::with_bytes(data))?;

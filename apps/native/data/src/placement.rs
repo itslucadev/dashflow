@@ -105,7 +105,7 @@ pub struct Grip {
 struct Session {
     window: Option<Retained<NSWindow>>,
     grip: Grip,
-    /// Whether the window shows the launcher (not Settings, Clippy or the switcher).
+    /// Whether the window shows the launcher (not Settings, Clipboard or the switcher).
     launcher: bool,
     installed: bool,
 }

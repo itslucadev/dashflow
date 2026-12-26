@@ -31,7 +31,7 @@ use std::{
 };
 
 /// Bumped by every show and every dismissal so a stale dismissal completion never touches a
-/// shelf that was shown again meanwhile (Clippy's generation token).
+/// shelf that was shown again meanwhile (the source app's generation token).
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// The current show/dismissal generation (`keygate` checks whether a show followed its hold).
@@ -149,7 +149,7 @@ pub fn fade_out(seconds: f64) {
     });
 }
 
-/// Clippy's shelf exit (`dismissAnimated`): the mirror of the entrance for the chosen motion.
+/// The source app's shelf exit (`dismissAnimated`): the mirror of the entrance for the chosen motion.
 /// Fade fades out, glide slides the panel back off its edge, zoom and spring shrink and fade.
 /// The contract hides the window once the animation is done (`endClose`); a show that happens
 /// meanwhile bumps the generation so this dismissal's completion leaves the new shelf alone.
@@ -478,14 +478,14 @@ impl Surface {
             self.effect = Some(effect);
         }
         let effect = self.effect.as_ref().unwrap();
-        // The launcher, Clippy and the window switcher draw their own glass in the view.
+        // The launcher, Clipboard and the window switcher draw their own glass in the view.
         effect.setHidden(mode != Mode::Settings);
         effect.setMaterial(if mode == Mode::Clipboard {
             NSVisualEffectMaterial::Popover
         } else {
             NSVisualEffectMaterial::HUDWindow
         });
-        // Tinycast and Clippy fall back to the key window's screen (`NSScreen.main`).
+        // Tinycast and the clipboard source app fall back to the key window's screen (`NSScreen.main`).
         let fallback = || NSScreen::mainScreen(main);
         let chosen = display.and_then(|id| {
             NSScreen::screens(main).iter().find(|s| {
@@ -501,7 +501,7 @@ impl Surface {
             // A banner resize keeps the shelf on the screen it already opened on.
             window.screen()
         } else if mode == Mode::Clipboard || (options.follow_cursor && launcher) {
-            // Clippy opens the shelf on the screen under the pointer (`screenUnderPointer`).
+            // Clipboard opens the shelf on the screen under the pointer (`screenUnderPointer`).
             // Falls back to the main screen when no screen contains the pointer.
             let pointer = NSEvent::mouseLocation();
             NSScreen::screens(main)

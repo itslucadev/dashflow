@@ -20,7 +20,7 @@ The clipboard scenarios replace the system clipboard with test strings; `test:e2
 
 - Search actual installed Finder and Calculator; recover from no results; launch Finder with Return; reopen and dismiss, restoring the preceding app.
 - Disable window switching, restart, observe the persisted preference, reenable.
-- Open Clippy as a separate bottom shelf, rather than a launcher result mode.
+- Open Clipboard as a separate bottom shelf, rather than a launcher result mode.
 - Copy a unique text through a native text field, capture it in SQLite history, search it, pin it to a board, copy it back, restart and find the same item.
 - The operational review copies known text with Finder independently confirmed frontmost, then excludes `com.apple.finder` and checks that the next unique text does not appear. Exclusion runs before reading content or storing bytes.
 - Navigate settings backward and forward, and open both Switchy styles.
@@ -42,7 +42,7 @@ All file names above are under `apps/native/.exact/artifacts/`. Window captures 
 
 ## Practical limits
 
-This is a port in progress, not a claim of complete parity or pixel identity. The toolbar reserves the 215-point sidebar and places navigation beside its title. Compact launcher mode, staggered shortcut entrance, native footer glass, window shadow, appearance, reduced motion, application visibility and Clippy appearance options are implemented. The Switchy/Clippy port of 2026-11-17 (see `docs/PORTING.md`, "Switchy and Clippy port status") is compiled, linted and built but not yet exercised at runtime; its parity is unverified until the affected-areas test pass. Current controls cover implemented behavior; missing behavior is not represented by working-looking placeholder switches. Switchy/Clippy contribute settings contents only; the shared settings presentation follows Tinycast.
+This is a port in progress, not a claim of complete parity or pixel identity. The toolbar reserves the 215-point sidebar and places navigation beside its title. Compact launcher mode, staggered shortcut entrance, native footer glass, window shadow, appearance, reduced motion, application visibility and Clipboard appearance options are implemented. The Switchy/Clippy port of 2026-11-17 (see `docs/PORTING.md`, "Switchy and Clippy port status") is compiled, linted and built but not yet exercised at runtime; its parity is unverified until the affected-areas test pass. Current controls cover implemented behavior; missing behavior is not represented by working-looking placeholder switches. Switchy/Clippy contribute settings contents only; the shared settings presentation follows Tinycast.
 
 Window thumbnails use public ScreenCaptureKit and require Screen Recording permission. Missing permission falls back to actual app icons and an explanatory notice. Thumbnail capture has not been asserted pixel-for-pixel in E2E.
 
@@ -52,13 +52,13 @@ The authored Rust check uses `-D warnings`. Contract has one documented `lower-s
 
 ## Follow-up: reference screenshots and keyboard focus
 
-The three supplied Tinycast crops determine the compact search capsule, separate shortcut circles and floating footer. The footer menu is a 36-point native glass circle with two strokes; action labels have separate keycaps. Entrance timing uses Tinycast's 0.18-second panel fade/scale and staggered spring shortcut reveal. Clippy uses the source's glide/fade/zoom/spring timings and placement geometry.
+The three supplied Tinycast crops determine the compact search capsule, separate shortcut circles and floating footer. The footer menu is a 36-point native glass circle with two strokes; action labels have separate keycaps. Entrance timing uses Tinycast's 0.18-second panel fade/scale and staggered spring shortcut reveal. Clipboard uses the source's glide/fade/zoom/spring timings and placement geometry.
 
-`apps/native/.exact/artifacts/fixes/review.mjs` exercises real System Events key input after both the launcher shortcut and the Search Applications menu item. It also checks all three global shortcuts, shortcut recording/cancellation and native rebinding, animated geometry, reduced motion, footer material/dimensions, Clippy preset/side dimensions and application visibility. Expected result is `passed` in `fixes/review.json`; screenshots and the native event journal are saved beside it. These are local operational artifacts, excluded from Git.
+`apps/native/.exact/artifacts/fixes/review.mjs` exercises real System Events key input after both the launcher shortcut and the Search Applications menu item. It also checks all three global shortcuts, shortcut recording/cancellation and native rebinding, animated geometry, reduced motion, footer material/dimensions, Clipboard preset/side dimensions and application visibility. Expected result is `passed` in `fixes/review.json`; screenshots and the native event journal are saved beside it. These are local operational artifacts, excluded from Git.
 
 The menu focus failure was reproduced with a focused AXTextField but no received hardware text. Explicit AppKit accessory-application activation fixes that path; field focus alone did not. Target capture now precedes the host window reveal, and native presentation follows it, so opening Settings directly from a cold menu also has a registered window. `fixes/menu-focus-before.json` records the red run. A real window capture and `fixes/shadow-alpha.json` independently confirm the native shadow outside the palette. Agent screenshots crop to the window and do not capture that shadow.
 
-Settings keep Tinycast's shared sidebar/grouped-form presentation. The ported Clippy options cover presets, shape, material, width, card size, density, margins, position, side columns and motion. These additions do not imply complete source feature parity. The unimplemented features listed above remain separate work.
+Settings keep Tinycast's shared sidebar/grouped-form presentation. The Clipboard options cover presets, shape, material, width, card size, density, margins, position, side columns and motion. These additions do not imply complete source feature parity. The unimplemented features listed above remain separate work.
 
 Final follow-up run: four authored native E2E scenarios passed; the additional review passed twelve observable checks. `bun run check` also passed. The final logs are `apps/native/.exact/artifacts/e2e.log` and `fixes/check.log`.
 

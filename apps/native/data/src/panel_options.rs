@@ -16,7 +16,7 @@ pub struct PanelOptions {
     pub follow_cursor: bool,
     pub draggable: bool,
     pub scale: f64,
-    /// Height of the message banners shown above the cards (Clippy's `messageChromeHeight`).
+    /// Height of the message banners shown above the cards (the source app's `messageChromeHeight`).
     pub chrome: f64,
     /// The launcher's dragged position relative to the visible frame; `None` for the default.
     pub position: Option<(f64, f64)>,

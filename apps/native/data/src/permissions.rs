@@ -11,7 +11,7 @@ unsafe extern "C" {
 pub fn accessibility_trusted() -> bool {
     unsafe { AXIsProcessTrusted() }
 }
-/// Clippy's `requestAccessibilityAccess`: asks macOS to prompt, and when the app is still
+/// The source app's `requestAccessibilityAccess`: asks macOS to prompt, and when the app is still
 /// untrusted half a second later (the prompt was dismissed or never shown) opens the pane.
 pub fn request_accessibility() -> Result<(), String> {
     use core_foundation::base::TCFType;
