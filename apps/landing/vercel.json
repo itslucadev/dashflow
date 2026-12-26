@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "bun run build",
+  "cleanUrls": true,
+  "framework": "astro",
+  "installCommand": "bun install --filter landing --frozen-lockfile --ignore-scripts",
+  "outputDirectory": "dist",
+  "trailingSlash": false
+}

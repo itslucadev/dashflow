@@ -20,6 +20,10 @@ What a release needs beyond the license check ("Release check: licensing" in `do
 2. `DASHFLOW_LICENSE_CHECK=1 bun <exact>/scripts/exact.mjs release apps/native`: signs, notarizes and staples `target/dist/Dashflow/Dashflow.zip` and `.dmg`.
 3. Put the zip in a folder of its own, run Sparkle's `generate_appcast <folder>`, upload the zip where the feed says, then the feed itself.
 
+## The website
+
+`apps/landing` runs on Vercel, project `dashflow` (Root Directory `apps/landing`, settings in its `vercel.json`): every merge into `main` goes live, every pull request gets a preview. Before the release, fill the placeholders in capitals on the legal pages, set `url`, `contact`, `downloadUrl` and the live checkout links in `src/site.ts`, and make the repository public.
+
 ## Trying an update
 
 `apps/native/tools/update-stand-in.mjs` turns one build into version 0.1.0 and 0.2.0 with a throwaway key and serves the feed. It can also be slow, broken, forged or empty. It uses its own bundle identifier, so the installed Dashflow stays out of it.
