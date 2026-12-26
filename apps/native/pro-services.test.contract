@@ -375,6 +375,7 @@ test "Pro services: a clip retention nobody changed in Dashflow Free follows iCl
   request POST "http://127.0.0.1:47321/control/expect-icloud" {"clipRetention": "week"}
 
 test "Pro services: Dashflow Free runs the Basic Slides only"
+  size 900x700
   request POST "http://127.0.0.1:47321/control/reset"
   tap "tray"
   tap "tray-settings"
@@ -383,7 +384,8 @@ test "Pro services: Dashflow Free runs the Basic Slides only"
   tap "settings-Trackpad Controls"
   clock data
   expect tree has "trackpad-pro"
-  expect disabled "trackpad-top"
+  expect disabled "trackpad-button-1"
+  expect disabled "trackpad-left"
   expect disabled "trackpad-external"
   expect disabled "paused-add"
   // The switch itself belongs to Dashflow Free.
@@ -401,6 +403,7 @@ test "Pro services: Dashflow Free runs the Basic Slides only"
   tap "settings-Trackpad Controls"
   clock data
   expect tree missing "trackpad-pro"
-  tap "trackpad-swapped"
+  tap "trackpad-left"
+  tap "trackpad-left-volume"
   clock data
   expect state trackpadSwapped == true

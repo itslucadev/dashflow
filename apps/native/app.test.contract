@@ -235,3 +235,35 @@ test "a shortcut is recorded in its button, cancelled and removed"
   tap "emoji-clear"
   expect state emojiKeys == ""
   expect state recordingShortcut == ""
+
+test "Trackpad Controls: every edge and button is changed where it lies on the trackpad"
+  tap "tray"
+  tap "tray-open"
+  clock data
+  type "search" "Finder"
+  clock data
+  tap "app-menu-button"
+  tap "settings"
+  clock data
+  clock +350 real
+  tap "settings-Trackpad Controls"
+  clock data
+  // Volume and brightness trade places.
+  tap "trackpad-left"
+  tap "trackpad-left-volume"
+  expect state trackpadSwapped == true
+  tap "trackpad-right"
+  tap "trackpad-right-volume"
+  expect state trackpadSwapped == false
+  tap "trackpad-button-1"
+  tap "trackpad-button-1-show-desktop"
+  expect state trackpadButton1 == "show-desktop"
+  tap "trackpad-button-2"
+  tap "trackpad-button-2-launcher"
+  expect state trackpadButton2 == "launcher"
+  tap "trackpad-button-3"
+  tap "trackpad-button-3-off"
+  expect state trackpadButton3 == "off"
+  tap "trackpad-button-4"
+  tap "trackpad-button-4-new-note"
+  expect state trackpadButton4 == "new-note"

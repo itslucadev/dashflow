@@ -1,6 +1,6 @@
 use super::*;
 
-/// A Mac at half volume, brightness and keyboard light where everything is allowed.
+/// A Mac at half volume and brightness where everything is allowed.
 struct Mac {
     may_start: bool,
     held: bool,
@@ -321,110 +321,85 @@ fn bottom_quarter_only_ignores_slides_that_start_higher() {
     assert!(pad.last(Level::Volume).is_some());
 }
 
-fn media(plan: &mut Plan) {
-    plan.top = EdgeRole::Media;
-    plan.bottom = EdgeRole::Level(Level::Keyboard);
+fn buttons(plan: &mut Plan) {
+    plan.buttons = [Button::Copy, Button::Paste, Button::Off, Button::Mute];
 }
 
 #[test]
-fn a_slide_on_a_media_edge_skips_one_track_in_its_direction() {
-    let mut pad = Pad::with(media);
-    pad.slide((0.3, 0.97), (0.8, 0.97));
-    assert_eq!(pad.count(Action::Next), 1);
-    assert_eq!(pad.count(Action::Previous), 0);
-    pad.slide((0.8, 0.97), (0.3, 0.97));
-    assert_eq!(pad.count(Action::Previous), 1);
-}
-
-#[test]
-fn only_a_double_tap_on_a_media_edge_plays_or_pauses() {
-    let mut pad = Pad::with(media);
-    pad.tap(0.5, 0.97);
+fn only_a_double_tap_presses_a_button() {
+    let mut pad = Pad::with(buttons);
+    pad.tap(0.1, 0.95);
+    assert!(pad.engine.tapped_once());
     pad.wait(0.6);
-    pad.tap(0.5, 0.97);
+    pad.tap(0.1, 0.95);
     assert_eq!(pad.actions, []);
     pad.wait(0.1);
-    pad.tap(0.5, 0.97);
-    assert_eq!(pad.actions, [Action::PlayPause]);
+    pad.tap(0.1, 0.95);
+    assert_eq!(pad.actions, [Action::Press(Button::Copy)]);
+    assert!(!pad.engine.tapped_once());
     // The third tap of a row starts over.
     pad.wait(0.1);
-    pad.tap(0.5, 0.97);
-    assert_eq!(pad.actions, [Action::PlayPause]);
+    pad.tap(0.1, 0.95);
+    assert_eq!(pad.actions.len(), 1);
 }
 
 #[test]
-fn the_bottom_edge_moves_the_keyboard_light_from_left_to_right() {
-    let mut pad = Pad::with(media);
-    pad.slide((0.3, 0.03), (0.5, 0.03));
-    assert!(pad.last(Level::Keyboard).is_some_and(|v| v > 0.6));
+fn each_quarter_of_the_top_is_its_own_button() {
+    let mut pad = Pad::with(buttons);
+    let double = |pad: &mut Pad, x, y| {
+        pad.wait(1.);
+        pad.tap(x, y);
+        pad.tap(x, y);
+    };
+    double(&mut pad, 0.24, 0.83);
+    double(&mut pad, 0.26, 0.99);
+    double(&mut pad, 1., 1.);
+    let pressed = [Button::Copy, Button::Paste, Button::Mute].map(Action::Press);
+    assert_eq!(pad.actions, pressed);
+    // One that is off, and right below the buttons.
+    double(&mut pad, 0.6, 0.95);
+    double(&mut pad, 0.1, 0.79);
+    // One tap on each of two neighbours.
+    pad.wait(1.);
+    pad.tap(0.24, 0.95);
+    pad.tap(0.26, 0.95);
+    assert_eq!(pad.actions, pressed);
 }
 
 #[test]
-fn in_a_corner_the_direction_chooses_the_edge() {
-    let mut pad = Pad::with(media);
-    pad.slide((0.98, 0.98), (0.98, 0.7));
-    assert!(pad.last(Level::Volume).is_some_and(|v| v < 0.4));
-    assert_eq!(pad.count(Action::Previous), 0);
-    pad.actions.clear();
-    pad.slide((0.98, 0.98), (0.6, 0.98));
-    assert_eq!(pad.count(Action::Previous), 1);
-    assert_eq!(pad.last(Level::Volume), None);
-}
-
-#[test]
-fn scrubbing_steps_forward_and_back_with_the_finger() {
-    let mut pad = Pad::with(|plan| plan.top = EdgeRole::Scrub);
-    pad.drag((0.2, 0.97), (0.6, 0.97));
-    let forward = pad.count(Action::Forward);
-    assert!((7..=11).contains(&forward), "{forward}");
-    pad.drag((0.6, 0.97), (0.4, 0.97));
-    assert!((3..=6).contains(&pad.count(Action::Back)));
-}
-
-#[test]
-fn a_corner_double_tap_runs_only_its_own_corner() {
-    let mut pad = Pad::with(|plan| {
-        plan.corners[1] = CornerRole::Mute;
-        plan.corners[2] = CornerRole::Screenshot;
-    });
-    pad.tap(0.96, 0.95);
-    pad.wait(0.1);
-    pad.tap(0.96, 0.95);
-    assert_eq!(pad.actions, [Action::Mute]);
-    // One tap in each corner is no double-tap.
-    pad.tap(0.96, 0.95);
-    pad.wait(0.1);
-    pad.tap(0.04, 0.05);
-    assert_eq!(pad.actions, [Action::Mute]);
-    pad.wait(0.1);
-    pad.tap(0.04, 0.05);
-    assert_eq!(pad.actions, [Action::Mute, Action::Screenshot]);
-    // These two are off.
-    for _ in 0..2 {
-        pad.tap(0.04, 0.95);
-        pad.tap(0.96, 0.05);
-    }
-    assert_eq!(pad.actions.len(), 2);
-}
-
-#[test]
-fn a_slide_out_of_a_corner_still_moves_its_edge_and_is_no_tap() {
-    let mut pad = Pad::with(|plan| plan.corners[1] = CornerRole::Mute);
+fn a_slide_that_begins_on_a_button_still_moves_its_edge_and_is_no_tap() {
+    let mut pad = Pad::with(buttons);
     pad.tap(0.97, 0.95);
     pad.slide((0.97, 0.95), (0.97, 0.7));
     pad.tap(0.97, 0.95);
-    assert!(pad.last(Level::Volume).is_some());
-    assert_eq!(pad.count(Action::Mute), 0);
+    assert!(pad.last(Level::Volume).is_some_and(|v| v < 0.4));
+    assert_eq!(pad.count(Action::Press(Button::Mute)), 0);
 }
 
 #[test]
-fn resting_in_a_corner_is_no_tap() {
-    let mut pad = Pad::with(|plan| plan.corners[1] = CornerRole::Mute);
+fn resting_on_a_button_is_no_tap() {
+    let mut pad = Pad::with(buttons);
     for _ in 0..2 {
         pad.touch(&[finger(pad.next, 0.97, 0.95)]);
         pad.wait(0.6);
         pad.touch(&[finger(pad.next, 0.97, 0.95)]);
+        assert!(!pad.engine.tapped_once());
         pad.lift();
+    }
+    assert_eq!(pad.actions, []);
+}
+
+#[test]
+fn pressing_the_trackpad_down_twice_on_a_button_is_a_double_click_and_no_tap() {
+    let mut pad = Pad::with(buttons);
+    for _ in 0..2 {
+        pad.touch(&[finger(pad.next, 0.1, 0.95)]);
+        pad.mac.may_start = false;
+        pad.touch(&[finger(pad.next, 0.1, 0.95)]);
+        pad.mac.may_start = true;
+        pad.touch(&[finger(pad.next, 0.1, 0.95)]);
+        pad.lift();
+        assert!(!pad.engine.tapped_once());
     }
     assert_eq!(pad.actions, []);
 }
@@ -468,7 +443,7 @@ fn a_three_finger_tap_is_one_middle_click_when_it_is_on() {
 #[test]
 fn taps_ask_for_the_hold_key_and_do_nothing_while_typing() {
     let mut pad = Pad::with(|plan| {
-        plan.corners[1] = CornerRole::Mute;
+        buttons(plan);
         plan.middle_click = true;
     });
     for (may_start, held) in [(false, true), (true, false)] {
@@ -512,15 +487,8 @@ fn a_display_that_stops_answering_ends_the_slide_and_is_reported_once() {
 
 #[test]
 fn two_taps_far_apart_are_no_double_tap() {
-    let mut pad = Pad::with(|plan| {
-        media(plan);
-        plan.corners[2] = CornerRole::Mute;
-        plan.corners[3] = CornerRole::Mute;
-    });
-    pad.tap(0.04, 0.05);
-    pad.tap(0.96, 0.05);
-    pad.wait(1.);
-    pad.tap(0.2, 0.97);
-    pad.tap(0.8, 0.97);
+    let mut pad = Pad::with(|plan| plan.buttons = [Button::Mute; 4]);
+    pad.tap(0.1, 0.95);
+    pad.tap(0.9, 0.95);
     assert_eq!(pad.actions, []);
 }

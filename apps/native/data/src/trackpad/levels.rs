@@ -1,21 +1,14 @@
-//! Reads and sets the levels Edge Slides move: the output volume (CoreAudio), the brightness of
-//! Apple's displays (private DisplayServices) and of other monitors (`ddc`), and the keyboard light
-//! (private CoreBrightness).
+//! Reads and sets the levels Edge Slides move: the output volume (CoreAudio) and the brightness of
+//! Apple's displays (private DisplayServices) and of other monitors (`ddc`).
 use super::{
     ddc,
     engine::{Level, Reading},
-    system::{CORE_AUDIO, CORE_BRIGHTNESS, DISPLAY_SERVICES, function, load},
-};
-use objc2::{
-    msg_send,
-    rc::Retained,
-    runtime::{AnyClass, AnyObject, Bool},
+    system::{CORE_AUDIO, DISPLAY_SERVICES, function},
 };
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{
     CGDisplayBounds, CGDisplayIsBuiltin, CGGetActiveDisplayList, CGRectContainsPoint,
 };
-use objc2_foundation::{NSArray, NSNumber};
 use std::{
     ffi::c_void,
     sync::{Mutex, OnceLock},
@@ -40,7 +33,6 @@ pub fn read(level: Level, external: bool, pointer: CGPoint) -> Reading {
     let at = |value: Option<f64>| value.map_or(Reading::Missing, Reading::At);
     match level {
         Level::Volume => at(output().and_then(volume)),
-        Level::Keyboard => at(keyboard().and_then(Keyboard::read)),
         Level::Brightness => {
             let display = display(external.then_some(pointer));
             *lock(&DISPLAY) = display;
@@ -67,7 +59,6 @@ pub fn missing() -> String {
     [
         (displays().is_some(), "built-in brightness"),
         (ddc::available(), "external displays"),
-        (keyboard_client().is_some(), "keyboard light"),
     ]
     .into_iter()
     .filter(|(there, _)| !there)
@@ -85,11 +76,6 @@ pub fn set(level: Level, value: f64) {
                     set_muted(device, false);
                 }
                 set_volume(device, value);
-            }
-        }
-        Level::Keyboard => {
-            if let Some(keyboard) = keyboard() {
-                keyboard.set(value);
             }
         }
         Level::Brightness => {
@@ -308,75 +294,5 @@ fn set_system_brightness(id: u32, value: f64) {
     if let Some(displays) = displays() {
         // SAFETY: As above.
         unsafe { (displays.set)(id, value as f32) };
-    }
-}
-
-// Keyboard light
-// ----------------------------------------------------------------------------------------------
-
-struct Keyboard {
-    client: Mutex<Client>,
-    id: u64,
-}
-struct Client(Retained<AnyObject>);
-// SAFETY: The client is only messaged under the mutex.
-unsafe impl Send for Client {}
-
-/// CoreBrightness's class for keyboard lights, if it still has every method used here.
-fn keyboard_client() -> Option<&'static AnyClass> {
-    if !load(CORE_BRIGHTNESS) {
-        return None;
-    }
-    let class = AnyClass::get(c"KeyboardBrightnessClient")?;
-    [
-        objc2::sel!(copyKeyboardBacklightIDs),
-        objc2::sel!(isKeyboardBuiltIn:),
-        objc2::sel!(brightnessForKeyboard:),
-        objc2::sel!(setBrightness:forKeyboard:),
-    ]
-    .into_iter()
-    .all(|method| class.instance_method(method).is_some())
-    .then_some(class)
-}
-
-/// The built-in keyboard's light, or nothing on a Mac without one.
-fn keyboard() -> Option<&'static Keyboard> {
-    static KEYBOARD: OnceLock<Option<Keyboard>> = OnceLock::new();
-    KEYBOARD
-        .get_or_init(|| {
-            let class = keyboard_client()?;
-            // SAFETY: The methods exist, with the types their encodings give.
-            unsafe {
-                let client: Option<Retained<AnyObject>> = msg_send![class, new];
-                let client = client?;
-                let ids: Option<Retained<NSArray<NSNumber>>> =
-                    msg_send![&*client, copyKeyboardBacklightIDs];
-                let id = ids?.iter().map(|id| id.as_u64()).find(|id| {
-                    let built_in: Bool = msg_send![&*client, isKeyboardBuiltIn: *id];
-                    built_in.as_bool()
-                })?;
-                Some(Keyboard {
-                    client: Mutex::new(Client(client)),
-                    id,
-                })
-            }
-        })
-        .as_ref()
-}
-pub fn has_keyboard_light() -> bool {
-    keyboard().is_some()
-}
-impl Keyboard {
-    fn read(&self) -> Option<f64> {
-        let client = lock(&self.client);
-        // SAFETY: Checked in `keyboard`.
-        let value: f32 = unsafe { msg_send![&*client.0, brightnessForKeyboard: self.id] };
-        value.is_finite().then(|| f64::from(value).clamp(0., 1.))
-    }
-    fn set(&self, value: f64) {
-        let client = lock(&self.client);
-        // SAFETY: As above.
-        let _: Bool =
-            unsafe { msg_send![&*client.0, setBrightness: value as f32, forKeyboard: self.id] };
     }
 }

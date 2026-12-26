@@ -1,9 +1,10 @@
-//! Trackpad Controls (GLOSSARY.md, ADR 0005): the trackpad's edges and corners as controls for the
+//! Trackpad Controls (GLOSSARY.md, ADR 0005): the trackpad's edges and a row of buttons along its top as controls for the
 //! Mac. The Contract owns the settings and hands them over through `status`; `engine` decides what a
 //! touch means, `levels` and `keys` carry it out and `overlay` shows it.
 //!
 //! In Dashflow Free the Basic Slides run with fixed settings, whatever is stored. Off, no trackpad is
 //! listened to.
+mod clicks;
 mod ddc;
 mod engine;
 mod introduction;
@@ -14,7 +15,8 @@ mod system;
 mod touches;
 
 use super::{license, permissions};
-use engine::{Action, Contact, CornerRole, EdgeRole, Engine, Host, Level, Plan, Reading};
+use clicks::Origin;
+use engine::{Action, Button, Contact, DOUBLE_TAP, Engine, Host, Level, Plan, Reading};
 use exact_runner::{DataError, Native, Value};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{
@@ -35,9 +37,11 @@ use std::{
         Mutex, MutexGuard, Once, OnceLock, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
+    time::{Duration, Instant},
 };
 
-/// Announced when a trackpad came or went and when the introduction was answered.
+/// Announced when a trackpad came or went, when the introduction was answered and when a button asks
+/// for something of Dashflow's own.
 pub const TOPIC: &str = "trackpad";
 
 /// A touch this soon after a key press belongs to the typing hand.
@@ -61,20 +65,20 @@ impl Config {
             Some(Value::Bool(on)) => Ok(*on),
             _ => Err(invalid()),
         };
-        let edge = |i| {
+        let button = |i| {
             Ok(match super::text(args, i)? {
-                "media" => EdgeRole::Media,
-                "keyboard" if levels::has_keyboard_light() => EdgeRole::Level(Level::Keyboard),
-                "scrub" => EdgeRole::Scrub,
-                "keyboard" | "off" => EdgeRole::Off,
-                _ => return Err(invalid()),
-            })
-        };
-        let corner = |i| {
-            Ok(match super::text(args, i)? {
-                "off" => CornerRole::Off,
-                "mute" => CornerRole::Mute,
-                "screenshot" => CornerRole::Screenshot,
+                "off" => Button::Off,
+                "copy" => Button::Copy,
+                "paste" => Button::Paste,
+                "undo" => Button::Undo,
+                "screenshot" => Button::Screenshot,
+                "mute" => Button::Mute,
+                "show-desktop" => Button::ShowDesktop,
+                "mission-control" => Button::MissionControl,
+                "lock-screen" => Button::LockScreen,
+                "new-note" => Button::NewNote,
+                "clipboard" => Button::Clipboard,
+                "launcher" => Button::Launcher,
                 _ => return Err(invalid()),
             })
         };
@@ -102,10 +106,8 @@ impl Config {
         };
         plan.fine = flag(5)?;
         plan.bottom_quarter = flag(6)?;
-        plan.top = edge(8)?;
-        plan.bottom = edge(9)?;
-        plan.corners = [corner(10)?, corner(11)?, corner(12)?, corner(13)?];
-        plan.middle_click = flag(14)?;
+        plan.buttons = [button(8)?, button(9)?, button(10)?, button(11)?];
+        plan.middle_click = flag(12)?;
         Ok(Self {
             plan,
             haptic: match super::text(args, 4)? {
@@ -124,8 +126,8 @@ impl Config {
                 "shift" => CGEventFlags::MaskShift,
                 _ => return Err(invalid()),
             },
-            external: flag(15)?,
-            paused: super::excluded_apps::bundles(super::text(args, 16)?)
+            external: flag(13)?,
+            paused: super::excluded_apps::bundles(super::text(args, 14)?)
                 .into_iter()
                 .map(str::to_string)
                 .collect(),
@@ -144,6 +146,8 @@ struct State {
     pointer: CGPoint,
     landed: Option<(usize, f64)>,
     holding: bool,
+    /// When the last frame came. None come without a finger, so this is also when it left.
+    frame: Option<Instant>,
 }
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 /// The active app is one of the paused ones.
@@ -152,6 +156,8 @@ static TRACKPADS: AtomicUsize = AtomicUsize::new(0);
 static NATIVE: OnceLock<Native> = OnceLock::new();
 /// How often the introduction was answered in this run, and the last answer.
 static ANSWER: Mutex<(u32, bool)> = Mutex::new((0, true));
+/// How often a button asked for something of Dashflow's own in this run, and what it was last.
+static ASKED: Mutex<(u32, &str)> = Mutex::new((0, ""));
 
 fn state() -> MutexGuard<'static, Option<State>> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
@@ -161,17 +167,23 @@ fn state() -> MutexGuard<'static, Option<State>> {
 pub fn status(native: &Native, args: &[Value]) -> Result<Value, DataError> {
     let _ = NATIVE.set(native.clone());
     let config = Config::read(args)?;
-    dispatch2::DispatchQueue::main().exec_async(move || configure(config));
+    dispatch2::DispatchQueue::main().exec_async(move || {
+        let buttons = config.enabled && config.plan.buttons != Plan::default().buttons;
+        configure(config);
+        clicks::watch(buttons && permissions::accessibility_trusted());
+    });
     let answer = *ANSWER.lock().unwrap_or_else(PoisonError::into_inner);
+    let asked = *ASKED.lock().unwrap_or_else(PoisonError::into_inner);
     Ok(Value::record(vec![
         Value::Bool(touches::available()),
         Value::Number(TRACKPADS.load(Ordering::Relaxed) as f64),
         Value::str(&levels::missing()),
-        Value::Bool(levels::has_keyboard_light()),
         Value::Bool(permissions::accessibility_trusted()),
         Value::Bool(look_up_taps()),
         Value::Number(f64::from(answer.0)),
         Value::Bool(answer.1),
+        Value::Number(f64::from(asked.0)),
+        Value::str(asked.1),
     ]))
 }
 
@@ -194,6 +206,7 @@ fn configure(config: Config) {
             pointer: CGPoint::ZERO,
             landed: None,
             holding: false,
+            frame: None,
         });
     }
     update_paused();
@@ -355,6 +368,7 @@ fn touched(device: usize, at: f64, contacts: &[Contact]) {
     let Some(state) = guard.as_mut().filter(|state| state.config.enabled) else {
         return;
     };
+    state.frame = Some(Instant::now());
     let engine = state.engines.entry(device).or_default();
     let mac = Mac {
         config: &state.config,
@@ -382,39 +396,87 @@ fn run(action: Action, haptic: Option<NSHapticFeedbackPattern>) {
         }
         Action::Tick => tick(haptic),
         Action::Unavailable(level) => overlay::show(Scene::Unavailable(level)),
-        Action::Next => media(keys::Media::Next, Scene::Next),
-        Action::Previous => media(keys::Media::Previous, Scene::Previous),
-        Action::PlayPause => {
-            media(keys::Media::PlayPause, Scene::PlayPause);
-            tick(haptic);
-        }
-        Action::Forward | Action::Back => {
-            let forward = action == Action::Forward;
-            keys::arrow(forward);
-            overlay::show(if forward { Scene::Forward } else { Scene::Back });
-        }
-        Action::Mute => {
-            overlay::show(match levels::toggle_mute() {
-                Some((volume, true)) => Scene::Muted(volume),
-                Some((volume, false)) => Scene::Level(Level::Volume, volume),
-                None => Scene::Unavailable(Level::Volume),
-            });
-            tick(haptic);
-        }
-        Action::Screenshot => {
-            // Opening the Screenshot app shows macOS's toolbar, whatever its shortcut is.
-            let _ = super::macos::open_app(std::path::Path::new(
-                "/System/Applications/Utilities/Screenshot.app",
-            ));
+        Action::Press(button) => {
+            clicks::pressed();
+            press(button);
             tick(haptic);
         }
         Action::MiddleClick => keys::middle_click(),
     }
 }
 
-fn media(key: keys::Media, scene: Scene) {
-    dispatch2::DispatchQueue::main().exec_async(move || keys::media(key));
-    overlay::show(scene);
+fn press(button: Button) {
+    match button {
+        Button::Off => {}
+        Button::Copy | Button::Paste | Button::Undo => {
+            let (letter, scene) = match button {
+                Button::Copy => ('c', Scene::Copy),
+                Button::Paste => ('v', Scene::Paste),
+                _ => ('z', Scene::Undo),
+            };
+            dispatch2::DispatchQueue::main().exec_async(move || keys::command(letter));
+            overlay::show(scene);
+        }
+        Button::Mute => overlay::show(match levels::toggle_mute() {
+            Some((volume, true)) => Scene::Muted(volume),
+            Some((volume, false)) => Scene::Level(Level::Volume, volume),
+            None => Scene::Unavailable(Level::Volume),
+        }),
+        Button::Screenshot => {
+            // Opening the Screenshot app shows macOS's toolbar, whatever its shortcut is.
+            let _ = super::macos::open_app(std::path::Path::new(
+                "/System/Applications/Utilities/Screenshot.app",
+            ));
+        }
+        Button::ShowDesktop => system::dock("com.apple.showdesktop.awake"),
+        Button::MissionControl => system::dock("com.apple.expose.awake"),
+        Button::LockScreen => {
+            // It waits for the script that asks macOS.
+            std::thread::spawn(|| super::system::run("lock-screen", true));
+        }
+        Button::NewNote => ask("new-note"),
+        Button::Clipboard => ask("clipboard"),
+        Button::Launcher => ask("launcher"),
+    }
+}
+
+/// Asks the Contract, which owns Dashflow's windows, to open one.
+fn ask(name: &'static str) {
+    {
+        let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
+        *asked = (asked.0 + 1, name);
+    }
+    announce();
+}
+
+/// Whether a click that arrives now comes from a tap on a button.
+fn click_origin() -> Origin {
+    let pressed = clicks::pressed_just_now();
+    let state = state();
+    let Some(state) = state.as_ref() else {
+        return Origin::Elsewhere;
+    };
+    let left = state.frame.is_some_and(|at| at.elapsed() < clicks::CLICK)
+        && !state.engines.values().any(Engine::touched);
+    if !left {
+        Origin::Elsewhere
+    } else if state.engines.values().any(Engine::tapped_once) {
+        Origin::First
+    } else if pressed {
+        Origin::Second
+    } else {
+        Origin::Elsewhere
+    }
+}
+
+/// Whether the tap that was made on a button may still become a double-tap.
+fn second_tap_may_follow() -> bool {
+    state().as_ref().is_some_and(|state| {
+        state
+            .frame
+            .is_some_and(|at| at.elapsed() <= Duration::from_secs_f64(DOUBLE_TAP))
+            && state.engines.values().any(Engine::tapped_once)
+    })
 }
 
 fn tick(pattern: Option<NSHapticFeedbackPattern>) {
@@ -430,7 +492,7 @@ fn tick(pattern: Option<NSHapticFeedbackPattern>) {
 
 /// Sets a level off the driver's thread. A device that answers slowly gets only the newest value.
 fn set(level: Level, value: f64) {
-    static WAITING: Mutex<[Option<f64>; 3]> = Mutex::new([None; 3]);
+    static WAITING: Mutex<[Option<f64>; 2]> = Mutex::new([None; 2]);
     static QUEUE: OnceLock<dispatch2::DispatchRetained<dispatch2::DispatchQueue>> = OnceLock::new();
     let slot = level as usize;
     let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);

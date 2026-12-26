@@ -1,0 +1,82 @@
+// The trackpad in Settings, as it lies below the keyboard: four buttons along the top, a slider on each side.
+// Every one is drawn where the finger finds it, and a click on it opens the menu of what it does.
+shape TrackpadChoice
+  id: string
+  name: string
+  symbol: string
+fn trackpadLevels(): TrackpadChoice[] = [TrackpadChoice(id="volume", name="Volume", symbol="symbol:sf/speaker.wave.2.fill"), TrackpadChoice(id="brightness", name="Brightness", symbol="symbol:sf/sun.max.fill")]
+fn trackpadButtons(): TrackpadChoice[] = [TrackpadChoice(id="copy", name="Copy", symbol="symbol:sf/square.on.square"), TrackpadChoice(id="paste", name="Paste", symbol="symbol:sf/list.clipboard"), TrackpadChoice(id="undo", name="Undo", symbol="symbol:sf/arrow.uturn.backward"), TrackpadChoice(id="screenshot", name="Screenshot", symbol="symbol:sf/camera.viewfinder"), TrackpadChoice(id="mute", name="Mute", symbol="symbol:sf/speaker.slash.fill"), TrackpadChoice(id="show-desktop", name="Show Desktop", symbol="symbol:sf/menubar.dock.rectangle"), TrackpadChoice(id="mission-control", name="Mission Control", symbol="symbol:sf/rectangle.3.group"), TrackpadChoice(id="lock-screen", name="Lock Screen", symbol="symbol:sf/lock.fill"), TrackpadChoice(id="new-note", name="New Note", symbol="symbol:sf/square.and.pencil"), TrackpadChoice(id="clipboard", name="Clipboard", symbol="symbol:sf/doc.on.clipboard"), TrackpadChoice(id="launcher", name="Launcher", symbol="symbol:sf/magnifyingglass"), TrackpadChoice(id="off", name="Off", symbol="symbol:sf/plus")]
+
+component TrackpadZone
+  props
+    identity: string
+    name: string
+    choices: TrackpadChoice[]
+    value: string
+    pick: action
+    locked: bool
+    // Shows the choice's name below its symbol, where there is room for it.
+    named: bool
+    // How much of the zone, from its lower end, a slide may start in.
+    reach: number
+    x: number
+    y: number
+    w: number
+    h: number
+  state hovered = false
+  action hoverZone(v: bool)
+    hovered = v
+  view
+    column position="absolute" left=x top=y width=w height=h
+      column position="absolute" inset=0 border-radius=8 overflow="hidden" background-color=(value == "off" or reach < h ? "#ffffff0d" : "#ffffff1f") pointer-events="none"
+        if reach < h
+          column position="absolute" left=0 bottom=0 width=w height=reach background-color="#ffffff24"
+      for c in choices.filter(c => c.id == value) key=c.id
+        button appearance="none" popovertarget=`${identity}-menu` disabled=locked hover=hoverZone testId=identity aria-label=`${name}: ${c.name}` title=`${name}: ${c.name}` width=w height=h padding=0 border=(hovered and not locked ? "1px solid AccentColor" : "1px solid #ffffff12") border-radius=8 box-sizing="border-box" display="flex" flex-direction="column" align-items="center" justify-content="center" gap=5 background-color="transparent"
+          image c.symbol width=16 height=16 aria-hidden=true color=(value == "off" ? "#ffffff59" : "#ffffff")
+          if named and value != "off"
+            text c.name font-size=11 font-weight=500 color="#ffffff" white-space="nowrap"
+      column id=`${identity}-menu` popover="auto" role="menu" aria-label=name
+        for c in choices key=c.id
+          button press=pick(c.id) role="menuitemradio" aria-checked=(c.id == value) testId=`${identity}-${c.id}` popovertarget=`${identity}-menu` popovertargetaction="hide"
+            text c.name
+
+component TrackpadPad
+  props
+    left: string
+    right: string
+    button1: string
+    button2: string
+    button3: string
+    button4: string
+    // The share of the trackpad's width an edge takes, as in data/src/trackpad.rs.
+    edge: number
+    quarter: bool
+    on: bool
+    locked: bool
+    pickLeft: action
+    pickRight: action
+    pick1: action
+    pick2: action
+    pick3: action
+    pick4: action
+  // The buttons' height is the engine's: 0.19 of the trackpad's.
+  derive w = 460
+  derive h = 288
+  derive top = round(h * 0.19)
+  derive e = round(w * edge)
+  derive b = (w - 12 - 3 * 4) / 4
+  derive low = top + 2
+  derive side = h - low - 6
+  derive reach = quarter ? round(h * 0.25) - 6 : side
+  view
+    column testId="trackpad-pad" role="group" aria-label="Trackpad" position="relative" width=w height=h flex-shrink=0 border-radius=16 box-sizing="border-box" background-color="light-dark(#3b3a39,#1b1b1c)" box-shadow="0px 1px 3px #00000040" opacity=(on ? 1 : 0.5)
+      TrackpadZone(identity="trackpad-button-1", name="First button", choices=trackpadButtons(), value=button1, pick=pick1, locked=locked, named=true, reach=top - 8, x=6, y=6, w=b, h=top - 8)
+      TrackpadZone(identity="trackpad-button-2", name="Second button", choices=trackpadButtons(), value=button2, pick=pick2, locked=locked, named=true, reach=top - 8, x=10 + b, y=6, w=b, h=top - 8)
+      TrackpadZone(identity="trackpad-button-3", name="Third button", choices=trackpadButtons(), value=button3, pick=pick3, locked=locked, named=true, reach=top - 8, x=14 + 2 * b, y=6, w=b, h=top - 8)
+      TrackpadZone(identity="trackpad-button-4", name="Fourth button", choices=trackpadButtons(), value=button4, pick=pick4, locked=locked, named=true, reach=top - 8, x=18 + 3 * b, y=6, w=b, h=top - 8)
+      TrackpadZone(identity="trackpad-left", name="Left edge", choices=trackpadLevels(), value=left, pick=pickLeft, locked=locked, named=false, reach=reach, x=6, y=low, w=e - 6, h=side)
+      TrackpadZone(identity="trackpad-right", name="Right edge", choices=trackpadLevels(), value=right, pick=pickRight, locked=locked, named=false, reach=reach, x=w - e, y=low, w=e - 6, h=side)
+      column position="absolute" left=(e + 4) top=low width=(w - 2 * e - 8) height=side border-radius=8 border="1px solid #ffffff0f" box-sizing="border-box" background-color="#ffffff0a" align-items="center" justify-content="center" pointer-events="none"
+        if not locked
+          text "Click a button or an edge to change it" font-size=11 color="#ffffff80"

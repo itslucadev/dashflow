@@ -5,6 +5,7 @@ use PlanOffer from "./plan-offer.contract"
 use BoardsPro from "./boards-pro.contract"
 use ProMarker from "./pro-marker.contract"
 use UpdatePill from "./update-pill.contract"
+use TrackpadPad from "./trackpad-pad.contract"
 use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts"
 use loginItemStatus, registerLoginItem, unregisterLoginItem, openLoginItemSettings, LoginItemStatus from "@exact/login-item"
 use ShaderState from "@exact/shader"
@@ -237,12 +238,10 @@ shape SyncedSettings
   trackpadFine: bool
   trackpadBottomQuarter: bool
   trackpadHoldKey: string
-  trackpadTop: string
-  trackpadBottom: string
-  trackpadTopLeft: string
-  trackpadTopRight: string
-  trackpadBottomLeft: string
-  trackpadBottomRight: string
+  trackpadButton1: string
+  trackpadButton2: string
+  trackpadButton3: string
+  trackpadButton4: string
   trackpadMiddleClick: bool
   trackpadExternal: bool
 // What a backup, a Raycast export or the settings file carries: `present` names the keys it set.
@@ -290,12 +289,10 @@ shape LoadedSettings
   trackpadFine: bool
   trackpadBottomQuarter: bool
   trackpadHoldKey: string
-  trackpadTop: string
-  trackpadBottom: string
-  trackpadTopLeft: string
-  trackpadTopRight: string
-  trackpadBottomLeft: string
-  trackpadBottomRight: string
+  trackpadButton1: string
+  trackpadButton2: string
+  trackpadButton3: string
+  trackpadButton4: string
   trackpadMiddleClick: bool
   trackpadExternal: bool
   launcherKeys: string
@@ -472,17 +469,19 @@ shape KeycastStatus
   y: number
   confirmed: number
   cancelled: number
-// `answered` counts the answers to the introduction in this run; `keep` is the last one.
+// `answered` counts the answers to the introduction in this run; `keep` is the last one. `asked` counts the
+// presses of a Trackpad Button that opens something of Dashflow's own; `wants` is the last one.
 shape TrackpadStatus
   available: bool
   trackpads: number
   // The controls this macOS no longer allows, in words; empty when all work.
   missing: string
-  keyboardLight: bool
   accessibility: bool
   lookUpTap: bool
   answered: number
   keep: bool
+  asked: number
+  wants: string
 shape Permissions
   accessibility: bool
   screen: bool
@@ -872,18 +871,17 @@ component Dashflow
   state trackpadFine = false persist
   state trackpadBottomQuarter = false persist
   state trackpadHoldKey = "none" persist
-  state trackpadTop = "media" persist
-  state trackpadBottom = "keyboard" persist
-  state trackpadTopLeft = "off" persist
-  state trackpadTopRight = "off" persist
-  state trackpadBottomLeft = "off" persist
-  state trackpadBottomRight = "off" persist
+  state trackpadButton1 = "copy" persist
+  state trackpadButton2 = "paste" persist
+  state trackpadButton3 = "undo" persist
+  state trackpadButton4 = "screenshot" persist
   state trackpadMiddleClick = false persist
   state trackpadExternal = false persist
   state trackpadPausedApps = "" persist
   // The introduction was answered, or the person switched the feature themselves.
   state trackpadIntroduced = false persist
   state trackpadAnswered = 0
+  state trackpadAsked = 0
   state keycastPlacing = false
   state keycastConfirmed = 0
   state keycastCancelled = 0
@@ -1122,7 +1120,7 @@ component Dashflow
   resource switcherSetup = switcherSetup(switcherEnabled ? `${switcherKeys},${switcherKeys2}` : "") as shape Reply else empty(ok=false, error="")
   resource toolConfiguration = toolConfiguration(toolConfig) as shape Reply else empty(ok=false, error="")
   resource keycast = keyboardVisualizer(keycastEnabled, keycastMode, keycastPosition, keycastScale, keycastSeconds, keycastMouse, keycastStyle, keycastBackground, keycastX, keycastY, keycastPlacing, keycastModifiers, keycastLetters, keycastNavigation, keycastFunctions) as shape KeycastStatus else empty(available=false, active=false, secure=false, error="", customizing=false, x=0.5, y=0.08, confirmed=0, cancelled=0)
-  resource trackpad = trackpadControls(trackpadEnabled, trackpadIntroduced, trackpadSwapped, trackpadWidth, trackpadHaptics, trackpadFine, trackpadBottomQuarter, trackpadHoldKey, trackpadTop, trackpadBottom, trackpadTopLeft, trackpadTopRight, trackpadBottomLeft, trackpadBottomRight, trackpadMiddleClick, trackpadExternal, trackpadPausedApps) as shape TrackpadStatus else empty(available=true, trackpads=0, missing="", keyboardLight=true, accessibility=true, lookUpTap=false, answered=0, keep=true)
+  resource trackpad = trackpadControls(trackpadEnabled, trackpadIntroduced, trackpadSwapped, trackpadWidth, trackpadHaptics, trackpadFine, trackpadBottomQuarter, trackpadHoldKey, trackpadButton1, trackpadButton2, trackpadButton3, trackpadButton4, trackpadMiddleClick, trackpadExternal, trackpadPausedApps) as shape TrackpadStatus else empty(available=true, trackpads=0, missing="", accessibility=true, lookUpTap=false, answered=0, keep=true, asked=0, wants="")
   resource pausedRows = excludedApplications(trackpadPausedApps) when mode == "settings" and settingsTab == "Trackpad Controls" as shape ExcludedApp[] else empty()
   resource permissionState = permissionStatus() when mode == "settings" and settingsTab == "Permissions" as shape Permissions else empty(accessibility=false, screen=false, disk=false)
   resource catalog = launcherCatalog(mode, query, revision, toolConfig, switcherConfig) when (mode == "apps" and launcherEnabled) or (mode == "windows" and switcherEnabled) as shape Catalog else empty(entries=[], notice="", pick=-1, tileHeight=0, icon=0, font=0, gridWidth=0, gridHeight=0)
@@ -1131,9 +1129,9 @@ component Dashflow
   resource icloudWork = icloudWork(icloudSync and clipboardEnabled, clipRetention) as shape Reply else empty(ok=false, error="")
   resource license = licenseStatus() as shape LicenseStatus else empty(tier="", unlocked=false, maskedKey="", rejected=false, lastCheck="", offlineUntil="", offlineDays=0, notice=false, due=false, rejectedPro=false, cancelPro=false, leftover=false, releaseDue=false)
   resource icloudStatus = icloudStatus() when icloudSync and license.unlocked and clipboardEnabled as shape ICloudStatus else empty(account="", lastSync="", error="", pending=0, running=false)
-  resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="", trackpadSwapped=false, trackpadWidth="", trackpadHaptics="", trackpadFine=false, trackpadBottomQuarter=false, trackpadHoldKey="", trackpadTop="", trackpadBottom="", trackpadTopLeft="", trackpadTopRight="", trackpadBottomLeft="", trackpadBottomRight="", trackpadMiddleClick=false, trackpadExternal=false)
+  resource icloudSettings = icloudSettings() when icloudSync as shape SyncedSettings else empty(revision=0, error="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="", trackpadSwapped=false, trackpadWidth="", trackpadHaptics="", trackpadFine=false, trackpadBottomQuarter=false, trackpadHoldKey="", trackpadButton1="", trackpadButton2="", trackpadButton3="", trackpadButton4="", trackpadMiddleClick=false, trackpadExternal=false)
   // The settings file (~/.config/dashflow/settings): its revision grows with every edit on disk.
-  resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="", trackpadSwapped=false, trackpadWidth="", trackpadHaptics="", trackpadFine=false, trackpadBottomQuarter=false, trackpadHoldKey="", trackpadTop="", trackpadBottom="", trackpadTopLeft="", trackpadTopRight="", trackpadBottomLeft="", trackpadBottomRight="", trackpadMiddleClick=false, trackpadExternal=false, launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, launcherDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", compactShortcuts="", trackpadEnabled=false, trackpadPausedApps="", favorites=[], login=false))
+  resource settingsFile = settingsFile(settingsFileOn) as shape SettingsFile else empty(revision=0, path="", exists=false, settings=empty(ok=true, message="", present=[], tone=0, emojiColumns=0, animationsEnabled=false, compactMode=false, appearance="", launcherTheme="", interfaceSize="", clipShape="", clipMaterial="", clipLocation="", clipMargin=0, clipColumns=0, clipMotion="", clipPreset="", cardSize="", clipWidth=0, clipPadding=0, clipRetention="", switcherStyle="", switcherTitles="", switcherTruncation="", switcherTitleChars=0, switcherStatusIcons=false, switcherSpaceLabels=false, keycastStyle="", keycastBackground="", keycastScale=0, keycastSeconds=0, keycastPosition="", clipShareVisible=false, linkPreviews=false, ignoreConfidential=false, ignoreTransient=false, excludedApps="", trackpadSwapped=false, trackpadWidth="", trackpadHaptics="", trackpadFine=false, trackpadBottomQuarter=false, trackpadHoldKey="", trackpadButton1="", trackpadButton2="", trackpadButton3="", trackpadButton4="", trackpadMiddleClick=false, trackpadExternal=false, launcherKeys="", switcherKeys="", switcherKeys2="", clipboardKeys="", emojiKeys="", launcherEnabled=false, switcherEnabled=false, clipboardEnabled=false, filesEnabled=false, notesEnabled=false, charactersEnabled=false, systemSettingsEnabled=false, systemActionsEnabled=false, showMenuBar=false, followCursor=false, launcherDraggable=false, emojiAlias="", notesFolder="", fileRoots="", fileExclusions="", fileEditor="", switcherOrder="", switcherHidden="", switcherMinimized="", switcherFullscreen="", switcherWindowless="", switcherApps="", switcherSpaces="", switcherScreens="", switcherOrder2="", switcherHidden2="", switcherMinimized2="", switcherFullscreen2="", switcherWindowless2="", switcherApps2="", switcherSpaces2="", switcherScreens2="", switcherOnePerApp=false, switcherSeparateTabs=false, switcherScreen="", switcherDelay=0, switcherFadeOut=false, switcherCursorFollow="", switcherVimKeys=false, switcherMouseHover=false, switcherPreview=false, keycastMode="", keycastMouse=false, keycastModifiers=false, keycastLetters=false, keycastNavigation=false, keycastFunctions=false, keycastKeys="", keycastLargerKeys="", keycastSmallerKeys="", keycastStyleKeys="", keycastBackgroundKeys="", keycastModeKeys="", keycastPlaceKeys="", compactShortcuts="", trackpadEnabled=false, trackpadPausedApps="", favorites=[], login=false))
   resource time = exactTime() as shape Time else empty(epochAtZero=0, utcOffset=0)
   // The pasteboard's change count, polled; the history is read again (and captures a copy) only
   // when it moves, not on every poll. It is also read again when the Pro Features unlock or lock.
@@ -1234,8 +1232,11 @@ component Dashflow
   action toggleTrackpad(checked: bool)
     trackpadEnabled = checked
     trackpadIntroduced = true
-  action setTrackpadSwapped(v: bool)
-    trackpadSwapped = v
+  // Volume and brightness always have an edge each, so choosing one moves the other across.
+  action setTrackpadLeft(v: string)
+    trackpadSwapped = v == "volume"
+  action setTrackpadRight(v: string)
+    trackpadSwapped = v == "brightness"
   action setTrackpadWidth(v: string)
     trackpadWidth = v
   action setTrackpadHaptics(v: string)
@@ -1246,24 +1247,20 @@ component Dashflow
     trackpadBottomQuarter = v
   action setTrackpadHoldKey(v: string)
     trackpadHoldKey = v
-  action setTrackpadTop(v: string)
-    trackpadTop = v
-  action setTrackpadBottom(v: string)
-    trackpadBottom = v
-  action setTrackpadTopLeft(v: string)
-    trackpadTopLeft = v
-  action setTrackpadTopRight(v: string)
-    trackpadTopRight = v
-  action setTrackpadBottomLeft(v: string)
-    trackpadBottomLeft = v
-  action setTrackpadBottomRight(v: string)
-    trackpadBottomRight = v
+  action setTrackpadButton1(v: string)
+    trackpadButton1 = v
+  action setTrackpadButton2(v: string)
+    trackpadButton2 = v
+  action setTrackpadButton3(v: string)
+    trackpadButton3 = v
+  action setTrackpadButton4(v: string)
+    trackpadButton4 = v
   action setTrackpadMiddleClick(v: bool)
     trackpadMiddleClick = v
   action setTrackpadExternal(v: bool)
     trackpadExternal = v
-  // Media keys, arrow keys and the middle click are sent as events, which macOS allows with this permission only.
-  derive trackpadSendsKeys = license.unlocked and (trackpadMiddleClick or [trackpadTop, trackpadBottom].includes("media") or [trackpadTop, trackpadBottom].includes("scrub"))
+  // Copy, paste, undo and the middle click are sent as events, which macOS allows with this permission only.
+  derive trackpadSendsKeys = license.unlocked and (trackpadMiddleClick or [trackpadButton1, trackpadButton2, trackpadButton3, trackpadButton4].filter(b => ["copy", "paste", "undo"].includes(b)).length > 0)
   derive pausedList = trackpadPausedApps.split(",").map(x => x.trim()).filter(x => x != "")
   action choosePaused
     send appChooser = chooseApplication("pause")
@@ -1279,6 +1276,19 @@ component Dashflow
       trackpadEnabled = trackpad.keep
   task trackpadIntroduction when trackpad.answered > trackpadAnswered
     after(1, answerTrackpad)
+  // A Trackpad Button that opens something of Dashflow's own: the data module only says which.
+  action runTrackpadButton
+    if trackpad.asked > trackpadAsked
+      trackpadAsked = trackpad.asked
+      if trackpad.wants == "launcher" and launcherEnabled
+        openLauncher()
+      else if trackpad.wants == "clipboard" and clipboardEnabled
+        openClipboard()
+      else if trackpad.wants == "new-note" and notesEnabled
+        openTool("notes")
+        newNote()
+  task trackpadButtonAsked when trackpad.asked > trackpadAsked
+    after(1, runTrackpadButton)
   action sampleTrackpad
     refresh trackpad
   task trackpadUpdates when mode == "settings" and settingsTab == "Trackpad Controls"
@@ -2583,7 +2593,7 @@ component Dashflow
     switcherEnabled = checked
   action toggleClipboard(checked: bool)
     clipboardEnabled = checked
-  derive settingsPayload = `r=${settingsAdopted}\ntone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nclipShareVisible=${clipShareVisible}\nlinkPreviews=${linkPreviews}\nignoreConfidential=${ignoreConfidential}\nignoreTransient=${ignoreTransient}\nexcludedApps=${excludedApps}\ntrackpadSwapped=${trackpadSwapped}\ntrackpadWidth=${trackpadWidth}\ntrackpadHaptics=${trackpadHaptics}\ntrackpadFine=${trackpadFine}\ntrackpadBottomQuarter=${trackpadBottomQuarter}\ntrackpadHoldKey=${trackpadHoldKey}\ntrackpadTop=${trackpadTop}\ntrackpadBottom=${trackpadBottom}\ntrackpadTopLeft=${trackpadTopLeft}\ntrackpadTopRight=${trackpadTopRight}\ntrackpadBottomLeft=${trackpadBottomLeft}\ntrackpadBottomRight=${trackpadBottomRight}\ntrackpadMiddleClick=${trackpadMiddleClick}\ntrackpadExternal=${trackpadExternal}`
+  derive settingsPayload = `r=${settingsAdopted}\ntone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nclipShareVisible=${clipShareVisible}\nlinkPreviews=${linkPreviews}\nignoreConfidential=${ignoreConfidential}\nignoreTransient=${ignoreTransient}\nexcludedApps=${excludedApps}\ntrackpadSwapped=${trackpadSwapped}\ntrackpadWidth=${trackpadWidth}\ntrackpadHaptics=${trackpadHaptics}\ntrackpadFine=${trackpadFine}\ntrackpadBottomQuarter=${trackpadBottomQuarter}\ntrackpadHoldKey=${trackpadHoldKey}\ntrackpadButton1=${trackpadButton1}\ntrackpadButton2=${trackpadButton2}\ntrackpadButton3=${trackpadButton3}\ntrackpadButton4=${trackpadButton4}\ntrackpadMiddleClick=${trackpadMiddleClick}\ntrackpadExternal=${trackpadExternal}`
   action adoptSettings
     if icloudSync and icloudSettings.revision > 0 and icloudSettings.revision != settingsAdopted
       if icloudSettings.present.includes("tone")
@@ -2670,18 +2680,14 @@ component Dashflow
         trackpadBottomQuarter = icloudSettings.trackpadBottomQuarter
       if icloudSettings.present.includes("trackpadHoldKey")
         trackpadHoldKey = icloudSettings.trackpadHoldKey
-      if icloudSettings.present.includes("trackpadTop")
-        trackpadTop = icloudSettings.trackpadTop
-      if icloudSettings.present.includes("trackpadBottom")
-        trackpadBottom = icloudSettings.trackpadBottom
-      if icloudSettings.present.includes("trackpadTopLeft")
-        trackpadTopLeft = icloudSettings.trackpadTopLeft
-      if icloudSettings.present.includes("trackpadTopRight")
-        trackpadTopRight = icloudSettings.trackpadTopRight
-      if icloudSettings.present.includes("trackpadBottomLeft")
-        trackpadBottomLeft = icloudSettings.trackpadBottomLeft
-      if icloudSettings.present.includes("trackpadBottomRight")
-        trackpadBottomRight = icloudSettings.trackpadBottomRight
+      if icloudSettings.present.includes("trackpadButton1")
+        trackpadButton1 = icloudSettings.trackpadButton1
+      if icloudSettings.present.includes("trackpadButton2")
+        trackpadButton2 = icloudSettings.trackpadButton2
+      if icloudSettings.present.includes("trackpadButton3")
+        trackpadButton3 = icloudSettings.trackpadButton3
+      if icloudSettings.present.includes("trackpadButton4")
+        trackpadButton4 = icloudSettings.trackpadButton4
       if icloudSettings.present.includes("trackpadMiddleClick")
         trackpadMiddleClick = icloudSettings.trackpadMiddleClick
       if icloudSettings.present.includes("trackpadExternal")
@@ -2821,18 +2827,14 @@ component Dashflow
       trackpadBottomQuarter = s.trackpadBottomQuarter
     if s.present.includes("trackpadHoldKey")
       trackpadHoldKey = s.trackpadHoldKey
-    if s.present.includes("trackpadTop")
-      trackpadTop = s.trackpadTop
-    if s.present.includes("trackpadBottom")
-      trackpadBottom = s.trackpadBottom
-    if s.present.includes("trackpadTopLeft")
-      trackpadTopLeft = s.trackpadTopLeft
-    if s.present.includes("trackpadTopRight")
-      trackpadTopRight = s.trackpadTopRight
-    if s.present.includes("trackpadBottomLeft")
-      trackpadBottomLeft = s.trackpadBottomLeft
-    if s.present.includes("trackpadBottomRight")
-      trackpadBottomRight = s.trackpadBottomRight
+    if s.present.includes("trackpadButton1")
+      trackpadButton1 = s.trackpadButton1
+    if s.present.includes("trackpadButton2")
+      trackpadButton2 = s.trackpadButton2
+    if s.present.includes("trackpadButton3")
+      trackpadButton3 = s.trackpadButton3
+    if s.present.includes("trackpadButton4")
+      trackpadButton4 = s.trackpadButton4
     if s.present.includes("trackpadMiddleClick")
       trackpadMiddleClick = s.trackpadMiddleClick
     if s.present.includes("trackpadExternal")
@@ -2933,7 +2935,7 @@ component Dashflow
       setLaunchAtLogin(s.login)
   derive loginEnabled = login.state == "enabled" or login.state == "requires-approval"
   // Every setting a backup and the settings file hold, as `key=value` lines.
-  derive allSettings = `tone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nclipShareVisible=${clipShareVisible}\nlinkPreviews=${linkPreviews}\nignoreConfidential=${ignoreConfidential}\nignoreTransient=${ignoreTransient}\nexcludedApps=${excludedApps}\ntrackpadSwapped=${trackpadSwapped}\ntrackpadWidth=${trackpadWidth}\ntrackpadHaptics=${trackpadHaptics}\ntrackpadFine=${trackpadFine}\ntrackpadBottomQuarter=${trackpadBottomQuarter}\ntrackpadHoldKey=${trackpadHoldKey}\ntrackpadTop=${trackpadTop}\ntrackpadBottom=${trackpadBottom}\ntrackpadTopLeft=${trackpadTopLeft}\ntrackpadTopRight=${trackpadTopRight}\ntrackpadBottomLeft=${trackpadBottomLeft}\ntrackpadBottomRight=${trackpadBottomRight}\ntrackpadMiddleClick=${trackpadMiddleClick}\ntrackpadExternal=${trackpadExternal}\nlauncherKeys=${launcherKeys}\nswitcherKeys=${switcherKeys}\nswitcherKeys2=${switcherKeys2}\nclipboardKeys=${clipboardKeys}\nemojiKeys=${emojiKeys}\nlauncherEnabled=${launcherEnabled}\nswitcherEnabled=${switcherEnabled}\nclipboardEnabled=${clipboardEnabled}\nfilesEnabled=${filesEnabled}\nnotesEnabled=${notesEnabled}\ncharactersEnabled=${charactersEnabled}\nsystemSettingsEnabled=${systemSettingsEnabled}\nsystemActionsEnabled=${systemActionsEnabled}\nshowMenuBar=${showMenuBar}\nfollowCursor=${followCursor}\nlauncherDraggable=${launcherDraggable}\nemojiAlias=${emojiAlias}\nnotesFolder=${notesFolder}\nfileRoots=${fileRoots}\nfileExclusions=${fileExclusions}\nfileEditor=${fileEditor}\nswitcherOrder=${switcherOrder}\nswitcherHidden=${switcherHidden}\nswitcherMinimized=${switcherMinimized}\nswitcherFullscreen=${switcherFullscreen}\nswitcherWindowless=${switcherWindowless}\nswitcherApps=${switcherApps}\nswitcherSpaces=${switcherSpaces}\nswitcherScreens=${switcherScreens}\nswitcherOrder2=${switcherOrder2}\nswitcherHidden2=${switcherHidden2}\nswitcherMinimized2=${switcherMinimized2}\nswitcherFullscreen2=${switcherFullscreen2}\nswitcherWindowless2=${switcherWindowless2}\nswitcherApps2=${switcherApps2}\nswitcherSpaces2=${switcherSpaces2}\nswitcherScreens2=${switcherScreens2}\nswitcherOnePerApp=${switcherOnePerApp}\nswitcherSeparateTabs=${switcherSeparateTabs}\nswitcherScreen=${switcherScreen}\nswitcherDelay=${switcherDelay}\nswitcherFadeOut=${switcherFadeOut}\nswitcherCursorFollow=${switcherCursorFollow}\nswitcherVimKeys=${switcherVimKeys}\nswitcherMouseHover=${switcherMouseHover}\nswitcherPreview=${switcherPreview}\nkeycastMode=${keycastMode}\nkeycastMouse=${keycastMouse}\nkeycastModifiers=${keycastModifiers}\nkeycastLetters=${keycastLetters}\nkeycastNavigation=${keycastNavigation}\nkeycastFunctions=${keycastFunctions}\nkeycastKeys=${keycastKeys}\nkeycastLargerKeys=${keycastLargerKeys}\nkeycastSmallerKeys=${keycastSmallerKeys}\nkeycastStyleKeys=${keycastStyleKeys}\nkeycastBackgroundKeys=${keycastBackgroundKeys}\nkeycastModeKeys=${keycastModeKeys}\nkeycastPlaceKeys=${keycastPlaceKeys}\ncompactShortcuts=${compactShortcuts.join(",")}\ntrackpadEnabled=${trackpadEnabled}\ntrackpadPausedApps=${trackpadPausedApps}\nfavorites=${favorites.join("\t")}${login.available ? `\nlogin=${loginEnabled}` : ""}`
+  derive allSettings = `tone=${tone}\nemojiColumns=${emojiColumns}\nanimationsEnabled=${animationsEnabled}\ncompactMode=${compactMode}\nappearance=${appearance}\nlauncherTheme=${launcherTheme}\ninterfaceSize=${interfaceSize}\nclipShape=${clipShape}\nclipMaterial=${clipMaterial}\nclipLocation=${clipLocation}\nclipMargin=${clipMargin}\nclipColumns=${clipColumns}\nclipMotion=${clipMotion}\nclipPreset=${clipPreset}\ncardSize=${cardSize}\nclipWidth=${clipWidth}\nclipPadding=${clipPadding}\nclipRetention=${clipRetention}\nswitcherStyle=${switcherStyle}\nswitcherTitles=${switcherTitles}\nswitcherTruncation=${switcherTruncation}\nswitcherTitleChars=${switcherTitleChars}\nswitcherStatusIcons=${switcherStatusIcons}\nswitcherSpaceLabels=${switcherSpaceLabels}\nkeycastStyle=${keycastStyle}\nkeycastBackground=${keycastBackground}\nkeycastScale=${keycastScale}\nkeycastSeconds=${keycastSeconds}\nkeycastPosition=${keycastPosition}\nclipShareVisible=${clipShareVisible}\nlinkPreviews=${linkPreviews}\nignoreConfidential=${ignoreConfidential}\nignoreTransient=${ignoreTransient}\nexcludedApps=${excludedApps}\ntrackpadSwapped=${trackpadSwapped}\ntrackpadWidth=${trackpadWidth}\ntrackpadHaptics=${trackpadHaptics}\ntrackpadFine=${trackpadFine}\ntrackpadBottomQuarter=${trackpadBottomQuarter}\ntrackpadHoldKey=${trackpadHoldKey}\ntrackpadButton1=${trackpadButton1}\ntrackpadButton2=${trackpadButton2}\ntrackpadButton3=${trackpadButton3}\ntrackpadButton4=${trackpadButton4}\ntrackpadMiddleClick=${trackpadMiddleClick}\ntrackpadExternal=${trackpadExternal}\nlauncherKeys=${launcherKeys}\nswitcherKeys=${switcherKeys}\nswitcherKeys2=${switcherKeys2}\nclipboardKeys=${clipboardKeys}\nemojiKeys=${emojiKeys}\nlauncherEnabled=${launcherEnabled}\nswitcherEnabled=${switcherEnabled}\nclipboardEnabled=${clipboardEnabled}\nfilesEnabled=${filesEnabled}\nnotesEnabled=${notesEnabled}\ncharactersEnabled=${charactersEnabled}\nsystemSettingsEnabled=${systemSettingsEnabled}\nsystemActionsEnabled=${systemActionsEnabled}\nshowMenuBar=${showMenuBar}\nfollowCursor=${followCursor}\nlauncherDraggable=${launcherDraggable}\nemojiAlias=${emojiAlias}\nnotesFolder=${notesFolder}\nfileRoots=${fileRoots}\nfileExclusions=${fileExclusions}\nfileEditor=${fileEditor}\nswitcherOrder=${switcherOrder}\nswitcherHidden=${switcherHidden}\nswitcherMinimized=${switcherMinimized}\nswitcherFullscreen=${switcherFullscreen}\nswitcherWindowless=${switcherWindowless}\nswitcherApps=${switcherApps}\nswitcherSpaces=${switcherSpaces}\nswitcherScreens=${switcherScreens}\nswitcherOrder2=${switcherOrder2}\nswitcherHidden2=${switcherHidden2}\nswitcherMinimized2=${switcherMinimized2}\nswitcherFullscreen2=${switcherFullscreen2}\nswitcherWindowless2=${switcherWindowless2}\nswitcherApps2=${switcherApps2}\nswitcherSpaces2=${switcherSpaces2}\nswitcherScreens2=${switcherScreens2}\nswitcherOnePerApp=${switcherOnePerApp}\nswitcherSeparateTabs=${switcherSeparateTabs}\nswitcherScreen=${switcherScreen}\nswitcherDelay=${switcherDelay}\nswitcherFadeOut=${switcherFadeOut}\nswitcherCursorFollow=${switcherCursorFollow}\nswitcherVimKeys=${switcherVimKeys}\nswitcherMouseHover=${switcherMouseHover}\nswitcherPreview=${switcherPreview}\nkeycastMode=${keycastMode}\nkeycastMouse=${keycastMouse}\nkeycastModifiers=${keycastModifiers}\nkeycastLetters=${keycastLetters}\nkeycastNavigation=${keycastNavigation}\nkeycastFunctions=${keycastFunctions}\nkeycastKeys=${keycastKeys}\nkeycastLargerKeys=${keycastLargerKeys}\nkeycastSmallerKeys=${keycastSmallerKeys}\nkeycastStyleKeys=${keycastStyleKeys}\nkeycastBackgroundKeys=${keycastBackgroundKeys}\nkeycastModeKeys=${keycastModeKeys}\nkeycastPlaceKeys=${keycastPlaceKeys}\ncompactShortcuts=${compactShortcuts.join(",")}\ntrackpadEnabled=${trackpadEnabled}\ntrackpadPausedApps=${trackpadPausedApps}\nfavorites=${favorites.join("\t")}${login.available ? `\nlogin=${loginEnabled}` : ""}`
   action adoptSettingsFile
     if settingsFileOn and settingsFile.revision > 0 and settingsFile.revision != fileAdopted
       if settingsFile.settings.ok
@@ -4223,7 +4225,7 @@ component Dashflow
                     text "All keystrokes can reveal what you type. macOS Secure Input pauses the overlay; normal text fields are still visible. Turn it off before entering sensitive text."
               else if settingsTab == "Trackpad Controls"
                 section
-                  FeatureSwitch(title="Enable Trackpad Controls", subtitle="Use the edges and corners of your trackpad.", symbol="symbol:sf/rectangle.and.hand.point.up.left", enabled=trackpadEnabled, toggle=toggleTrackpad, control="toggle-trackpad", locked=false)
+                  FeatureSwitch(title="Enable Trackpad Controls", subtitle="Use the edges of your trackpad and four buttons along its top.", symbol="symbol:sf/rectangle.and.hand.point.up.left", enabled=trackpadEnabled, toggle=toggleTrackpad, control="toggle-trackpad", locked=false)
                   row
                     text (not trackpad.available ? "Not available on this version of macOS" : not trackpadEnabled ? "Trackpad Controls is off" : trackpad.trackpads == 0 ? "No trackpad connected" : "Ready") font-size=13 flex=1 testId="trackpad-status"
                   if trackpad.missing != ""
@@ -4235,19 +4237,22 @@ component Dashflow
                       ProMarker(control="trackpad-pro", note="Trackpad Controls", open=openLicense, scale=1)
                   if trackpadEnabled and trackpadSendsKeys and not trackpad.accessibility
                     row gap=10
-                      text "Media, video and middle click need the Accessibility permission." font-size=12 color="-exact-system-orange" flex=1
+                      text "Copy, Paste, Undo and middle click need the Accessibility permission." font-size=12 color="-exact-system-orange" flex=1
                       button press=openPermission("accessibility") testId="trackpad-permission"
                         text "Open Settings…"
                   footer
                     text "Slide one finger along an edge. The pointer stays where it is, and touches while you type or with a resting palm are ignored."
                 section
                   header
+                    text "Edges and Buttons"
+                  row justify-content="center" padding="16px 12px"
+                    // Without Pro the Basic Slides run, whatever is saved here.
+                    TrackpadPad(left=(trackpadSwapped and not proLocked ? "volume" : "brightness"), right=(trackpadSwapped and not proLocked ? "brightness" : "volume"), button1=(proLocked ? "off" : trackpadButton1), button2=(proLocked ? "off" : trackpadButton2), button3=(proLocked ? "off" : trackpadButton3), button4=(proLocked ? "off" : trackpadButton4), edge=(proLocked or trackpadWidth == "standard" ? 0.09 : trackpadWidth == "narrow" ? 0.06 : 0.13), quarter=(trackpadBottomQuarter and not proLocked), on=trackpadEnabled, locked=proLocked, pickLeft=setTrackpadLeft, pickRight=setTrackpadRight, pick1=setTrackpadButton1, pick2=setTrackpadButton2, pick3=setTrackpadButton3, pick4=setTrackpadButton4)
+                  footer
+                    text "Slide along the left or right edge. Double-tap one of the four buttons along the top. With Tap to click on, a single tap up there clicks a moment later."
+                section
+                  header
                     text "Left and Right Edge"
-                  row
-                    column flex=1 gap=2
-                      text "Swap volume and brightness" font-size=13
-                      text "Volume on the left edge, brightness on the right." font-size=11 color="-exact-secondary-label"
-                    input type="checkbox" switch checked=trackpadSwapped change=setTrackpadSwapped disabled=proLocked testId="trackpad-swapped" aria-label="Swap volume and brightness"
                   row
                     column flex=1 gap=2
                       text "External displays" font-size=13
@@ -4263,56 +4268,6 @@ component Dashflow
                       text "Only the lower quarter" font-size=13
                       text "Slides start in the lower quarter of the edge." font-size=11 color="-exact-secondary-label"
                     input type="checkbox" switch checked=trackpadBottomQuarter change=setTrackpadBottomQuarter disabled=proLocked testId="trackpad-bottom-quarter" aria-label="Only the lower quarter"
-                section
-                  header
-                    text "Top and Bottom Edge"
-                  row
-                    text "Top edge" font-size=13 flex=1
-                    select value=(trackpadTop == "keyboard" and not trackpad.keyboardLight ? "off" : trackpadTop) change=setTrackpadTop disabled=proLocked testId="trackpad-top" aria-label="Top edge"
-                      option value="media" "Media"
-                      if trackpad.keyboardLight
-                        option value="keyboard" "Keyboard Brightness"
-                      option value="scrub" "Scrub Video"
-                      option value="off" "Off"
-                  row
-                    text "Bottom edge" font-size=13 flex=1
-                    select value=(trackpadBottom == "keyboard" and not trackpad.keyboardLight ? "off" : trackpadBottom) change=setTrackpadBottom disabled=proLocked testId="trackpad-bottom" aria-label="Bottom edge"
-                      option value="media" "Media"
-                      if trackpad.keyboardLight
-                        option value="keyboard" "Keyboard Brightness"
-                      option value="scrub" "Scrub Video"
-                      option value="off" "Off"
-                  footer
-                    text "Media: slide right for the next track, left for the previous one, double-tap to play or pause. Scrub Video sends the left and right arrow keys to the active app; not every player follows them."
-                section
-                  header
-                    text "Corners"
-                  row
-                    text "Top left" font-size=13 flex=1
-                    select value=trackpadTopLeft change=setTrackpadTopLeft disabled=proLocked testId="trackpad-top-left" aria-label="Top left"
-                      option value="off" "Off"
-                      option value="mute" "Mute"
-                      option value="screenshot" "Screenshot Toolbar"
-                  row
-                    text "Top right" font-size=13 flex=1
-                    select value=trackpadTopRight change=setTrackpadTopRight disabled=proLocked testId="trackpad-top-right" aria-label="Top right"
-                      option value="off" "Off"
-                      option value="mute" "Mute"
-                      option value="screenshot" "Screenshot Toolbar"
-                  row
-                    text "Bottom left" font-size=13 flex=1
-                    select value=trackpadBottomLeft change=setTrackpadBottomLeft disabled=proLocked testId="trackpad-bottom-left" aria-label="Bottom left"
-                      option value="off" "Off"
-                      option value="mute" "Mute"
-                      option value="screenshot" "Screenshot Toolbar"
-                  row
-                    text "Bottom right" font-size=13 flex=1
-                    select value=trackpadBottomRight change=setTrackpadBottomRight disabled=proLocked testId="trackpad-bottom-right" aria-label="Bottom right"
-                      option value="off" "Off"
-                      option value="mute" "Mute"
-                      option value="screenshot" "Screenshot Toolbar"
-                  footer
-                    text "Double-tap a corner with one finger."
                 section
                   header
                     text "Middle Click"
