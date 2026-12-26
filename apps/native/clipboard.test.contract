@@ -1,9 +1,9 @@
-test "Clippy is a separate visual clipboard shelf"
+test "Clipboard is a separate visual clipboard shelf"
   tap "tray"
   expect tree has "tray-clipboard"
   tap "tray-clipboard"
   clock data
-  expect tree has "clippy-shelf"
+  expect tree has "clipboard-shelf"
   expect tree has "clipboard-history"
   expect tree has "liquid-orb"
   expect state orbExcited == false
@@ -40,7 +40,7 @@ test "copied text is captured, navigated, pinned, searched, and survives restart
   tap "tray"
   tap "tray-clipboard"
   clock data
-  expect tree has "clippy-shelf"
+  expect tree has "clipboard-shelf"
   expect state clipSelected == 0
   type "clipboard-history" key "ArrowRight"
   expect state clipSelected == 1

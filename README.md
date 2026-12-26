@@ -52,7 +52,7 @@ Do not send Exact authoring feedback without explicit permission. `EXACT_FEEDBAC
 
 The native app supplies an installed-app launcher, real window inventory/activation, menu-bar access, global shortcuts and persisted module preferences. The three surfaces follow Tinycast's compact/expanded launcher, Switchy's title/thumbnail views and Clippy's configurable shelf. Launcher entry focuses search for hardware typing; entrance motion, native glass and shadow follow the reference sources. All settings use the Tinycast layout; Switchy and Clippy supply their options, not separate settings designs.
 
-Clippy now captures real text, links, code, images, PDFs, file URLs and rich text into local SQLite history, with search, boards, pins, deletion, copy/paste and exclusions before capture. Window thumbnails use ScreenCaptureKit when permission is available. See [VERIFICATION.md](docs/VERIFICATION.md) for tested workflows and remaining gaps. Full Switchy filtering/order and modifier-release behavior, complete reference settings, iCloud, OCR, Handy, file search, snippets and utilities remain porting work.
+Clipboard now captures real text, links, code, images, PDFs, file URLs and rich text into local SQLite history, with search, boards, pins, deletion, copy/paste and exclusions before capture. Window thumbnails use ScreenCaptureKit when permission is available. See [VERIFICATION.md](docs/VERIFICATION.md) for tested workflows and remaining gaps. Full Switchy filtering/order and modifier-release behavior, complete reference settings, iCloud, OCR, Handy, file search, snippets and utilities remain porting work.
 
 ## Landing page
 

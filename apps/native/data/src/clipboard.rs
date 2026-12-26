@@ -1,4 +1,5 @@
-//! Local clipboard history, ported from Clippy's `ClipboardMonitor` and `PasteService`.
+//! Local clipboard history, ported from an earlier clipboard app's `ClipboardMonitor`
+//! and `PasteService`. "The source app" in the comments is that app; see docs/PORTING.md.
 //!
 //! A clip keeps every supported representation of every pasteboard item, so pasting it back
 //! restores the original pasteboard. Capture filters run before any bytes reach SQLite.
@@ -30,7 +31,7 @@ pub struct Clipboard {
     change: Option<isize>,
 }
 
-/// The representations Clippy captures, in its order.
+/// The representations the source app captures, in its order.
 const SUPPORTED: [&str; 14] = [
     "public.utf8-plain-text",
     "public.url",
@@ -49,7 +50,7 @@ const SUPPORTED: [&str; 14] = [
     "com.apple.cocoa.pasteboard.color",
 ];
 
-/// Clippy keeps everything it can read; this only stops a runaway pasteboard from filling the disk.
+/// The source app keeps everything it can read; this only stops a runaway pasteboard from filling the disk.
 const MAX_PAYLOAD: usize = 64 * 1024 * 1024;
 
 pub(super) struct Rep {
@@ -289,7 +290,7 @@ fn require_editable(board: &str) -> Result<(), String> {
 
 const LOCKED_BOARD: &str = "Custom Pinboards need Dashflow Pro.";
 
-/// Clippy's pinboard palette, plus the extra hues of the Default Pinboards.
+/// The source app's pinboard palette, plus the extra hues of the Default Pinboards.
 const BOARD_COLORS: [(&str, &str); 11] = [
     ("red", "#ff3b30"),
     ("orange", "#ff9500"),
@@ -304,7 +305,7 @@ const BOARD_COLORS: [(&str, &str); 11] = [
     ("indigo", "#5856d6"),
 ];
 
-/// The colors new pinboards cycle through, by how many boards exist (Clippy's `count % 5`).
+/// The colors new pinboards cycle through, by how many boards exist (the source app's `count % 5`).
 const NEW_BOARD_COLORS: [&str; 5] = ["pink", "green", "orange", "indigo", "red"];
 
 fn board_hex(color: &str) -> &'static str {
@@ -322,7 +323,7 @@ fn default_color(id: &str, position: usize) -> &'static str {
     }
 }
 
-/// Clippy's `HistoryRetention`, as days. Calendar months and years are approximated.
+/// The source app's `HistoryRetention`, as days. Calendar months and years are approximated.
 pub(super) fn retention_days(key: &str) -> i64 {
     match key {
         "day" => 1,
@@ -343,7 +344,7 @@ const COPY_WINDOW: i64 = 5 * 60;
 /// uploaded itself. The copying Mac uploads seconds after its capture.
 const PROMOTE_GRACE: i64 = 2 * 60;
 
-/// A runaway guard for unpinned clips; Clippy itself has no count limit.
+/// A runaway guard for unpinned clips; the source app itself has no count limit.
 const UNPINNED_LIMIT: i64 = 2000;
 
 /// The newest clips a read of the history returns.
@@ -544,7 +545,7 @@ fn image_format(uti: &str, text: &str) -> &'static str {
 
 const DUPLICATE_BOARD: &str = "A pinboard with this name already exists.";
 
-/// Clippy's "abbreviated date, standard time", in the system locale.
+/// The source app's "abbreviated date, standard time", in the system locale.
 pub(super) fn observed_at(captured: i64) -> String {
     use objc2_foundation::{NSDate, NSDateFormatter, NSDateFormatterStyle};
     let formatter = NSDateFormatter::new();
@@ -559,7 +560,7 @@ fn utf8(data: &[u8]) -> String {
     String::from_utf8_lossy(data).into_owned()
 }
 
-/// Clippy's `title(from:)`: the first non-empty line, at most 48 characters.
+/// The source app's `title(from:)`: the first non-empty line, at most 48 characters.
 fn title_of(text: &str) -> String {
     let line = text
         .lines()
@@ -683,7 +684,7 @@ fn link(url: &str) -> Entry {
     Entry::new("Link", title, url.to_string())
 }
 
-/// Clippy's `makeEntry`: what a pasteboard payload is, in its order of precedence.
+/// The source app's `makeEntry`: what a pasteboard payload is, in its order of precedence.
 pub(super) fn describe(items: &[Item]) -> Entry {
     let plain = first(items, "public.utf8-plain-text")
         .map(utf8)
@@ -1849,7 +1850,7 @@ impl Clipboard {
         Ok(Value::record(vec![Value::list(list), Value::Bool(missing)]))
     }
 
-    /// Clippy's `canAddPinboard`: the trimmed name is non-empty and no other pinboard has it, ignoring
+    /// The source app's `canAddPinboard`: the trimmed name is non-empty and no other pinboard has it, ignoring
     /// case. The unique index only catches exact matches.
     pub fn add_board(&mut self, name: &str) -> Result<(), String> {
         let id = new_board_id();
@@ -1887,8 +1888,8 @@ impl Clipboard {
         Ok(())
     }
 
-    /// Clippy's `renamePinboard`: an empty name is ignored, any pinboard (Clipboard too) can be
-    /// renamed. Clippy's in-memory store never meets a duplicate; here it is an error to show.
+    /// The source app's `renamePinboard`: an empty name is ignored, any pinboard (Clipboard too) can be
+    /// renamed. The source app's in-memory store never meets a duplicate; here it is an error to show.
     pub fn rename_board(&mut self, id: &str, name: &str) -> Result<(), String> {
         require_editable(id)?;
         let name = name.trim();
@@ -1915,7 +1916,7 @@ impl Clipboard {
         Ok(())
     }
 
-    /// Clippy's `deletePinboard`: the Clipboard board stays. The clips on the deleted board
+    /// The source app's `deletePinboard`: the Clipboard board stays. The clips on the deleted board
     /// remain in history; only their pins to it go.
     pub fn delete_board(&mut self, id: &str) -> Result<(), String> {
         if id == "clipboard" {
@@ -1961,7 +1962,7 @@ impl Clipboard {
         Ok(())
     }
 
-    /// Clippy's `togglePin`: pins the clip to the pinboard, or unpins it when it already is.
+    /// The source app's `togglePin`: pins the clip to the pinboard, or unpins it when it already is.
     pub fn toggle_pin(&mut self, id: &str, board: &str) -> Result<(), String> {
         if board == "clipboard" {
             return Err("Choose a pinboard.".into());
@@ -1989,7 +1990,7 @@ impl Clipboard {
         Ok(())
     }
 
-    /// Clippy's "Inspect Clipboard Data": what Dashflow knows about a clip and every stored
+    /// The source app's "Inspect Clipboard Data": what Dashflow knows about a clip and every stored
     /// representation, grouped by type.
     pub fn inspect(&mut self, id: &str) -> Result<Value, String> {
         let db = self.db()?;
@@ -2162,7 +2163,7 @@ impl Clipboard {
         Ok(())
     }
 
-    /// Clippy's `PasteService`: one pasteboard item per stored item, each with all of its
+    /// The source app's `PasteService`: one pasteboard item per stored item, each with all of its
     /// representations, then the change count is adopted so the copy is not captured again.
     pub fn copy(&mut self, id: &str) -> Result<(), String> {
         let db = self.db()?;

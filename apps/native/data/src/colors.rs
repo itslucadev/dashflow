@@ -1,4 +1,4 @@
-//! Color clips: Clippy's `ClipboardColorValue` (hex, rgb(a), hsl(a) and named CSS colors) and the
+//! Color clips: the source app's `ClipboardColorValue` (hex, rgb(a), hsl(a) and named CSS colors) and the
 //! decoding of the archived `NSColor` a color pasteboard type carries.
 use objc2::{ClassType, rc::Retained, runtime::AnyObject};
 use objc2_app_kit::{NSColor, NSColorSpace};

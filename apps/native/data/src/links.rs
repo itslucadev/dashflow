@@ -1,4 +1,4 @@
-//! Link cards: Clippy shows an `LPLinkView` backed by an `LPMetadataProvider`
+//! Link cards: the source app shows an `LPLinkView` backed by an `LPMetadataProvider`
 //! (`shouldFetchSubresources = true`, 12 second timeout). This does the same fetch for the same
 //! clips (links with a parsable URL) and hands the title, icon and image to the card.
 //!
@@ -65,7 +65,7 @@ pub fn take_results() -> Vec<(String, Meta)> {
     std::mem::take(&mut *RESULTS.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-/// The URLs Clippy would build a link view for are the ones `NSURL` can parse; the provider only
+/// The URLs the source app would build a link view for are the ones `NSURL` can parse; the provider only
 /// speaks http and https, so other schemes (`slack://`) show the plain card.
 pub fn fetchable(url: &str) -> bool {
     (url.starts_with("http://") || url.starts_with("https://"))
