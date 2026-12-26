@@ -5,7 +5,7 @@ description: What Dashflow stores on your Mac, when it uses the network, and wha
 lead: Dashflow works on your Mac. We run no server for the app, there are no Dashflow accounts, and the app has no analytics.
 ---
 
-Last updated: 25 December 2026. Dashflow isn't released yet. This policy describes the first public release and this website.
+Last updated: 27 December 2026. Dashflow isn't released yet. This policy describes the first public release and this website.
 
 ## Who is responsible
 
@@ -23,6 +23,7 @@ We never receive your clips, notes, searches or keystrokes. If you activate a Li
 - **File search.** An index of file names in your Developer, Documents and Downloads folders, or the folders you choose instead. It is kept in memory only.
 - **Window thumbnails.** Kept in memory only.
 - **Keystrokes.** The keys you press are shown on screen and never saved. Anyone who sees your screen or recording can read them. Dashflow pauses while macOS protects a password field, but some apps don't use this protection. Keystrokes is off until you turn it on.
+- **Trackpad Controls.** Dashflow reads where your fingers touch the trackpad to recognize a slide or a double-tap. Nothing of it is saved. This is on by default, and you can turn it off in the settings.
 - **License.** Your License Key and Activation are in the macOS Keychain on this Mac.
 
 The history is kept for one month unless you choose another period, from one day to one year. Pinned clips don't expire. Of the others, Dashflow keeps the newest 2,000 at most. In Dashflow Free, clips older than 24 hours are hidden, but stay on your Mac until they expire. Old clips are only removed while the Clipboard module is on.
@@ -54,7 +55,7 @@ By default, Dashflow skips copies that an app marks as confidential or temporary
 
 ## Permissions
 
-- **Accessibility** lets Dashflow switch windows, paste for you and show keystrokes. Newer versions of macOS list this permission as "System & App Protection Override".
+- **Accessibility** lets Dashflow switch windows, paste for you, show keystrokes and use the trackpad buttons. Newer versions of macOS list this permission as "System & App Protection Override".
 - **Screen Recording** is optional and only used for window thumbnails.
 - **Full Disk Access** is optional and lets file search read protected folders.
 - **Automation** lets Dashflow control Finder and System Events for actions such as restart, log out or emptying the Trash. macOS asks you first.
@@ -97,7 +98,7 @@ We delete any proof as soon as we have decided, and keep only the date and the c
 
 This website sets no cookies and uses no analytics. Fonts, images and videos come from the website itself.
 
-Vercel Inc., USA, delivers the pages for us. To do that, it processes your IP address, the time, the page you asked for and your browser's details. The legal basis is our legitimate interest in a working and secure website (Article 6(1)(f) GDPR). Logs are deleted after [LOG RETENTION PERIOD].
+Vercel Inc., USA, delivers the pages for us. To do that, it processes your IP address, the time, the page you asked for and your browser's details. The legal basis is our legitimate interest in a working and secure website (Article 6(1)(f) GDPR). We can see technical logs in Vercel for up to one day. How long Vercel itself keeps data is up to its [privacy notice](https://vercel.com/legal/privacy-notice), which names no fixed period.
 
 Links to GitHub, Polar and other websites take you to services with their own privacy policies.
 

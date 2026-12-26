@@ -7,6 +7,7 @@ export type Area =
   | "Clipboard"
   | "Sync"
   | "Settings"
+  | "Trackpad"
   | "App";
 
 export interface Day {
@@ -32,6 +33,42 @@ export const kinds: Record<Kind, string> = {
 export const kindOrder: Kind[] = ["new", "better", "fixed"];
 
 export const days: Day[] = [
+  {
+    changes: [
+      [
+        "new",
+        "Trackpad",
+        "Slide one finger along the right edge of the trackpad for volume, along the left edge for brightness.",
+      ],
+      [
+        "new",
+        "Trackpad",
+        "Four buttons along the top of the trackpad, with Pro. Double-tap one to copy, paste, take a screenshot or whatever you choose.",
+      ],
+      [
+        "new",
+        "Switcher",
+        "Press S while you hold the shortcut to search your windows.",
+      ],
+      [
+        "better",
+        "Settings",
+        "Record a shortcut right in its button, without a pop-up.",
+      ],
+      [
+        "better",
+        "Clipboard",
+        "The starter boards are called Links, Notes, Replies and Code. Boards you already have keep their names.",
+      ],
+      [
+        "fixed",
+        "Switcher",
+        "Sheets and other windows attached to a window no longer appear as windows of their own.",
+      ],
+    ],
+    date: "2026-12-26",
+    title: "Your trackpad joins in",
+  },
   {
     changes: [
       [

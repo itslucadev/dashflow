@@ -31,7 +31,7 @@ const plans = [
     name: "Pro",
     note: `14 days free, then ${price.yearly} a year. It renews every year until you cancel, online at any time. You need a payment method to start. 30-day refund on your first payment.`,
     per: "a year",
-    points: ["Everything in Free", "Clipboard history for up to a year", "Your own boards", "Search inside images and PDFs", "iCloud sync between your Macs", "Keystrokes on screen", "Up to three Macs"],
+    points: ["Everything in Free", "Clipboard history for up to a year", "Your own boards", "Search inside images and PDFs", "iCloud sync between your Macs", "Keystrokes on screen", "Four buttons on your trackpad", "Up to three Macs"],
     test: checkout.test,
   },
   {
@@ -86,7 +86,7 @@ const plans = [
       }
     </ul>
     <div class="ship">
-      <p>Prices are in US dollars. They include VAT, except in the USA, Canada and India, where the checkout adds tax. Polar, our reseller, sells the License Keys. You can pay with <mark>[PAYMENT METHODS]</mark>. {!page && <a href="/pricing">Compare all plans</a>}</p>
+      <p>Prices are in US dollars. They include VAT, except in the USA, Canada and India, where the checkout adds tax. Polar, our reseller, sells the License Keys. You can pay by credit or debit card, and the checkout shows what else works in your country. {!page && <a href="/pricing">Compare all plans</a>}</p>
       <p>You need a Mac with Apple silicon and macOS 26 or later. The <a href="/terms">terms</a> apply. You can <a href="/cancel">cancel</a> or <a href="/withdraw">withdraw</a> without signing in.</p>
       <p>Rather build it yourself? The full code is on GitHub under open-source licenses, with everything unlocked. <a href={site.github}>Open on GitHub</a></p>
     </div>

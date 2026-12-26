@@ -5,7 +5,7 @@ description: The terms for the Official Build of Dashflow, License Keys, the Tri
 lead: The source code is free under its open-source licenses. These terms cover the ready-to-run app, the License Key and this website.
 ---
 
-Last updated: 25 December 2026. Dashflow isn't released yet, and nothing is on sale so far.
+Last updated: 27 December 2026. Dashflow isn't released yet, and nothing is on sale so far.
 
 ## Who you are dealing with
 
@@ -39,7 +39,7 @@ This does not reduce your legal rights if what you paid for doesn't work.
 
 **Dashflow Free** is the Official Build without a valid License Key. It has no time limit.
 
-A License Key adds the **Pro Features**: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync and Keystrokes. There are two ways to get one:
+A License Key adds the **Pro Features**: clipboard history older than 24 hours, Custom Pinboards, search inside images and PDFs, iCloud sync, Keystrokes, and everything in Trackpad Controls beyond sliding for volume and brightness. There are two ways to get one:
 
 - **Dashflow Pro** is a yearly subscription. It unlocks the Pro Features while it runs.
 - **Dashflow Pro Lifetime** is a one-time purchase. "Lifetime" means the lifetime of Dashflow: your key has no end date and unlocks the Pro Features in every version of Dashflow we release. It isn't a promise that we will release new versions forever.
@@ -50,7 +50,7 @@ Dashflow needs a Mac with Apple silicon and macOS 26 or later. iCloud sync also 
 
 Polar Software, Inc. is our reseller and the merchant of record. You buy from Polar, and Polar charges you, collects taxes and sends the invoice. The [Polar buyer terms](https://polar.sh/legal/checkout-buyer-terms) apply to that purchase. We provide the app, the License Key and support for them under these terms.
 
-Prices on our website are in US dollars. They include VAT, except in the USA, Canada and India, where the checkout adds tax. The checkout shows the full price before you order. You can pay with [PAYMENT METHODS].
+Prices on our website are in US dollars. They include VAT, except in the USA, Canada and India, where the checkout adds tax. The checkout shows the full price before you order. You can pay by credit or debit card. Depending on your country, your device and what you buy, the checkout offers more ways to pay.
 
 ## Trial
 
