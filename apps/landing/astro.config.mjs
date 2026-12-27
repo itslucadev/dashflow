@@ -8,9 +8,9 @@ import { site } from "./src/site";
 
 const { contact, seller, url } = site;
 
-if (url && !(seller.city && seller.phone && seller.street)) {
+if (url && !(seller.city && seller.street)) {
   throw new Error(
-    "src/site.ts: search engines may only list the site once `seller` has no gaps"
+    "src/site.ts: search engines may only list the site once SELLER_STREET and SELLER_CITY are set"
   );
 }
 

@@ -1,11 +1,10 @@
 /** Who sells Dashflow, as the law wants it on the legal notice, the privacy policy and the terms. */
 interface Seller {
   name: string;
-  /** Null while Luca has not given it: the pages then show a visible gap. */
-  street: string | null;
+  /** Undefined outside Vercel: the pages then show a visible gap. */
+  street: string | undefined;
   /** Postcode and city. */
-  city: string | null;
-  phone: string | null;
+  city: string | undefined;
   /** The company that runs the mailbox behind `contact`, such as "Fastmail Pty Ltd, Australia". */
   mailProvider: string;
   /** The numbers only if there are any; without them there is no line. */
@@ -39,14 +38,16 @@ export const site = {
   name: "Dashflow",
   /** Polar's hosted customer portal. At the first release: the live organization's URL, and test: false. */
   portal: { test: true, url: "https://sandbox.polar.sh/dashflow-inc/portal" },
-  /** Public on three pages. The build refuses `url` while something is null. */
-  // SAFETY: only widens to the optional numbers and to what is still missing.
+  /**
+   * Public on three pages. The home address comes from the environment (Vercel's project settings): this repository is public, its history
+   * keeps everything, and a copy of the site must not name Luca's address. The build refuses `url` without it.
+   */
+  // SAFETY: only widens to the optional numbers.
   seller: {
-    city: null,
+    city: process.env.SELLER_CITY,
     mailProvider: "Hostinger",
     name: "Luca Becker",
-    phone: null,
-    street: null,
+    street: process.env.SELLER_STREET,
   } as Seller,
   /** In US dollars. Pro and Lifetime: decided in docs/adr/0002. `team`, per person and year: a PROPOSAL (docs/adr/0004) for Luca to confirm. */
   price: { lifetime: "$34.99", team: "$12.99", yearly: "$14.99" },
