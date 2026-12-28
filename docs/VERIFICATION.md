@@ -258,7 +258,7 @@ Expected: the CloudKit container and key-value store entitlements, and `Contents
 
 **5. Also by a person.** The real Keychain: `sh tools/keychain-check.sh`. A real sleep of more than 24 hours with a key active: Dashflow checks the key after the wake. VoiceOver and light and dark on the License tab.
 
-**6. Live Polar, by Lucas.** The build with `DASHFLOW_LICENSE_CHECK=1` and without test overrides fails until the live `POLAR` constant in `data/src/license.rs` has the organization ID, the benefit IDs of Dashflow Pro and Dashflow Pro Lifetime, their two checkout links and the customer portal link. Set up the live organization like the sandbox (`docs/POLAR.md`): prices in USD, 14-day Trial with "Prevent trial abuse", three Activations that customers may remove, no expiry, no grace period after revocation. Then buy each plan once for real, activate, and refund.
+**6. Live Polar, by Lucas.** The build with `DASHFLOW_LICENSE_CHECK=1` and without test overrides uses the live organization (`docs/POLAR.md`). Once Polar has approved it, buy each plan once for real, activate, and refund.
 
 ## Trackpad Controls
 

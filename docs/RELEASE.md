@@ -4,12 +4,12 @@ What a release needs beyond the license check ("Release check: licensing" in `do
 
 ## Once
 
-1. A "Developer ID Application" certificate and `xcrun notarytool store-credentials exact-notary`. Without them macOS refuses the app on other Macs.
+1. A "Developer ID Application" certificate and `xcrun notarytool store-credentials exact-notary`. Without them macOS refuses the app on other Macs. Both are on the Mac mini since 2026-12-28 (team K3386R8W3F, certificate valid until 27 January 2028).
 2. The update key: Sparkle's `generate_keys` (in `apps/native/target/*/swift-packages/*/build/*/artifacts/sparkle/Sparkle/bin/` after a build). It keeps the private key in the login Keychain and prints the public one. Back the private key up (`generate_keys -x <file>`, into the password manager, never into the repository): without it no installed copy can be updated.
 3. In `apps/native/app.json`, under `host.macos`, with the address the feed will have for good:
 
    ```json
-   "infoPlist": { "SUFeedURL": "https://<domain>/appcast.xml", "SUPublicEDKey": "<public key>", "SUEnableAutomaticChecks": true }
+   "infoPlist": { "SUFeedURL": "https://getdashflow.app/appcast.xml", "SUPublicEDKey": "<public key>", "SUEnableAutomaticChecks": true }
    ```
 
    Until both are there, updates stay off and a production build with `DASHFLOW_LICENSE_CHECK=1` refuses to compile.
@@ -22,7 +22,7 @@ What a release needs beyond the license check ("Release check: licensing" in `do
 
 ## The website
 
-`apps/landing` runs on Vercel at https://getdashflow.vercel.app, project `dashflow` (Root Directory `apps/landing`, settings in its `vercel.json`): every merge into `main` goes live, every pull request gets a preview. Before the release, set `url`, `downloadUrl` and the live checkout links in `src/site.ts`; the build refuses `url` without the seller's address. That address is only in the Vercel project's environment (`SELLER_STREET`, `SELLER_CITY`), never in this public repository. Then have a lawyer check the notes marked PROPOSAL.
+`apps/landing` runs on Vercel at https://getdashflow.app (DNS at Hostinger; https://getdashflow.vercel.app still works), project `dashflow` (Root Directory `apps/landing`, settings in its `vercel.json`): every merge into `main` goes live, every pull request gets a preview. Before the release, set `url`, `downloadUrl` and the live checkout links in `src/site.ts`; the build refuses `url` without the seller's address. That address is only in the Vercel project's environment (`SELLER_STREET`, `SELLER_CITY`), never in this public repository. Then have a lawyer check the notes marked PROPOSAL.
 
 ## Trying an update
 
