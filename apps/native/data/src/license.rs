@@ -29,17 +29,16 @@ pub struct Polar {
     portal: &'static str,
 }
 
-/// Live. Links and IDs stay empty until Lucas has created the live products; the check below then lets
-/// an Official Build compile.
+/// Live. An Official Build does not compile while one of them is empty.
 #[cfg(not(test_overrides))]
 pub const POLAR: Polar = Polar {
     api: "https://api.polar.sh",
-    organization: "",
-    pro_benefit: "",
-    lifetime_benefit: "",
-    pro_checkout: "",
-    lifetime_checkout: "",
-    portal: "",
+    organization: "2f858e2b-20df-4ba8-aea2-b48eb40f8cbd",
+    pro_benefit: "26c5f1f6-7ad0-48b7-b914-fdb058163a66",
+    lifetime_benefit: "30c874d2-f764-4dbe-9a3f-32b9912e0948",
+    pro_checkout: "https://buy.polar.sh/polar_cl_fv8NW2Jb6s1aiQLnt3WyasiZt7LmTYAVW7anw073uaB",
+    lifetime_checkout: "https://buy.polar.sh/polar_cl_2k02tHPOzVjcSUqs4BLVchNddUjD0aAZJdBxQ34XgqH",
+    portal: "https://polar.sh/dashflow/portal",
 };
 
 #[cfg(not(test_overrides))]

@@ -1,6 +1,27 @@
-# Polar sandbox
+# Polar
 
-Set up on 2026-12-22 for DASH-2. None of these values are secrets. Access tokens never go into the repository or a ticket. The live setup does not exist yet; Lucas creates or approves it; its IDs and links then go into the live `POLAR` constant in `apps/native/data/src/license.rs`, and an Official Build does not compile before that.
+## Live
+
+Set up on 2026-12-28 at Luca's request. None of these values are secrets. Payments stay off until Polar has approved the organization (Finance > Account: ID, payout account, review), which only Luca can do.
+
+|                 | Value                                  |
+| --------------- | -------------------------------------- |
+| API             | `https://api.polar.sh`                 |
+| Organization ID | `2f858e2b-20df-4ba8-aea2-b48eb40f8cbd` |
+| Customer portal | `https://polar.sh/dashflow/portal`     |
+
+|               | Dashflow Pro                                                                | Dashflow Pro Lifetime                                                       |
+| ------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Price         | $14.99 per year, 14-day Trial                                               | $34.99 once                                                                 |
+| Product ID    | `88794458-acef-42bc-8dd4-b6d466247eaf`                                      | `78a8e6e9-1f69-4a26-968b-a30472f41caa`                                      |
+| Benefit ID    | `26c5f1f6-7ad0-48b7-b914-fdb058163a66`                                      | `30c874d2-f764-4dbe-9a3f-32b9912e0948`                                      |
+| Checkout link | `https://buy.polar.sh/polar_cl_fv8NW2Jb6s1aiQLnt3WyasiZt7LmTYAVW7anw073uaB` | `https://buy.polar.sh/polar_cl_2k02tHPOzVjcSUqs4BLVchNddUjD0aAZJdBxQ34XgqH` |
+
+The app has them in `POLAR` (`apps/native/data/src/license.rs`). The website keeps the sandbox links until there is a download, so that nobody pays for an app they cannot get yet.
+
+## Sandbox
+
+Set up on 2026-12-22 for DASH-2. None of these values are secrets. Access tokens never go into the repository or a ticket.
 
 |                 | Value                                                           |
 | --------------- | --------------------------------------------------------------- |
