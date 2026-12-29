@@ -42,7 +42,7 @@ For an interactive native inspection or screenshot:
 ```sh
 cd apps/native
 EXACT_FEEDBACK=0 bun exact.mjs agent macos --chrome platform \
-  'tap tray' 'tap tray-open' 'clock data' 'type search Finder' 'clock data' \
+  'tap @1' 'clock data' 'type search Finder' 'clock data' \
   'screenshot .exact/artifacts/launcher.png window'
 ```
 

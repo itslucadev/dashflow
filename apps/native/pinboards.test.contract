@@ -1,3 +1,5 @@
+// `tap "@1"` presses the launcher's global shortcut and `tap "@2"` the clipboard's: Exact numbers them in the
+// order the app registers them.
 // Custom Pinboards in Dashflow Free, against the build with the license check on (scripts/e2e.sh).
 // fixtures/pinboards.dashflow is a backup of a Mac with Dashflow Pro: see tools/make-pinboards-fixture.py.
 
@@ -23,8 +25,7 @@ test "Pinboards: in Dashflow Free an imported Custom Pinboard is kept and read-o
   clock data
   expect state backupOk == true
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect state boards.5.name == "Invoices"
   expect tree missing "boards-pro"
@@ -102,8 +103,7 @@ test "Pinboards: Default Pinboards work in full in Dashflow Free, can be deleted
   expect state clips.entries.0.text == "DASHFLOW-E2E-BOARDS-NOTE"
   type "settings-search" ""
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "board-links" contextmenu
   clock settle
@@ -120,8 +120,7 @@ test "Pinboards: Default Pinboards work in full in Dashflow Free, can be deleted
   clock data
   type "clipboard-history" key "Escape"
   reload
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect state boards.1.name == "Reading"
   expect state boards.1.color == "red"
@@ -186,8 +185,7 @@ test "Pinboards: a backup brings a deleted Default Pinboard back as one with its
   expect state clips.entries.0.text == "DASHFLOW-E2E-BOARDS-READING"
   type "settings-search" ""
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "clip-1" contextmenu
   clock settle
@@ -214,8 +212,7 @@ test "Pinboards: a backup brings a deleted Default Pinboard back as one with its
   clock data
   expect state backupOk == true
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "board-links" contextmenu
   clock settle
@@ -237,8 +234,7 @@ test "Pinboards: a backup brings a deleted Default Pinboard back as one with its
   clock data
   expect state backupOk == true
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect state boards.1.id == "links"
   expect state boards.1.name == "Reading List"
@@ -275,8 +271,7 @@ test "Pinboards: a Raycast import in Dashflow Free keeps its pins on a Custom Pi
   clock data
   expect state raycastOk == true
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect state boards.5.name == "Pinned"
   type "clipboard-history" key "Shift+Tab"
@@ -308,8 +303,7 @@ test "Pinboards: the service refuses every change to a Custom Pinboard once Pro 
   clock data
   expect state backupOk == true
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree has "clip-1"
   expect tree has "clip-2"
@@ -330,8 +324,7 @@ test "Pinboards: the service refuses every change to a Custom Pinboard once Pro 
   clock data
   expect state boards.5.name == "Bills"
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
   tap "board-board-1700000000000000000" contextmenu
@@ -344,8 +337,7 @@ test "Pinboards: the service refuses every change to a Custom Pinboard once Pro 
   expect state boards.5.color == "pink"
   request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "board-board-1700000000000000000" contextmenu
   clock settle
@@ -364,8 +356,7 @@ test "Pinboards: the service refuses every change to a Custom Pinboard once Pro 
   expect text "board-error" == "Custom Pinboards need Dashflow Pro."
   request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "board-board-1700000000000000000"
   clock data
@@ -380,8 +371,7 @@ test "Pinboards: the service refuses every change to a Custom Pinboard once Pro 
   expect tree has "clip-1"
   request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "board-clipboard"
   clock data
@@ -408,8 +398,7 @@ test "Pinboards: the service refuses every change to a Custom Pinboard once Pro 
   expect state boards.5.name == "Bills"
   request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "add-pinboard"
   clock settle

@@ -154,11 +154,12 @@ sh scripts/e2e.sh official
 | Setting                                                                                                              | Read                                                             | Release build                           |
 | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------- |
 | `DASHFLOW_LICENSE_CHECK=1`: the license check, off by default                                                        | at compile time                                                  | needs the live IDs and links, see below |
-| `DASHFLOW_TEST_OVERRIDES=1`: compiles the Polar sandbox and the four overrides below instead of live, off by default | at compile time                                                  | refuses to build                        |
+| `DASHFLOW_TEST_OVERRIDES=1`: compiles the Polar sandbox and the five overrides below instead of live, off by default | at compile time                                                  | refuses to build                        |
 | `DASHFLOW_POLAR_URL`: another Polar server than the sandbox, such as the stand-in                                    | at compile time, because Exact fixes network grants in the build | does not exist                          |
 | `DASHFLOW_TEST_CLOCK`: a file with the milliseconds the clock runs ahead                                             | on every read of `clock::now_ms`                                 | does not exist                          |
 | `DASHFLOW_TEST_BROWSER`: a file that gets each opened Polar link, one per line, instead of the browser               | on every click                                                   | does not exist                          |
 | `DASHFLOW_TEST_ICLOUD`: a JSON file in place of iCloud's key-value store, which holds the synced settings            | on every read and write of a synced setting                      | does not exist                          |
+| `DASHFLOW_TEST_LID`: a JSON file in place of this Mac's lid, battery and heat, while it exists                       | each time Keep Awake looks, every 5 seconds                      | does not exist                          |
 
 The live and sandbox configurations are the two `POLAR` constants in `data/src/license.rs`. With the license check on and without test overrides, the build fails until the live organization ID, benefit IDs, checkout and portal links are filled in there.
 
@@ -283,3 +284,27 @@ Pending, by a person on a MacBook (then again with a Magic Trackpad). Nothing be
 | Switch the feature off and on quickly, ten times, with a finger on the trackpad | no crash; slides work afterwards                                                                                                                             |
 | Paused app active, then another                                                 | off, then on                                                                                                                                                 |
 | Quit Dashflow during a slide                                                    | the pointer moves normally                                                                                                                                   |
+
+## Keep Awake
+
+`awake.test.contract` (both suites' script, self-built) covers the switch, the end of the time, the hidden menu bar item, and the lid setting against a pretended lid, battery and heat (`/control/lid`). What macOS holds is checked with the real menu and pointer, from `apps/native`:
+
+```sh
+DASHFLOW_TEST_OVERRIDES=1 EXACT_FEEDBACK=0 bun exact.mjs mac
+bun tools/review-awake.mjs            # about a minute; --record also saves a video
+```
+
+Expected: every line says `ok`. It compares the menu, reads each duration back from `pmset -g assertions`, and finds neither an assertion nor a guard after switching off, the end of the time, quitting and `SIGKILL`. Results: `captures/parity/2026-12-29-keep-awake/`.
+
+Pending, by a person on a MacBook. A Mac without a lid cannot show any of it:
+
+| Do                                                                                                   | Expected                                             |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Open the menu                                                                                        | "Stay Awake with Lid Closed" is there                |
+| Both on, on battery, no display connected: run `while true; do date; sleep 5; done`, close for 2 min | the times go on without a gap                        |
+| Open the lid                                                                                         | note whether macOS asks for the password             |
+| Keep Awake on, the lid setting off: the same                                                         | a gap: the Mac slept                                 |
+| Both on for 15 minutes, close for 20                                                                 | the times stop after 15 minutes                      |
+| Both on, `kill -9` Dashflow, close                                                                   | a gap: the Mac slept                                 |
+| Both on, connect and disconnect a display, close                                                     | the times go on                                      |
+| Both on, battery at 21%, closed until below 20%                                                      | the Mac sleeps, and stays asleep until the lid opens |

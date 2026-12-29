@@ -1,6 +1,8 @@
 //! Rust data and native-service boundary for the Contract interface.
 
 #[cfg(target_os = "macos")]
+mod awake;
+#[cfg(target_os = "macos")]
 mod backup;
 mod catalog;
 #[cfg(target_os = "macos")]
@@ -253,6 +255,21 @@ impl DataSource for Dashflow {
         }
         #[cfg(target_os = "macos")]
         match source {
+            "keepAwakeStatus" => {
+                store.observe_topic(awake::TOPIC);
+                let lid = matches!(args.first(), Some(Value::Bool(true)));
+                return Ok(Answer::Now(awake::status(&self.announce, lid)));
+            }
+            "startKeepAwake" => {
+                let Some(Value::Number(minutes)) = args.first() else {
+                    return Err(DataError::BadArguments("Expected minutes.".into()));
+                };
+                return Ok(Answer::Now(reply(awake::start(*minutes))));
+            }
+            "stopKeepAwake" => {
+                awake::stop();
+                return Ok(Answer::Now(reply(Ok(()))));
+            }
             "switcherSession" => return switcher::session::status(args).map(Answer::Now),
             "switcherSetup" => {
                 switcher::tracking::start();

@@ -1,6 +1,7 @@
+// `tap "@1"` presses the launcher's global shortcut and `tap "@2"` the clipboard's: Exact numbers them in the
+// order the app registers them.
 test "find and open a real installed app, recover from empty search, then dismiss"
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   type "search" "Finder"
   clock data
@@ -24,16 +25,14 @@ test "find and open a real installed app, recover from empty search, then dismis
   type "search" key "Enter"
   clock data
   expect state activated.ok == true
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   type "search" key "Escape"
   clock data
   expect state restored.ok == true
 
 test "module preferences survive a restart and can be enabled again"
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   type "search" "Finder"
   clock data
@@ -47,8 +46,7 @@ test "module preferences survive a restart and can be enabled again"
   type "tinycast-settings" key "Escape"
   reload
   expect state switcherEnabled == false
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   type "search" "Finder"
   clock data
@@ -63,8 +61,7 @@ test "module preferences survive a restart and can be enabled again"
   type "tinycast-settings" key "Escape"
 
 test "Sync & Backup: a Raycast export imports, a backup restores what it saved, the settings file is written"
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   type "search" "Finder"
   clock data
@@ -139,8 +136,7 @@ test "Sync & Backup: a Raycast export imports, a backup restores what it saved, 
   type "tinycast-settings" key "Escape"
 
 test "Compact Shortcuts: pick, order and remove; a feature turned off leaves the bar but stays listed"
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   expect tree has "shortcut-clipboard"
   expect tree has "shortcut-characters"
@@ -186,8 +182,7 @@ test "Compact Shortcuts: pick, order and remove; a feature turned off leaves the
   reload
   expect state compactShortcuts.1 == "characters"
   expect state compactShortcuts.3 == "system-actions"
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   expect tree has "shortcut-clipboard"
   expect tree missing "shortcut-characters"
@@ -209,8 +204,7 @@ test "Compact Shortcuts: pick, order and remove; a feature turned off leaves the
   type "tinycast-settings" key "Escape"
 
 test "a shortcut is recorded in its button, cancelled and removed"
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   type "search" "Finder"
   clock data
@@ -237,8 +231,7 @@ test "a shortcut is recorded in its button, cancelled and removed"
   expect state recordingShortcut == ""
 
 test "Trackpad Controls: every edge and button is changed where it lies on the trackpad"
-  tap "tray"
-  tap "tray-open"
+  tap "@1"
   clock data
   type "search" "Finder"
   clock data

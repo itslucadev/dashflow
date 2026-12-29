@@ -1,0 +1,84 @@
+// Runs in scripts/e2e.sh. The menu's submenu is macOS's own, which a test drive cannot open: the durations, the
+// power assertions and the lid's guard are checked by tools/review-awake.mjs.
+
+test "Keep Awake: on and off from the menu bar, and off by itself when its time is up"
+  request POST "http://127.0.0.1:47321/control/reset"
+  clock data
+  expect state keepAwake.on == false
+  tap "tray"
+  tap "tray-awake"
+  clock data
+  expect state keepAwake.on == true
+  tap "tray"
+  tap "tray-awake"
+  clock data
+  expect state keepAwake.on == false
+  tap "tray"
+  tap "tray-awake"
+  clock data
+  request POST "http://127.0.0.1:47321/control/clock" {"minutes": 58}
+  clock +6000 real
+  clock data
+  expect state keepAwake.on == true
+  request POST "http://127.0.0.1:47321/control/clock" {"minutes": 61}
+  clock until state keepAwake.on == false within 8000
+  request POST "http://127.0.0.1:47321/control/reset"
+
+test "Keep Awake: ends when the menu bar item is hidden"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  tap "tray-awake"
+  clock data
+  expect state keepAwake.on == true
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  tap "show-menu-bar"
+  clock +10
+  clock data
+  expect state keepAwake.on == false
+  tap "show-menu-bar"
+  clock data
+  expect state keepAwake.on == false
+
+test "Keep Awake: the lid setting gives way to a low battery and to heat until the lid opens, and survives a restart that turns Keep Awake off"
+  request POST "http://127.0.0.1:47321/control/lid" {"battery": 80}
+  reload
+  clock data
+  expect state keepAwake.lid == true
+  tap "tray"
+  tap "tray-awake-lid"
+  tap "tray"
+  tap "tray-awake"
+  clock data
+  expect state keepAwake.on == true
+  expect state keepAwake.paused == ""
+  request POST "http://127.0.0.1:47321/control/lid" {"battery": 80, "closed": true}
+  clock +6000 real
+  clock data
+  expect state keepAwake.paused == ""
+  request POST "http://127.0.0.1:47321/control/lid" {"battery": 19, "closed": true}
+  clock until state keepAwake.paused == "Paused: battery below 20%" within 8000
+  request POST "http://127.0.0.1:47321/control/lid" {"battery": 19}
+  clock +6000 real
+  clock data
+  expect state keepAwake.paused == "Paused: battery below 20%"
+  request POST "http://127.0.0.1:47321/control/lid" {}
+  clock until state keepAwake.paused == "" within 8000
+  request POST "http://127.0.0.1:47321/control/lid" {"hot": true}
+  clock until state keepAwake.paused == "Paused: this Mac is too warm" within 8000
+  expect state keepAwake.on == true
+  reload
+  clock data
+  expect state keepAwakeLid == true
+  expect state keepAwake.on == false
+
+test "Keep Awake: a Mac without a lid has no setting for it"
+  request POST "http://127.0.0.1:47321/control/lid" {"lid": false}
+  reload
+  clock data
+  expect state keepAwake.lid == false
+  tap "tray"
+  expect tree missing "tray-awake-lid"
+  request POST "http://127.0.0.1:47321/control/reset"

@@ -1,3 +1,5 @@
+// `tap "@1"` presses the launcher's global shortcut and `tap "@2"` the clipboard's: Exact numbers them in the
+// order the app registers them.
 // Runs against a build without the license check (scripts/e2e.sh): a Self-Built Version.
 
 test "License: a Self-Built Version has everything unlocked and never asks Polar"
@@ -27,7 +29,6 @@ test "License: a Self-Built Version has everything unlocked and never asks Polar
 
 test "Updates: a Self-Built Version offers none"
   tap "tray"
-  expect tree missing "tray-updates"
   tap "tray-settings"
   clock data
   clock +350 real
@@ -51,8 +52,7 @@ test "History limit: a Self-Built Version shows clips of any age"
   type "settings-search" ""
   type "tinycast-settings" key "Escape"
   request POST "http://127.0.0.1:47321/control/clock" {"days": 29}
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree has "clip-1"
   expect tree missing "history-pro"

@@ -10,7 +10,8 @@ import {
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { open } from "../../../../exact/scripts/agent-session.mjs";
+import { open } from "../.exact/checkout/scripts/agent-session.mjs";
+import { openTool } from "./open-tool.mjs";
 import { padApp, padBinary, padPattern, tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
@@ -56,7 +57,6 @@ await wait(400);
 
 const options = {
   app: native,
-  bind: ["global-shortcuts"],
   chrome: "platform",
   env: { EXACT_AGENT_ACTIVATE: "1" },
   host: "macos",
@@ -77,11 +77,7 @@ const settle = async () => {
   await s.clock("data");
 };
 
-const tray = async (id) => {
-  await s.tap("tray");
-  await s.tap(id);
-  await settle();
-};
+const tool = (id) => openTool(s, settle, id, "Emoji & Symbols");
 
 const category = async (id) => {
   await s.tap("character-category");
@@ -92,7 +88,7 @@ const category = async (id) => {
 
 try {
   await settle();
-  await tray("tray-characters");
+  await tool("characters");
   const initial = await state();
   writeFileSync(
     path.join(dir, "initial-state.json"),
@@ -202,7 +198,7 @@ try {
   checks.push(
     "Cmd+. pins; Cmd+Enter copies the selected glyph and closes the picker as Tinycast does"
   );
-  await tray("tray-characters");
+  await tool("characters");
   await category("pinned");
   snap = await state();
   assert.equal(snap.resources.characters.entries[0].id, "😀");
@@ -250,7 +246,7 @@ try {
   );
   execFileSync("/usr/bin/open", ["-a", padApp]);
   await wait(200);
-  await tray("tray-characters");
+  await tool("characters");
   await s.type("tool-search", "waving hand");
   await settle();
   snap = await state();
@@ -290,7 +286,7 @@ try {
   await s.close();
   s = await open(options);
   await settle();
-  await tray("tray-characters");
+  await tool("characters");
   await category("pinned");
   snap = await state();
   assert.equal(snap.resources.characters.entries[0].id, "😀");

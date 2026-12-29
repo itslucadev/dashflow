@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { open } from "../../../../exact/scripts/agent-session.mjs";
+import { open } from "../.exact/checkout/scripts/agent-session.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
 

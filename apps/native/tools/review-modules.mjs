@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 
-import { open } from "../../../../exact/scripts/agent-session.mjs";
+import { open } from "../.exact/checkout/scripts/agent-session.mjs";
+import { openLauncher, openTool } from "./open-tool.mjs";
 import { tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
@@ -31,7 +32,6 @@ writeFileSync(path.join(fixture, "project", ".hidden-fixture"), "hidden");
 
 const options = {
   app: native,
-  bind: ["global-shortcuts"],
   chrome: "platform",
   env: { EXACT_AGENT_ACTIVATE: "1" },
   host: "macos",
@@ -66,6 +66,15 @@ const tray = async (id) => {
   await s.tap(id);
   await settle();
 };
+
+const TOOLS = {
+  characters: "Emoji & Symbols",
+  notes: "Notes",
+  "system-actions": "System Actions",
+  "system-settings": "System Settings",
+};
+
+const tool = (id) => openTool(s, settle, id, TOOLS[id]);
 
 const state = () => s.state();
 
@@ -141,7 +150,7 @@ try {
   checks.push(
     "Selected real file reveals in Finder; real hardware typing reaches File Search without a click"
   );
-  await tray("tray-notes");
+  await tool("notes");
   await s.tap("new-note");
   await settle();
   snap = await state();
@@ -169,7 +178,7 @@ try {
   await s.close();
   s = await open(options);
   await settle();
-  await tray("tray-notes");
+  await tool("notes");
   await s.type("tool-search", "ünicode");
   await settle();
   snap = await state();
@@ -191,7 +200,7 @@ try {
   checks.push(
     "Confirmed deletion moves only the created Markdown note to macOS Trash"
   );
-  await tray("tray-characters");
+  await tool("characters");
   await s.type("tool-search", "grinning face");
   await settle();
   snap = await state();
@@ -212,7 +221,7 @@ try {
   checks.push(
     "Full character catalog searches, pins and copies the selected Unicode character"
   );
-  await tray("tray-characters");
+  await tool("characters");
   await chooseCategory("sp");
   await settle();
   snap = await state();
@@ -229,7 +238,7 @@ try {
   snap = await state();
   assert.ok(snap.resources.characters.count > 100);
   await s.screenshot(path.join(dir, "symbols.png"), true);
-  await tray("tray-system-settings");
+  await tool("system-settings");
   await s.type("tool-search", "Accessibility");
   await settle();
   snap = await state();
@@ -256,7 +265,7 @@ try {
   checks.push(
     "System Settings catalog comes from installed macOS extensions and opens its actual Accessibility pane"
   );
-  await tray("tray-open");
+  await openLauncher(s, settle);
   await s.type("search", "Shut Down");
   await settle();
   snap = await state();
@@ -268,7 +277,7 @@ try {
   checks.push(
     "System actions are also discoverable from the main launcher and still require confirmation"
   );
-  await tray("tray-system-actions");
+  await tool("system-actions");
   await s.type("tool-search", "Shut Down");
   await settle();
   await s.tap("tool-open");
@@ -283,7 +292,9 @@ try {
   checks.push(
     "Disruptive system action opens native confirmation; cancellation keeps the app running without executing it"
   );
-  await tray("tray-permissions");
+  await tray("tray-settings");
+  await s.tap("settings-Permissions");
+  await settle();
   await s.screenshot(path.join(dir, "permissions.png"), true);
   snap = await state();
   const permissions = snap.resources.permissionState;

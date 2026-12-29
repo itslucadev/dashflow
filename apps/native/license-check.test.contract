@@ -1,3 +1,5 @@
+// `tap "@1"` presses the launcher's global shortcut and `tap "@2"` the clipboard's: Exact numbers them in the
+// order the app registers them.
 // Runs against an Official Build beside the Polar stand-in (scripts/e2e.sh): how the license changes over
 // time. The stand-in's clock moves the dates Dashflow reads, `clock +N` its timers.
 
@@ -66,8 +68,7 @@ test "License: a check that hangs delays neither the start nor an overlay"
   request POST "http://127.0.0.1:47321/control/answer" {"to": "validate", "with": "success", "hold": true}
   reload
   clock +350 real
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock +350 real
   expect tree has "clipboard-shelf"
   expect state license.unlocked == true
@@ -230,16 +231,14 @@ test "License: a rejected License Key returns to Free with one notice and can be
   clock data
   expect state license.unlocked == false
   expect tree missing "tinycast-settings"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   clock +350 real
   clock data
   expect text "license-notice-text" == "Dashflow is now Free. Polar no longer accepts your License Key. Nothing was deleted."
   type "clipboard-shelf" key "Escape"
   clock +400
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   clock +350 real
   clock data
@@ -247,8 +246,7 @@ test "License: a rejected License Key returns to Free with one notice and can be
   type "clipboard-shelf" key "Escape"
   clock +400
   reload
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   clock +350 real
   clock data
@@ -399,8 +397,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   request POST "http://127.0.0.1:47321/control/clock" {"days": 29, "hours": 23}
   clock +61000
   clock data
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   clock +350 real
   clock data
@@ -412,16 +409,14 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   clock +61000
   clock data
   expect state license.unlocked == false
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   clock +350 real
   clock data
   expect text "license-notice-text" == "Dashflow is now Free. No successful license check for 30 days. Connect to the internet and check again."
   type "clipboard-shelf" key "Escape"
   clock +400
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   clock +350 real
   clock data
@@ -429,8 +424,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   type "clipboard-shelf" key "Escape"
   clock +400
   reload
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   clock +350 real
   clock data
@@ -443,8 +437,7 @@ test "License: the end of Offline Grace gives one notice, and a rejection that f
   clock +61000
   clock data
   expect state license.rejected == true
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   clock +350 real
   clock data

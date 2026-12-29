@@ -1,0 +1,91 @@
+// Works an app's menu bar menu as a person does: with the pointer, on what Accessibility says is there.
+//   status-menu <pid> [open] [hover <title>] [click <title>] [list] [wait <seconds>] …
+// `list` prints a line for each item of the open menu and its open submenus: its check mark, a tab, its title,
+// and the frame of what is open as "frame x y width height".
+import AppKit
+import ApplicationServices
+
+func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    var found: CFTypeRef?
+    return AXUIElementCopyAttributeValue(element, name as CFString, &found) == .success ? found : nil
+}
+func children(_ element: AXUIElement) -> [AXUIElement] { value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+func text(_ element: AXUIElement, _ name: String) -> String { value(element, name) as? String ?? "" }
+func frame(_ element: AXUIElement) -> CGRect {
+    var point = CGPoint.zero, size = CGSize.zero
+    if let at = value(element, kAXPositionAttribute) { AXValueGetValue(at as! AXValue, .cgPoint, &point) }
+    if let of = value(element, kAXSizeAttribute) { AXValueGetValue(of as! AXValue, .cgSize, &size) }
+    return CGRect(origin: point, size: size)
+}
+func fail(_ why: String) -> Never {
+    FileHandle.standardError.write((why + "\n").data(using: .utf8)!)
+    exit(1)
+}
+func pause(_ seconds: Double) { usleep(useconds_t(seconds * 1_000_000)) }
+func post(_ type: CGEventType, _ point: CGPoint) {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+}
+func glide(to end: CGPoint) {
+    let start = CGEvent(source: nil)?.location ?? end
+    for step in 1...24 {
+        let t = Double(step) / 24, eased = t * t * (3 - 2 * t)
+        post(.mouseMoved, CGPoint(x: start.x + (end.x - start.x) * eased, y: start.y + (end.y - start.y) * eased))
+        pause(0.012)
+    }
+    pause(0.15)
+}
+func click(_ point: CGPoint) {
+    glide(to: point)
+    post(.leftMouseDown, point)
+    pause(0.06)
+    post(.leftMouseUp, point)
+    pause(0.35)
+}
+
+var words = Array(CommandLine.arguments.dropFirst())
+guard let pid = words.first.flatMap(Int32.init) else { fail("status-menu <pid> <steps>") }
+words.removeFirst()
+let app = AXUIElementCreateApplication(pid)
+guard let bar = value(app, "AXExtrasMenuBar"), let status = children(bar as! AXUIElement).first else { fail("no menu bar item") }
+
+/// The open menus' items, a submenu's after the item that opens it.
+func items(_ element: AXUIElement) -> [AXUIElement] {
+    children(element).flatMap { child -> [AXUIElement] in
+        text(child, kAXRoleAttribute) == kAXMenuRole ? items(child) : [child] + items(child)
+    }.filter { frame($0).width > 0 }
+}
+/// Its title without the line below it, which Accessibility appends.
+func name(_ item: AXUIElement) -> String { text(item, kAXTitleAttribute).components(separatedBy: ", ")[0] }
+func item(_ title: String) -> CGPoint {
+    for _ in 0..<20 {
+        if let found = items(status).first(where: { name($0) == title }) {
+            let box = frame(found)
+            return CGPoint(x: box.midX, y: box.midY)
+        }
+        pause(0.1)
+    }
+    fail("no menu item \(title)")
+}
+while !words.isEmpty {
+    let step = words.removeFirst()
+    func argument() -> String {
+        if words.isEmpty { fail("\(step) needs an argument") }
+        return words.removeFirst()
+    }
+    switch step {
+    case "open":
+        let box = frame(status)
+        click(CGPoint(x: box.midX, y: box.midY))
+    case "hover": glide(to: item(argument())); pause(0.4)
+    case "click": click(item(argument()))
+    case "wait": pause(Double(argument()) ?? 0)
+    case "list":
+        var open = CGRect.null
+        for found in items(status) where !name(found).isEmpty {
+            print("\(text(found, kAXMenuItemMarkCharAttribute))\t\(name(found))")
+            open = open.union(frame(found))
+        }
+        print("frame \(Int(open.minX)) \(Int(open.minY)) \(Int(open.width)) \(Int(open.height))")
+    default: fail("unknown step \(step)")
+    }
+}

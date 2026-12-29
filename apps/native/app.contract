@@ -482,6 +482,16 @@ shape TrackpadStatus
   keep: bool
   asked: number
   wants: string
+// `ends` is the time of day it stops, empty without an end; `lid` whether this Mac has one; `paused` why it
+// would sleep with the lid closed although that is set.
+shape KeepAwakeStatus
+  on: bool
+  ends: string
+  lid: bool
+  paused: string
+shape KeepAwakeDuration
+  minutes: number
+  title: string
 shape Permissions
   accessibility: bool
   screen: bool
@@ -1096,10 +1106,6 @@ component Dashflow
         expandLauncher()
     else
       send updateActed = updateAction(what)
-  // From the menu bar: the answer comes in the launcher's search field.
-  action checkForUpdates
-    send updateActed = updateAction("check")
-    openLauncher()
   action setAutomaticUpdates(checked: bool)
     send updateActed = updateAction(checked ? "automatic" : "manual")
   // The one button in Settings > About does what the pill's button does.
@@ -1293,6 +1299,31 @@ component Dashflow
     refresh trackpad
   task trackpadUpdates when mode == "settings" and settingsTab == "Trackpad Controls"
     every(1000, sampleTrackpad)
+  // Keep Awake. Whether it is on is the data module's to know and ends with the app; the duration and the
+  // lid are the person's choice and stay.
+  state keepAwakeMinutes = 60 persist
+  state keepAwakeLid = false persist
+  resource keepAwake = keepAwakeStatus(keepAwakeLid) as shape KeepAwakeStatus else empty(on=false, ends="", lid=false, paused="")
+  mutation keepAwakeStarted as shape Reply refreshes keepAwake
+  mutation keepAwakeStopped as shape Reply refreshes keepAwake
+  derive keepAwakeDurations = [KeepAwakeDuration(minutes=15, title="15 Minutes"), KeepAwakeDuration(minutes=30, title="30 Minutes"), KeepAwakeDuration(minutes=60, title="1 Hour"), KeepAwakeDuration(minutes=120, title="2 Hours"), KeepAwakeDuration(minutes=240, title="4 Hours"), KeepAwakeDuration(minutes=480, title="8 Hours"), KeepAwakeDuration(minutes=720, title="12 Hours")]
+  derive keepAwakeRefused = match keepAwakeStarted { case some(r) => r.error, case none => "" }
+  derive keepAwakeNote = keepAwake.on ? (keepAwake.ends == "" ? "Until you turn it off" : `Until ${keepAwake.ends}`) : keepAwakeRefused != "" ? keepAwakeRefused : match keepAwakeDurations.filter(d => d.minutes == keepAwakeMinutes).at(0) { case some(d) => d.title, case none => "Indefinitely" }
+  action keepAwakeFor(minutes: number)
+    keepAwakeMinutes = minutes
+    send keepAwakeStarted = startKeepAwake(minutes)
+  action stopKeepAwake
+    send keepAwakeStopped = stopKeepAwake()
+  action toggleKeepAwake
+    if keepAwake.on
+      stopKeepAwake()
+    else
+      keepAwakeFor(keepAwakeMinutes)
+  action toggleKeepAwakeLid
+    keepAwakeLid = not keepAwakeLid
+  // Without the menu there is no switch to turn it off.
+  task keepAwakeHidden when keepAwake.on and not showMenuBar
+    after(1, stopKeepAwake)
   // The menu bar menu's item: like every locked control, it leads to the License tab.
   action toggleKeycastFromMenu
     if proLocked
@@ -3237,9 +3268,6 @@ component Dashflow
     setTab("License")
     if mode != "settings" or not opened
       settings()
-  action showPermissionScreen
-    settingsTab = "Permissions"
-    settings()
   action toggleFiles(v: bool)
     filesEnabled = v
   action toggleNotes(v: bool)
@@ -4972,32 +5000,28 @@ component Dashflow
           text "Replace"
         button press=importSettingsFile commandfor="confirm-settings-file" command="close" testId="import-settings-file"
           text "Import"
-      button display=(showMenuBar ? "flex" : "none") -exact-menu="status" testId="tray" aria-label="Dashflow" popovertarget="tray-menu"
+      button display=(showMenuBar ? "flex" : "none") -exact-menu="status" testId="tray" aria-label=(keepAwake.on ? "Dashflow, keeping this Mac awake" : "Dashflow") popovertarget="tray-menu"
         image "symbol:icon.breaker"
       column id="tray-menu" popover="auto" role="menu" aria-label="Dashflow"
-        button press=openLauncher testId="tray-open" disabled=(not launcherEnabled)
-          text "Search Applications"
-        button press=openSwitcher testId="tray-windows" disabled=(not switcherEnabled)
-          text "Switch Windows"
-        button press=openClipboard testId="tray-clipboard" disabled=(not clipboardEnabled)
-          text "Clipboard History"
-        button press=openTool("files") testId="tray-files" disabled=(not filesEnabled)
-          text "Search Files"
-        button press=openTool("notes") testId="tray-notes" disabled=(not notesEnabled)
-          text "Notes"
-        button press=openTool("characters") testId="tray-characters" disabled=(not charactersEnabled)
-          text "Emoji & Symbols"
-        button press=openTool("system-settings") testId="tray-system-settings" disabled=(not systemSettingsEnabled)
-          text "System Settings"
-        button press=openTool("system-actions") testId="tray-system-actions" disabled=(not systemActionsEnabled)
-          text "System Actions"
+        button press=toggleKeepAwake role="menuitemcheckbox" aria-checked=keepAwake.on testId="tray-awake"
+          text "Keep Awake"
+          text keepAwakeNote
+        button popovertarget="tray-awake-menu" testId="tray-awake-for"
+          text "Keep Awake For"
+        if keepAwake.lid
+          button press=toggleKeepAwakeLid role="menuitemcheckbox" aria-checked=keepAwakeLid testId="tray-awake-lid"
+            text "Stay Awake with Lid Closed"
+            text (keepAwakeLid and keepAwake.paused != "" ? keepAwake.paused : "Pauses below 20% battery or when too warm")
         hr
         button press=toggleKeycastFromMenu testId="tray-keycast"
           text (proLocked ? "Start Keystrokes (Pro)…" : keycastEnabled ? "Stop Keystrokes" : "Start Keystrokes")
-        if updates.stage != "off"
-          button press=checkForUpdates testId="tray-updates"
-            text "Check for Updates…"
-        button press=showPermissionScreen testId="tray-permissions"
-          text "Permissions…"
+        hr
         button press=settings testId="tray-settings"
           text "Settings…"
+      column id="tray-awake-menu" popover="auto" role="menu" position-area="right span-bottom"
+        for d in keepAwakeDurations key=d.minutes
+          button press=keepAwakeFor(d.minutes) role="menuitemcheckbox" aria-checked=(keepAwakeMinutes == d.minutes) testId=`tray-awake-${d.minutes}`
+            text d.title
+        hr
+        button press=keepAwakeFor(0) role="menuitemcheckbox" aria-checked=(keepAwakeMinutes == 0) testId="tray-awake-0"
+          text "Indefinitely"
