@@ -120,3 +120,7 @@ Deviations from Tinycast: no "Raycast is running" notice or "Quit Raycast" butto
 Built 2026-12-25; the buttons along the top replaced the top and bottom edges and the corners on 2026-12-26. `engine.rs` (what a touch means) is covered by tests with simulated touches. On a Mac mini, with simulated touches and real clicks, the overlay, Mission Control, Show Desktop, opening the launcher and holding back the clicks of Tap to click (`clicks.rs`) were tried; everything that needs a trackpad waits for the checklist in `docs/VERIFICATION.md`.
 
 Differences from SlideSense: every connected trackpad is read, not only the built-in one; a frame without fingers ends a slide; volume keeps the left and right balance; the pointer is warped back to where the finger landed instead of being detached from the trackpad, so a crash cannot leave it stuck.
+
+## Keep Awake and the menu bar menu
+
+Neither Tinycast nor Switchy nor Clippy keeps the Mac awake; `data/src/awake.rs` is Dashflow's own (ADR 0006). Lucas asked for a menu bar menu with Keep Awake, Keystrokes and Settings only (2026-12-29), a deviation from Tinycast's. The features have their shortcuts and the launcher; updates and permissions are in Settings. The chosen duration and the lid setting stay on this Mac: no backup, settings file or iCloud sync carries them, and Keep Awake itself is off after every start.

@@ -3,9 +3,10 @@
 // answers recorded from Polar's sandbox (fixtures/polar/sandbox-answers.json, docs/POLAR.md) and sets the
 // test clock: the app adds the milliseconds in the clock file to the wall clock. It also stands in for the
 // browser: a test build writes the links it would open to the browser file, one per line. And it stands in for
-// iCloud's settings: a test build keeps them in the iCloud file, as JSON.
+// iCloud's settings: a test build keeps them in the iCloud file, as JSON. And it
+// stands in for a MacBook's lid, battery and heat: a test build reads them from the lid file while it exists.
 //
-//   bun tools/polar-stand-in.mjs --port 47321 --clock <file> [--browser <file>] [--icloud <file>] [--log <file>]
+//   bun tools/polar-stand-in.mjs --port 47321 --clock <file> [--browser <file>] [--icloud <file>] [--lid <file>] [--log <file>]
 //
 // A scenario drives it with POST requests that carry JSON:
 //   /control/reset                                   answers, call log and clock back to the start
@@ -31,6 +32,8 @@
 //   /control/expect-opened {"urls"}                  409 unless exactly these links were opened, in this order
 //   /control/icloud {<setting>: <value>}             another Mac changes these settings in iCloud
 //   /control/expect-icloud {<setting>: <value>}      409 unless iCloud holds these values
+//   /control/lid {"lid", "closed", "battery", "hot"}   a Mac with a lid (false: without), open unless closed, on a
+//       battery with this charge in percent (without it: plugged in), and too warm or not
 // GET /control/calls returns the call log.
 //
 // Successes keep count as Polar does: each activation of a key gets its own Activation ID, a fourth is
@@ -58,6 +61,7 @@ const { values: options } = parseArgs({
     browser: { type: "string" },
     clock: { type: "string" },
     icloud: { type: "string" },
+    lid: { type: "string" },
     log: { type: "string" },
     port: { default: "47321", type: "string" },
   },
@@ -263,7 +267,7 @@ const reset = () => {
   plans = new Map();
   rmSync(options.clock, { force: true });
 
-  for (const file of [options.browser, options.icloud]) {
+  for (const file of [options.browser, options.icloud, options.lid]) {
     if (file) {
       rmSync(file, { force: true });
     }
@@ -392,6 +396,11 @@ const CONTROLS = {
     for (const file of stores) {
       lock(path.dirname(file), on);
     }
+
+    return { status: 204 };
+  },
+  lid(mac) {
+    writeFileSync(options.lid, JSON.stringify(mac));
 
     return { status: 204 };
   },

@@ -1,3 +1,5 @@
+// `tap "@1"` presses the launcher's global shortcut and `tap "@2"` the clipboard's: Exact numbers them in the
+// order the app registers them.
 // Dashflow Free's 24-hour limit on the clipboard history, against the build with the license check on
 // (scripts/e2e.sh). The stand-in's test clock makes clips old.
 
@@ -21,8 +23,7 @@ test "History limit: Dashflow Free hides clips older than 24 hours, but not on t
   expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-LOOSE"
   type "settings-search" ""
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "clip-1" contextmenu
   clock settle
@@ -32,8 +33,7 @@ test "History limit: Dashflow Free hides clips older than 24 hours, but not on t
   clock data
   request POST "http://127.0.0.1:47321/control/clock" {"hours": 23}
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree has "clip-1"
   expect tree has "clip-2"
@@ -49,8 +49,7 @@ test "History limit: Dashflow Free hides clips older than 24 hours, but not on t
   expect tree missing "clip-2"
   request POST "http://127.0.0.1:47321/control/clock" {"hours": 23}
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree has "clip-2"
   request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
@@ -60,8 +59,7 @@ test "History limit: Dashflow Free hides clips older than 24 hours, but not on t
   expect tree missing "clip-2"
   // Opened again, the history and its search leave both out; the pinboard and its search keep the pinned one.
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree missing "clip-1"
   expect tree missing "clip-2"
@@ -117,8 +115,7 @@ test "History limit: the Pro marker leads to the License tab, and unlocking show
   expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-NEW"
   type "settings-search" ""
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree has "clip-2"
   expect tree missing "clip-1"
@@ -207,15 +204,13 @@ test "History limit: the retention setting keeps applying to hidden clips"
   // The default retention is a month: still stored after 29 days, gone after 31.
   request POST "http://127.0.0.1:47321/control/clock" {"days": 29}
   reload
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree missing "clip-1"
   expect tree has "history-pro"
   request POST "http://127.0.0.1:47321/control/clock" {"days": 31}
   reload
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree missing "clip-1"
   expect tree missing "history-pro"
@@ -231,7 +226,6 @@ test "History limit: the retention setting keeps applying to hidden clips"
   clock data
   expect text "license-tier" == "Dashflow Pro"
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect text "clipboard-empty" == "No Clipboard History"

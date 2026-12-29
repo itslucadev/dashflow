@@ -1,7 +1,7 @@
+// `tap "@1"` presses the launcher's global shortcut and `tap "@2"` the clipboard's: Exact numbers them in the
+// order the app registers them.
 test "Clipboard is a separate visual clipboard shelf"
-  tap "tray"
-  expect tree has "tray-clipboard"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree has "clipboard-shelf"
   expect tree has "clipboard-history"
@@ -37,8 +37,7 @@ test "copied text is captured, navigated, pinned, searched, and survives restart
   expect state clips.entries.1.text == "DASHFLOW-E2E-CLIPBOARD-74291"
   type "settings-search" ""
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree has "clipboard-shelf"
   expect state clipSelected == 0
@@ -100,8 +99,7 @@ test "copied text is captured, navigated, pinned, searched, and survives restart
   clock data
   expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74291"
   reload
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect state clips.entries.0.text == "DASHFLOW-E2E-CLIPBOARD-74292"
   expect state clips.entries.1.text == "DASHFLOW-E2E-CLIPBOARD-74291"

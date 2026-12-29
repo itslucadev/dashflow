@@ -5,7 +5,8 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
 // Real native recordings. Each paired clip uses the same timed input sequence.
-import { open } from "../../../../exact/scripts/agent-session.mjs";
+import { open } from "../.exact/checkout/scripts/agent-session.mjs";
+import { openTool } from "./open-tool.mjs";
 import { padApp, padBinary, padPattern, tmp } from "./tmp.mjs";
 
 const native = path.resolve(import.meta.dir, "..");
@@ -128,7 +129,6 @@ const beginOwn = async () => {
 
   session = await open({
     app: native,
-    bind: ["global-shortcuts"],
     chrome: "platform",
     env: { EXACT_AGENT_ACTIVATE: "1" },
     host: "macos",
@@ -194,7 +194,7 @@ try {
     await beginOwn();
     execFileSync("/usr/bin/open", ["-a", padApp]);
     await wait(200);
-    await tray("tray-characters");
+    await openTool(session, () => wait(400), "characters", "Emoji & Symbols");
     await record("dashflow-emoji", bounds("Dashflow", 750), 26, emojiActions());
   } else if (part === "settings") {
     apple(

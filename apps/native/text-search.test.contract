@@ -1,5 +1,8 @@
+// `tap "@1"` presses the launcher's global shortcut and `tap "@2"` the clipboard's: Exact numbers them in the
+// order the app registers them.
 // Search inside images and PDFs needs Pro, against the build with the license check on (scripts/e2e.sh).
-// The stand-in copies images and PDFs whose text only macOS's own recognition can read.
+// The stand-in copies images and PDFs whose text only macOS's own recognition can read. macOS
+// loads that anew for every new build: the first image took 38 seconds, the next ones under one. Hence the long waits.
 
 test "Text search: Dashflow Free neither recognizes nor finds text in images and PDFs, and unlocking catches up"
   request POST "http://127.0.0.1:47321/control/reset"
@@ -12,8 +15,7 @@ test "Text search: Dashflow Free neither recognizes nor finds text in images and
   clock +600
   clock data
   expect state clips.entries.0.kind == "PDF"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree missing "history-pro"
   // Recognition takes a fraction of this when it runs, and would then show in the inspector.
@@ -52,8 +54,8 @@ test "Text search: Dashflow Free neither recognizes nor finds text in images and
   clock data
   expect text "license-tier" == "Dashflow Pro"
   // Without a new copy, the search that is still in the shelf finds both once they are read.
-  clock until state clips.entries.1.kind == "Image" within 20000
-  clock until state clips.entries.0.kind == "PDF" within 20000
+  clock until state clips.entries.1.kind == "Image" within 90000
+  clock until state clips.entries.0.kind == "PDF" within 90000
   type "tinycast-settings" key "Escape"
   clock data
   expect tree has "clip-1"
@@ -85,8 +87,7 @@ test "Text search: stored text is kept but not found while Pro is off, on pinboa
   clock +600
   clock data
   expect state clips.entries.0.kind == "PDF"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "clip-1" contextmenu
   clock settle
@@ -96,7 +97,7 @@ test "Text search: stored text is kept but not found while Pro is off, on pinboa
   clock data
   type "clip-search" "harbor"
   clock +80
-  clock until state clips.entries.0.kind == "Image" within 20000
+  clock until state clips.entries.0.kind == "Image" within 90000
   expect tree has "clip-1"
   expect tree missing "clip-2"
   // Polar rejects the License Key while the search is open.
@@ -111,8 +112,7 @@ test "Text search: stored text is kept but not found while Pro is off, on pinboa
   clock data
   expect state license.unlocked == false
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   type "clip-search" "harbor"
   clock +80
@@ -144,8 +144,7 @@ test "Text search: stored text is kept but not found while Pro is off, on pinboa
   clock data
   expect state license.unlocked == true
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   type "clip-search" "harbor"
   clock +80
@@ -173,8 +172,7 @@ test "Text search: one Pro marker names both limits when older clips match too"
   clock +600
   clock data
   expect state clips.entries.0.kind == "Image"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect text "history-pro" == "ProClips older than 24 hours"
   type "clip-search" "harbor"
@@ -189,8 +187,7 @@ test "Text search: one Pro marker names both limits when older clips match too"
   // An image that is itself older than 24 hours was not searched either.
   request POST "http://127.0.0.1:47321/control/clock" {"hours": 50}
   type "clipboard-history" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   type "clip-search" "zebra"
   clock +80
@@ -234,8 +231,7 @@ test "Text search: a batch that is running when Pro ends stops, and unlocking ca
   request POST "http://127.0.0.1:47321/control/copy" {"kind": "image", "text": "ANCHOR HARBOR"}
   clock +600
   clock data
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   expect tree has "clip-6"
   request POST "http://127.0.0.1:47321/control/clock" {"days": 0}
@@ -268,5 +264,5 @@ test "Text search: a batch that is running when Pro ends stops, and unlocking ca
   expect state license.unlocked == true
   type "clip-search" "quarry"
   clock +80
-  clock until state clips.entries.0.id == "1" within 20000
+  clock until state clips.entries.0.id == "1" within 90000
   expect tree missing "clip-2"

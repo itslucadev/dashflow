@@ -38,6 +38,12 @@ A macOS launcher and utility suite ported from Tinycast, with Switchy and Clippy
 
 **Level Overlay**: Dashflow's own brief display of the level or action a Trackpad Control just changed. _Avoid_: HUD, OSD, macOS overlay
 
+## Keep Awake
+
+**Keep Awake**: The switch in the menu bar menu that keeps the Mac and its display from sleeping for a chosen time or until it is switched off. _Avoid_: Caffeinate, no-sleep mode, power mode
+
+**Stay Awake with Lid Closed**: The setting that lets Keep Awake go on while a MacBook is closed, unless its battery is low or it is too warm. _Avoid_: Clamshell mode, closed-display mode
+
 ## Licensing
 
 **Dashflow Free**: Dashflow without a valid License Key: every feature except the Pro Features, with no time limit. _Avoid_: Basic, Lite, community edition
