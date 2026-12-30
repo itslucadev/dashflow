@@ -2,6 +2,7 @@ use EmojiCell, Character from "./emoji-cell.contract"
 use ShortcutButton from "./shortcuts.contract"
 use FeatureSwitch from "./feature-switch.contract"
 use MenuChip from "./menu-chip.contract"
+use MenuStop from "./menu-stop.contract"
 use PlanOffer from "./plan-offer.contract"
 use BoardsPro from "./boards-pro.contract"
 use ProMarker from "./pro-marker.contract"
@@ -1314,25 +1315,62 @@ component Dashflow
   derive keepAwakeNote = keepAwake.on ? (keepAwake.ends == "" ? "On until you turn it off" : `On until ${keepAwake.ends}`) : keepAwakeRefused != "" ? keepAwakeRefused : keepAwakeMinutes == 0 ? "Off, switch on without an end" : match keepAwakeDurations.filter(d => d.minutes == keepAwakeMinutes).at(0) { case some(d) => `Off, switch on for ${d.title}`, case none => "Off" }
   action keepAwakeFor(minutes: number)
     keepAwakeMinutes = minutes
+    awakePick = max(0, awakeStops.map(d => d.minutes).indexOf(minutes))
     send keepAwakeStarted = startKeepAwake(minutes)
   action stopKeepAwake
+    awakePick = 0
     send keepAwakeStopped = stopKeepAwake()
   action switchKeepAwake(checked: bool)
     if checked
       keepAwakeFor(keepAwakeMinutes)
     else
       stopKeepAwake()
-  // A duration starts Keep Awake; the running one ends it.
-  action chooseKeepAwake(minutes: number)
-    if keepAwake.on and keepAwakeMinutes == minutes
-      stopKeepAwake()
-    else
-      keepAwakeFor(minutes)
+  // The panel's slider has nine stops: Off, then the durations. A drag only shows its stop; letting go chooses it.
+  state awakeDrag = false
+  state awakePick = 0
+  derive awakeStops = [KeepAwakeDuration(minutes=-1, title="Off", short="Off")].concat(keepAwakeDurations)
+  derive awakeStop = awakeDrag or pending(keepAwakeStarted) or pending(keepAwakeStopped) ? awakePick : keepAwake.on ? max(0, awakeStops.map(d => d.minutes).indexOf(keepAwakeMinutes)) : 0
+  derive awakeShown = match awakeStops.at(awakeStop) { case some(d) => d, case none => KeepAwakeDuration(minutes=-1, title="Off", short="Off") }
+  // The duration that runs, whatever a drag shows.
+  derive awakeTitle = keepAwake.on ? (match keepAwakeDurations.filter(d => d.minutes == keepAwakeMinutes).at(0) { case some(d) => `Awake · ${d.short}`, case none => "Keep Awake" }) : "Keep Awake"
+  // As wide as the card's inside. Each stop's knob stands over the middle of its label.
+  derive awakeTrack = menuW - 4 * round(14 * ui) - 1
+  derive awakeFill = (awakeStop + 0.5) * awakeTrack / 9 + 15 * ui
+  action chooseAwakeStop(stop: number)
+    match awakeStops.at(stop)
+      case some(d)
+        if d.minutes < 0
+          stopKeepAwake()
+        else
+          keepAwakeFor(d.minutes)
+      case none
+        stopKeepAwake()
+  action awakeAt(x: number)
+    awakePick = max(0, min(8, floor(x * 9 / awakeTrack)))
+  action awakeDown(e: PointerEvent)
+    if e.button == 0
+      awakeAt(e.offsetX)
+      awakeDrag = true
+  action awakeMove(e: PointerEvent)
+    if awakeDrag
+      awakeAt(e.offsetX)
+  action awakeUp
+    if awakeDrag
+      awakeDrag = false
+      if awakePick != 0 or keepAwake.on
+        chooseAwakeStop(awakePick)
+  action awakeCancel
+    awakeDrag = false
+  action awakeKey(k: string, e: KeyboardEvent)
+    let to = k == "ArrowRight" or k == "ArrowUp" ? awakeStop + 1 : k == "ArrowLeft" or k == "ArrowDown" ? awakeStop - 1 : k == "Home" ? 0 : k == "End" ? 8 : -1
+    if to >= 0 and to <= 8 and to != awakeStop
+      preventDefault()
+      chooseAwakeStop(to)
   action switchKeepAwakeLid(checked: bool)
     keepAwakeLid = checked
   // The menu bar panel, as tall as what it holds: the lid's setting is only there on a Mac with a lid.
   derive menuW = round(340 * ui)
-  derive menuH = round(64 * ui) + round((keepAwake.lid ? 211 : 146) * ui) + round(64 * ui) + round(36 * ui) + round(34 * ui)
+  derive menuH = round(64 * ui) + round((keepAwake.lid ? 194 : 129) * ui) + round(64 * ui) + round(36 * ui) + round(34 * ui)
   state menuLeft = -1000
   action openMenu
     // Settings leads back to what was open before the panel.
@@ -3808,20 +3846,32 @@ component Dashflow
           column height="100%" width="100%" position="relative" box-sizing="border-box" border-radius=round(26 * ui) background-color=(solid ? launcherFill : launcherScrim) padding=`0px ${round(14 * ui)}px ${round(14 * ui)}px`
             row height=round(64 * ui) flex-shrink=0 align-items="center" justify-content="center"
               image "symbol:icon.breaker" width=round(50 * ui) height=round(29 * ui) aria-hidden=true
-            column height=round((keepAwake.lid ? 211 : 146) * ui) flex-shrink=0 box-sizing="border-box" padding=round(14 * ui) border-radius=round(18 * ui) background-color="light-dark(#ffffff80,#ffffff12)" border="0.5px solid light-dark(#00000014,#ffffff1f)"
-              row height=round(36 * ui) flex-shrink=0 gap=round(10 * ui) align-items="center"
-                image "symbol:sf/moon.zzz.fill" width=round(32 * ui) height=round(32 * ui) padding=round(7 * ui) box-sizing="border-box" border-radius=round(16 * ui) color=(keepAwake.on ? "#ffffff" : "-exact-label") background-color=(keepAwake.on ? "AccentColor" : "light-dark(#00000012,#ffffff1f)") aria-hidden=true
+            column height=round((keepAwake.lid ? 194 : 129) * ui) position="relative" flex-shrink=0 box-sizing="border-box" padding=round(14 * ui) border-radius=round(18 * ui) background-color="light-dark(#ffffff80,#ffffff12)" border="0.5px solid light-dark(#00000014,#ffffff1f)"
+              // While it is on, the accent colour runs down the whole card.
+              row position="absolute" inset=-0.5 border-radius=round(18 * ui) background-color="AccentColor" mask-image="linear-gradient(to bottom, black, transparent)" opacity=(keepAwake.on ? 0.22 : 0) transition="opacity 160ms ease" aria-hidden=true pointer-events="none"
+              row position="absolute" inset=-0.5 border-radius=round(18 * ui) box-sizing="border-box" border="0.5px solid AccentColor" opacity=(keepAwake.on ? 0.45 : 0) transition="opacity 160ms ease" aria-hidden=true pointer-events="none"
+              row position="relative" height=round(36 * ui) flex-shrink=0 gap=round(12 * ui) align-items="center"
+                row width=round(17 * ui) height=round(17 * ui) flex-shrink=0 position="relative" align-items="center" justify-content="center" aria-hidden=true
+                  row position="absolute" inset=0 border-radius=round(9 * ui) background-color="AccentColor" opacity=(keepAwake.on ? 0.28 : 0) transition="opacity 160ms ease"
+                  row position="relative" width=round(10 * ui) height=round(10 * ui) border-radius=round(5 * ui) background-color=(keepAwake.on ? "AccentColor" : "-exact-secondary-label")
                 column gap=round(1 * ui) flex=1 min-width=0
-                  text "Keep Awake" font-size=round(13 * ui) font-weight=600
+                  text awakeTitle testId="tray-awake-title" font-size=round(13 * ui) font-weight=600
                   text keepAwakeNote testId="tray-awake-note" font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                 input type="checkbox" switch checked=keepAwake.on change=switchKeepAwake testId="tray-awake" aria-label="Keep Awake"
-              for half in [0, 4] key=half
-                row margin=`${round((half == 0 ? 12 : 6) * ui)}px 0px 0px` gap=round(6 * ui) flex-shrink=0
-                  for d in keepAwakeDurations.slice(half, half + 4) key=d.minutes
-                    MenuChip(title=d.short, symbol="", label=d.title, on=(keepAwake.on and keepAwakeMinutes == d.minutes), choose=chooseKeepAwake(d.minutes), control=`tray-awake-${d.minutes}`, scale=ui, height=round(32 * ui))
+              row id="tray-awake-slider" testId="tray-awake-slider" role="slider" tabindex=0 aria-label="Duration" aria-valuemin=0 aria-valuemax=8 aria-valuenow=awakeStop aria-valuetext=awakeShown.title pointerdown=awakeDown pointermove=awakeMove pointerup=awakeUp pointercancel=awakeCancel key=awakeKey touch-action="none" position="relative" width=awakeTrack height=round(30 * ui) margin=`${round(12 * ui)}px 0px 0px` flex-shrink=0 border-radius=round(15 * ui) overflow="hidden" background-color="light-dark(#0000001a,#ffffff21)"
+                row position="absolute" left=0 top=0 bottom=0 width=awakeTrack translate=`${awakeFill - awakeTrack}px 0px` border-radius=round(15 * ui) background-color=(awakeStop == 0 ? "transparent" : "AccentColor") transition="translate 140ms ease" aria-hidden=true pointer-events="none"
+                  row position="absolute" right=round(4 * ui) top=round(4 * ui) width=round(22 * ui) height=round(22 * ui) border-radius=round(11 * ui) background-color="#ffffff" box-shadow="0 1px 4px #00000052"
+                // Beside the knob, and moving with it, until the filled part is long enough to hold it.
+                row position="absolute" top=0 bottom=0 left=0 translate=`${awakeFill + 4 * ui}px 0px` opacity=(awakeStop < 3 ? 1 : 0) transition="translate 140ms ease, opacity 140ms ease" align-items="center" aria-hidden=true pointer-events="none"
+                  text awakeShown.title font-size=round(11 * ui) font-weight=600 white-space="nowrap" color="-exact-label"
+                row position="absolute" top=0 bottom=0 left=round(12 * ui) opacity=(awakeStop < 3 ? 0 : 1) transition="opacity 140ms ease" align-items="center" aria-hidden=true pointer-events="none"
+                  text awakeShown.title font-size=round(11 * ui) font-weight=600 white-space="nowrap" color="#ffffff"
+              row position="relative" width=awakeTrack margin=`${round(5 * ui)}px 0px 0px` flex-shrink=0
+                for d, i in awakeStops key=d.minutes
+                  MenuStop(title=d.short, label=d.title, on=(awakeStop == i), choose=chooseAwakeStop(i), control=(d.minutes < 0 ? "tray-awake-off" : `tray-awake-${d.minutes}`), scale=ui)
               if keepAwake.lid
-                row height=0.5 flex-shrink=0 margin=`${round(14 * ui)}px 0px` background-color="light-dark(#0000001f,#ffffff1f)"
-                row height=round(36 * ui) flex-shrink=0 gap=round(10 * ui) align-items="center"
+                row position="relative" height=0.5 flex-shrink=0 margin=`${round(14 * ui)}px 0px` background-color="light-dark(#0000001f,#ffffff1f)"
+                row position="relative" height=round(36 * ui) flex-shrink=0 gap=round(10 * ui) align-items="center"
                   column gap=round(1 * ui) flex=1 min-width=0
                     text "Stay Awake with Lid Closed" font-size=round(13 * ui) font-weight=500 white-space="nowrap"
                     text (keepAwakeLid and keepAwake.paused != "" ? keepAwake.paused : "Pauses under 20% battery or when hot") font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
@@ -3832,12 +3882,12 @@ component Dashflow
                 text "Keystrokes" font-size=round(13 * ui) font-weight=600
                 text "Shows the keys you press" font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
               if proLocked
-                MenuChip(title="Pro", symbol="", label="Keystrokes. Needs Dashflow Pro, opens the License tab", on=false, choose=openLicense, control="tray-keycast", scale=ui, height=round(26 * ui))
+                MenuChip(title="Pro", symbol="", label="Keystrokes. Needs Dashflow Pro, opens the License tab", choose=openLicense, control="tray-keycast", scale=ui, height=round(26 * ui))
               else
                 input type="checkbox" switch checked=keycastEnabled change=toggleKeycast testId="tray-keycast" aria-label="Keystrokes"
             row margin=`${round(10 * ui)}px 0px 0px` gap=round(8 * ui) flex-shrink=0
-              MenuChip(title="Settings", symbol="symbol:settings", label="Settings", on=false, choose=settings, control="tray-settings", scale=ui, height=round(36 * ui))
-              MenuChip(title="Quit", symbol="symbol:sf/power", label="Quit Dashflow", on=false, choose=quit, control="tray-quit", scale=ui, height=round(36 * ui))
+              MenuChip(title="Settings", symbol="symbol:settings", label="Settings", choose=settings, control="tray-settings", scale=ui, height=round(36 * ui))
+              MenuChip(title="Quit", symbol="symbol:sf/power", label="Quit Dashflow", choose=quit, control="tray-quit", scale=ui, height=round(36 * ui))
       else if mode != "settings"
         column testId="tool-panel" color-scheme=launcherScheme height="100%" position="relative" border-radius=round(26 * ui) background-color="transparent" keycapture=toolKeyboard
           row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"

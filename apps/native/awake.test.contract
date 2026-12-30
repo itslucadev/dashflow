@@ -20,7 +20,7 @@ test "Keep Awake: on and off from the menu bar panel, and off by itself when its
   clock data
   expect state keepAwake.on == true
   expect state keepAwake.ends == ""
-  tap "tray-awake-0"
+  tap "tray-awake-off"
   clock data
   expect state keepAwake.on == false
   tap "tray-awake-60"
@@ -32,6 +32,31 @@ test "Keep Awake: on and off from the menu bar panel, and off by itself when its
   request POST "http://127.0.0.1:47321/control/clock" {"minutes": 61}
   clock until state keepAwake.on == false within 8000
   request POST "http://127.0.0.1:47321/control/reset"
+
+test "Keep Awake: the slider takes a drag, which counts when it is let go, and the arrow keys"
+  request POST "http://127.0.0.1:47321/control/reset"
+  tap "tray"
+  clock data
+  tap "tray-awake-slider" drag 125 0 from 15 15
+  clock data
+  expect state keepAwake.on == true
+  expect state keepAwakeMinutes == 120
+  type "tray-awake-slider" key "ArrowRight"
+  clock data
+  expect state keepAwakeMinutes == 240
+  type "tray-awake-slider" key "End"
+  clock data
+  expect state keepAwake.ends == ""
+  type "tray-awake-slider" key "Home"
+  clock data
+  expect state keepAwake.on == false
+  expect state keepAwakeMinutes == 0
+  tap "tray-awake-60"
+  clock data
+  tap "tray-awake-slider" drag -105 0 from 110 15
+  clock data
+  expect state keepAwake.on == false
+  expect state keepAwakeMinutes == 60
 
 test "Keep Awake: ends when the menu bar item is hidden"
   request POST "http://127.0.0.1:47321/control/reset"

@@ -1,0 +1,15 @@
+// One stop's label under the menu bar panel's Keep Awake slider: a press goes there.
+component MenuStop
+  props
+    title: string
+    label: string
+    on: bool
+    choose: action
+    control: string
+    scale: number
+  state hovered = false
+  action hoverStop(over: bool)
+    hovered = over
+  view
+    button press=choose hover=hoverStop testId=control aria-label=label title=label aria-pressed=on appearance="none" border="none" outline="none" flex=1 min-width=0 height=round(18 * scale) padding=0 border-radius=round(5 * scale) box-sizing="border-box" display="flex" align-items="center" justify-content="center" color=(on ? "AccentColor" : hovered ? "-exact-label" : "-exact-secondary-label") background-color=(hovered ? "light-dark(#00000012,#ffffff1a)" : "transparent") -exact-layout-transition="none"
+      text title font-size=round(10 * scale) font-weight=(on ? 700 : 500) white-space="nowrap"

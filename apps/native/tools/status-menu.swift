@@ -1,5 +1,5 @@
 // Works Dashflow's menu bar panel as a person does: with the pointer, on what Accessibility says is there.
-//   status-menu <pid> [open] [hover <title>] [click <title>] [list] [wait <seconds>] …
+//   status-menu <pid> [open] [hover <title>] [click <title>] [drag <from> <to>] [list] [wait <seconds>] …
 // `open` clicks the menu bar item, which also closes the open panel. `list` prints a line for each control of the
 // panel: its value, a tab, its name, and the panel's frame as "frame x y width height".
 import AppKit
@@ -63,6 +63,24 @@ func name(_ item: AXUIElement) -> String {
 func isControl(_ item: AXUIElement) -> Bool {
     [kAXButtonRole, kAXCheckBoxRole, "AXSwitch"].contains(text(item, kAXRoleAttribute))
 }
+/// The duration slider's box; `drag` takes its ends as parts of its width.
+func slider() -> CGRect {
+    guard let found = panel().flatMap({ items($0).first { text($0, kAXRoleAttribute) == kAXSliderRole } }) else { fail("no slider") }
+    return frame(found)
+}
+func drag(from start: Double, to end: Double) {
+    let box = slider()
+    func at(_ part: Double) -> CGPoint { CGPoint(x: box.minX + box.width * part, y: box.midY) }
+    glide(to: at(start))
+    post(.leftMouseDown, at(start))
+    for step in 1...50 {
+        pause(0.016)
+        post(.leftMouseDragged, at(start + (end - start) * Double(step) / 50))
+    }
+    pause(0.15)
+    post(.leftMouseUp, at(end))
+    pause(0.35)
+}
 func item(_ title: String) -> CGPoint {
     for _ in 0..<20 {
         if let found = panel().flatMap({ items($0).first { isControl($0) && name($0) == title } }) {
@@ -85,6 +103,9 @@ while !words.isEmpty {
         click(CGPoint(x: box.midX, y: box.midY))
     case "hover": glide(to: item(argument())); pause(0.4)
     case "click": click(item(argument()))
+    case "drag":
+        guard let start = Double(argument()), let end = Double(argument()) else { fail("drag needs two numbers") }
+        drag(from: start, to: end)
     case "wait": pause(Double(argument()) ?? 0)
     case "list":
         guard let open = panel() else { fail("no open panel") }
