@@ -1,6 +1,7 @@
 use EmojiCell, Character from "./emoji-cell.contract"
 use ShortcutButton from "./shortcuts.contract"
 use FeatureSwitch from "./feature-switch.contract"
+use MenuChip from "./menu-chip.contract"
 use PlanOffer from "./plan-offer.contract"
 use BoardsPro from "./boards-pro.contract"
 use ProMarker from "./pro-marker.contract"
@@ -492,6 +493,7 @@ shape KeepAwakeStatus
 shape KeepAwakeDuration
   minutes: number
   title: string
+  short: string
 shape Permissions
   accessibility: bool
   screen: bool
@@ -523,7 +525,7 @@ component Dashflow
   state keepingPickerOpen = false
   state characterId = ""
   state feedback = ""
-  resource toolResults = toolCatalog(toolConfig, mode, toolQuery, fileIndexRevision) when mode != "apps" and mode != "windows" and mode != "settings" and mode != "clipboard" and mode != "characters" as shape ToolCatalog else empty(entries=[], notice="")
+  resource toolResults = toolCatalog(toolConfig, mode, toolQuery, fileIndexRevision) when mode != "apps" and mode != "windows" and mode != "settings" and mode != "clipboard" and mode != "characters" and mode != "menu" as shape ToolCatalog else empty(entries=[], notice="")
   derive activeColumns = emojiZoom == 0 ? emojiColumns : emojiZoom
   derive emojiCellSize = (barW - 2 * round(16 * ui) - round(8 * ui) * (activeColumns - 1)) / activeColumns
   resource characterColumns = characterColumns() when mode == "settings" and settingsTab == "Emoji & Symbols" as shape ColumnOption[] else empty()
@@ -1306,30 +1308,64 @@ component Dashflow
   resource keepAwake = keepAwakeStatus(keepAwakeLid) as shape KeepAwakeStatus else empty(on=false, ends="", lid=false, paused="")
   mutation keepAwakeStarted as shape Reply refreshes keepAwake
   mutation keepAwakeStopped as shape Reply refreshes keepAwake
-  derive keepAwakeDurations = [KeepAwakeDuration(minutes=15, title="15 Minutes"), KeepAwakeDuration(minutes=30, title="30 Minutes"), KeepAwakeDuration(minutes=60, title="1 Hour"), KeepAwakeDuration(minutes=120, title="2 Hours"), KeepAwakeDuration(minutes=240, title="4 Hours"), KeepAwakeDuration(minutes=480, title="8 Hours"), KeepAwakeDuration(minutes=720, title="12 Hours")]
+  derive keepAwakeDurations = [KeepAwakeDuration(minutes=15, title="15 Minutes", short="15m"), KeepAwakeDuration(minutes=30, title="30 Minutes", short="30m"), KeepAwakeDuration(minutes=60, title="1 Hour", short="1h"), KeepAwakeDuration(minutes=120, title="2 Hours", short="2h"), KeepAwakeDuration(minutes=240, title="4 Hours", short="4h"), KeepAwakeDuration(minutes=480, title="8 Hours", short="8h"), KeepAwakeDuration(minutes=720, title="12 Hours", short="12h"), KeepAwakeDuration(minutes=0, title="Indefinitely", short="∞")]
   derive keepAwakeRefused = match keepAwakeStarted { case some(r) => r.error, case none => "" }
-  derive keepAwakeNote = keepAwake.on ? (keepAwake.ends == "" ? "Until you turn it off" : `Until ${keepAwake.ends}`) : keepAwakeRefused != "" ? keepAwakeRefused : match keepAwakeDurations.filter(d => d.minutes == keepAwakeMinutes).at(0) { case some(d) => d.title, case none => "Indefinitely" }
+  // Off, it says what the switch would start.
+  derive keepAwakeNote = keepAwake.on ? (keepAwake.ends == "" ? "On until you turn it off" : `On until ${keepAwake.ends}`) : keepAwakeRefused != "" ? keepAwakeRefused : keepAwakeMinutes == 0 ? "Off, switch on without an end" : match keepAwakeDurations.filter(d => d.minutes == keepAwakeMinutes).at(0) { case some(d) => `Off, switch on for ${d.title}`, case none => "Off" }
   action keepAwakeFor(minutes: number)
     keepAwakeMinutes = minutes
     send keepAwakeStarted = startKeepAwake(minutes)
   action stopKeepAwake
     send keepAwakeStopped = stopKeepAwake()
-  action toggleKeepAwake
-    if keepAwake.on
+  action switchKeepAwake(checked: bool)
+    if checked
+      keepAwakeFor(keepAwakeMinutes)
+    else
+      stopKeepAwake()
+  // A duration starts Keep Awake; the running one ends it.
+  action chooseKeepAwake(minutes: number)
+    if keepAwake.on and keepAwakeMinutes == minutes
       stopKeepAwake()
     else
-      keepAwakeFor(keepAwakeMinutes)
-  action toggleKeepAwakeLid
-    keepAwakeLid = not keepAwakeLid
-  // Without the menu there is no switch to turn it off.
+      keepAwakeFor(minutes)
+  action switchKeepAwakeLid(checked: bool)
+    keepAwakeLid = checked
+  // The menu bar panel, as tall as what it holds: the lid's setting is only there on a Mac with a lid.
+  derive menuW = round(340 * ui)
+  derive menuH = round(64 * ui) + round((keepAwake.lid ? 211 : 146) * ui) + round(64 * ui) + round(36 * ui) + round(34 * ui)
+  state menuLeft = -1000
+  action openMenu
+    // Settings leads back to what was open before the panel.
+    returnMode = mode == "settings" or mode == "menu" ? returnMode : mode
+    mode = "menu"
+    opened = true
+    awaitingPresent = true
+    hadFocus = page.hasFocus
+    send target = rememberTarget()
+  // The press that lands here has already put an open panel away when macOS took the focus from it first.
+  action toggleMenu
+    if opened and mode == "menu"
+      cancel()
+    else if mode != "menu" or performanceNow() - menuLeft > 400
+      openMenu()
+  task menuResize when opened and mode == "menu" and keepAwake.lid != menuLid and not pending(presented)
+    after(1, resizeMenu)
+  state menuLid = false
+  action resizeMenu
+    menuLid = keepAwake.lid
+    send resized = resizeSurface("menu", SurfaceOptions(surfaceOptions, animate=false, barWidth=menuW, barHeight=menuH), switcherConfig, "")
+  action quit
+    send utility = quitDashflow()
+  // The menu bar item wears the accent colour while Keep Awake is on.
+  state itemLit = false
+  action lightItem
+    itemLit = keepAwake.on
+    send utility = lightMenuBarItem(keepAwake.on)
+  task itemFollows when keepAwake.on != itemLit
+    after(1, lightItem)
+  // Without the menu bar item there is no switch to turn it off.
   task keepAwakeHidden when keepAwake.on and not showMenuBar
     after(1, stopKeepAwake)
-  // The menu bar menu's item: like every locked control, it leads to the License tab.
-  action toggleKeycastFromMenu
-    if proLocked
-      openLicense()
-    else
-      toggleKeycast(not keycastEnabled)
   action setKeycastMode(v: string)
     keycastMode = v
   action setKeycastPosition(v: string)
@@ -1858,10 +1894,14 @@ component Dashflow
   action presentSurface
     // No focus() here: it would order the window front before surface.rs styles it as a panel
     // (a titled, opaque window flashed on the first open). afterPresent focuses it once styled.
-    let surface = mode == "settings" ? "settings" : mode == "clipboard" ? "clipboard" : mode == "windows" ? switcherSurface : (collapsed ? "apps-compact" : "apps")
+    let surface = mode == "settings" ? "settings" : mode == "clipboard" ? "clipboard" : mode == "windows" ? switcherSurface : mode == "menu" ? "menu" : (collapsed ? "apps-compact" : "apps")
     if mode == "clipboard"
       shownChrome = clipChrome
-    send presented = presentSurface(surface, SurfaceOptions(surfaceOptions, animate=(mode != "settings" and animated)), switcherConfig, query)
+    if mode == "menu"
+      menuLid = keepAwake.lid
+      send presented = presentSurface(surface, SurfaceOptions(surfaceOptions, animate=animated, barWidth=menuW, barHeight=menuH), switcherConfig, "")
+    else
+      send presented = presentSurface(surface, SurfaceOptions(surfaceOptions, animate=(mode != "settings" and animated)), switcherConfig, query)
   action sampleSwitcherDelay
     if performanceNow() - switcherSummoned >= switcherDelay
       switcherShown = true
@@ -1928,13 +1968,15 @@ component Dashflow
       focus("clip-search")
     else if mode == "notes" and noteId != ""
       focus("note-editor")
+    else if mode == "menu"
+      focus("menu-panel")
     else if mode != "apps" and mode != "windows"
       focus("tool-search")
     else
       focus("search")
     awaitingPresent = false
     // A field that already has the focus reports none: release now. Otherwise its focus does.
-    if mode == "clipboard" ? clipSearchFocus : searchFocus
+    if mode == "menu" or (mode == "clipboard" ? clipSearchFocus : searchFocus)
       send keysReleased = releaseKeys()
   action shortcut(id: string)
     // A second press of the shortcut that opened an overlay puts it away again.
@@ -2057,6 +2099,7 @@ component Dashflow
   // stays where the person clicked, so the previous app is not reactivated.
   action dismissOnBlur
     if opened and mode != "settings" and not pending(pasted)
+      menuLeft = performanceNow()
       opened = false
       hadFocus = false
       holdSession = false
@@ -2149,7 +2192,10 @@ component Dashflow
       if k == "Escape"
         preventDefault()
         doneSettings()
-    else if e.metaKey and k == "," and (mode == "apps" or mode == "windows")
+    else if mode == "menu" and k == "Escape"
+      preventDefault()
+      cancel()
+    else if e.metaKey and k == "," and (mode == "apps" or mode == "windows" or mode == "menu")
       preventDefault()
       settings()
     else if mode == "clipboard"
@@ -2581,7 +2627,7 @@ component Dashflow
       case none
         purgeNotice = ""
   action settings
-    returnMode = mode == "settings" ? returnMode : mode
+    returnMode = mode == "settings" or mode == "menu" ? returnMode : mode
     mode = "settings"
     opened = true
     hadFocus = page.hasFocus
@@ -3755,6 +3801,43 @@ component Dashflow
                   row height=0.5 flex-shrink=0 background-color="light-dark(#0000001f,#ffffff1a)"
                   row height=round(38 * ui) flex-shrink=0 padding=`${round(8 * ui)}px ${round(18 * ui)}px` box-sizing="border-box"
                     input id="emoji-menu-search" testId="emoji-menu-search" value=emojiMenuQuery input=editEmojiMenu placeholder="Search for actions…" aria-label="Search actions" font-size=round(13 * ui) appearance="none" border="none" outline="none" caret-color="-exact-label" background-color="transparent" flex=1
+      else if mode == "menu"
+        column id="menu-panel" testId="menu-panel" tabindex=0 outline="none" role="group" aria-label="Dashflow" color-scheme=launcherScheme height="100%" position="relative" border-radius=round(26 * ui) background-color="transparent"
+          row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
+          // Positioned like the glass before it, so it paints over it.
+          column height="100%" width="100%" position="relative" box-sizing="border-box" border-radius=round(26 * ui) background-color=(solid ? launcherFill : launcherScrim) padding=`0px ${round(14 * ui)}px ${round(14 * ui)}px`
+            row height=round(64 * ui) flex-shrink=0 align-items="center" justify-content="center"
+              image "symbol:icon.breaker" width=round(50 * ui) height=round(29 * ui) aria-hidden=true
+            column height=round((keepAwake.lid ? 211 : 146) * ui) flex-shrink=0 box-sizing="border-box" padding=round(14 * ui) border-radius=round(18 * ui) background-color="light-dark(#ffffff80,#ffffff12)" border="0.5px solid light-dark(#00000014,#ffffff1f)"
+              row height=round(36 * ui) flex-shrink=0 gap=round(10 * ui) align-items="center"
+                image "symbol:sf/moon.zzz.fill" width=round(32 * ui) height=round(32 * ui) padding=round(7 * ui) box-sizing="border-box" border-radius=round(16 * ui) color=(keepAwake.on ? "#ffffff" : "-exact-label") background-color=(keepAwake.on ? "AccentColor" : "light-dark(#00000012,#ffffff1f)") aria-hidden=true
+                column gap=round(1 * ui) flex=1 min-width=0
+                  text "Keep Awake" font-size=round(13 * ui) font-weight=600
+                  text keepAwakeNote testId="tray-awake-note" font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                input type="checkbox" switch checked=keepAwake.on change=switchKeepAwake testId="tray-awake" aria-label="Keep Awake"
+              for half in [0, 4] key=half
+                row margin=`${round((half == 0 ? 12 : 6) * ui)}px 0px 0px` gap=round(6 * ui) flex-shrink=0
+                  for d in keepAwakeDurations.slice(half, half + 4) key=d.minutes
+                    MenuChip(title=d.short, symbol="", label=d.title, on=(keepAwake.on and keepAwakeMinutes == d.minutes), choose=chooseKeepAwake(d.minutes), control=`tray-awake-${d.minutes}`, scale=ui, height=round(32 * ui))
+              if keepAwake.lid
+                row height=0.5 flex-shrink=0 margin=`${round(14 * ui)}px 0px` background-color="light-dark(#0000001f,#ffffff1f)"
+                row height=round(36 * ui) flex-shrink=0 gap=round(10 * ui) align-items="center"
+                  column gap=round(1 * ui) flex=1 min-width=0
+                    text "Stay Awake with Lid Closed" font-size=round(13 * ui) font-weight=500 white-space="nowrap"
+                    text (keepAwakeLid and keepAwake.paused != "" ? keepAwake.paused : "Pauses under 20% battery or when hot") font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                  input type="checkbox" switch checked=keepAwakeLid change=switchKeepAwakeLid testId="tray-awake-lid" aria-label="Stay Awake with Lid Closed"
+            row height=round(64 * ui) flex-shrink=0 margin=`${round(10 * ui)}px 0px 0px` box-sizing="border-box" padding=`0px ${round(14 * ui)}px` gap=round(10 * ui) align-items="center" border-radius=round(18 * ui) background-color="light-dark(#ffffff80,#ffffff12)" border="0.5px solid light-dark(#00000014,#ffffff1f)"
+              image "symbol:sf/keyboard" width=round(32 * ui) height=round(32 * ui) padding=round(7 * ui) box-sizing="border-box" border-radius=round(16 * ui) color=(keycastOn ? "#ffffff" : "-exact-label") background-color=(keycastOn ? "AccentColor" : "light-dark(#00000012,#ffffff1f)") aria-hidden=true
+              column gap=round(1 * ui) flex=1 min-width=0
+                text "Keystrokes" font-size=round(13 * ui) font-weight=600
+                text "Shows the keys you press" font-size=round(11 * ui) color="-exact-secondary-label" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+              if proLocked
+                MenuChip(title="Pro", symbol="", label="Keystrokes. Needs Dashflow Pro, opens the License tab", on=false, choose=openLicense, control="tray-keycast", scale=ui, height=round(26 * ui))
+              else
+                input type="checkbox" switch checked=keycastEnabled change=toggleKeycast testId="tray-keycast" aria-label="Keystrokes"
+            row margin=`${round(10 * ui)}px 0px 0px` gap=round(8 * ui) flex-shrink=0
+              MenuChip(title="Settings", symbol="symbol:settings", label="Settings", on=false, choose=settings, control="tray-settings", scale=ui, height=round(36 * ui))
+              MenuChip(title="Quit", symbol="symbol:sf/power", label="Quit Dashflow", on=false, choose=quit, control="tray-quit", scale=ui, height=round(36 * ui))
       else if mode != "settings"
         column testId="tool-panel" color-scheme=launcherScheme height="100%" position="relative" border-radius=round(26 * ui) background-color="transparent" keycapture=toolKeyboard
           row position="absolute" inset=0 border-radius=round(26 * ui) backgroundMaterial=(solid ? "none" : "glass") -exact-glass-tint=launcherGlass aria-hidden=true pointer-events="none"
@@ -5000,28 +5083,5 @@ component Dashflow
           text "Replace"
         button press=importSettingsFile commandfor="confirm-settings-file" command="close" testId="import-settings-file"
           text "Import"
-      button display=(showMenuBar ? "flex" : "none") -exact-menu="status" testId="tray" aria-label=(keepAwake.on ? "Dashflow, keeping this Mac awake" : "Dashflow") popovertarget="tray-menu"
+      button display=(showMenuBar ? "flex" : "none") -exact-menu="status" testId="tray" aria-label=(keepAwake.on ? "Dashflow, keeping this Mac awake" : "Dashflow") press=toggleMenu
         image "symbol:icon.breaker"
-      column id="tray-menu" popover="auto" role="menu" aria-label="Dashflow"
-        button press=toggleKeepAwake role="menuitemcheckbox" aria-checked=keepAwake.on testId="tray-awake"
-          text "Keep Awake"
-          text keepAwakeNote
-        button popovertarget="tray-awake-menu" testId="tray-awake-for"
-          text "Keep Awake For"
-        if keepAwake.lid
-          button press=toggleKeepAwakeLid role="menuitemcheckbox" aria-checked=keepAwakeLid testId="tray-awake-lid"
-            text "Stay Awake with Lid Closed"
-            text (keepAwakeLid and keepAwake.paused != "" ? keepAwake.paused : "Pauses below 20% battery or when too warm")
-        hr
-        button press=toggleKeycastFromMenu testId="tray-keycast"
-          text (proLocked ? "Start Keystrokes (Pro)…" : keycastEnabled ? "Stop Keystrokes" : "Start Keystrokes")
-        hr
-        button press=settings testId="tray-settings"
-          text "Settings…"
-      column id="tray-awake-menu" popover="auto" role="menu" position-area="right span-bottom"
-        for d in keepAwakeDurations key=d.minutes
-          button press=keepAwakeFor(d.minutes) role="menuitemcheckbox" aria-checked=(keepAwakeMinutes == d.minutes) testId=`tray-awake-${d.minutes}`
-            text d.title
-        hr
-        button press=keepAwakeFor(0) role="menuitemcheckbox" aria-checked=(keepAwakeMinutes == 0) testId="tray-awake-0"
-          text "Indefinitely"

@@ -287,20 +287,20 @@ Pending, by a person on a MacBook (then again with a Magic Trackpad). Nothing be
 
 ## Keep Awake
 
-`awake.test.contract` (both suites' script, self-built) covers the switch, the end of the time, the hidden menu bar item, and the lid setting against a pretended lid, battery and heat (`/control/lid`). What macOS holds is checked with the real menu and pointer, from `apps/native`:
+`awake.test.contract` (both suites' script, self-built) covers the switch, the end of the time, the hidden menu bar item, and the lid setting against a pretended lid, battery and heat (`/control/lid`). It opens and closes the menu bar panel, too. What macOS holds is checked from `apps/native`:
 
 ```sh
 DASHFLOW_TEST_OVERRIDES=1 EXACT_FEEDBACK=0 bun exact.mjs mac
-bun tools/review-awake.mjs            # about a minute; --record also saves a video
+bun tools/review-awake.mjs            # about a minute; --record first films the real pointer in the panel, on an unlocked screen
 ```
 
-Expected: every line says `ok`. It compares the menu, reads each duration back from `pmset -g assertions`, and finds neither an assertion nor a guard after switching off, the end of the time, quitting and `SIGKILL`. Results: `captures/parity/2026-12-29-keep-awake/`.
+Expected: every line says `ok`. It reads each duration back from `pmset -g assertions`, and finds neither an assertion nor a guard after switching off, the end of the time, quitting and `SIGKILL`. Results: `captures/parity/2026-12-29-keep-awake/`.
 
 Pending, by a person on a MacBook. A Mac without a lid cannot show any of it:
 
 | Do                                                                                                   | Expected                                             |
 | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Open the menu                                                                                        | "Stay Awake with Lid Closed" is there                |
+| Open the panel                                                                                       | "Stay Awake with Lid Closed" is there                |
 | Both on, on battery, no display connected: run `while true; do date; sleep 5; done`, close for 2 min | the times go on without a gap                        |
 | Open the lid                                                                                         | note whether macOS asks for the password             |
 | Keep Awake on, the lid setting off: the same                                                         | a gap: the Mac slept                                 |

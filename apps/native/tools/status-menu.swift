@@ -1,7 +1,7 @@
-// Works an app's menu bar menu as a person does: with the pointer, on what Accessibility says is there.
+// Works Dashflow's menu bar panel as a person does: with the pointer, on what Accessibility says is there.
 //   status-menu <pid> [open] [hover <title>] [click <title>] [list] [wait <seconds>] …
-// `list` prints a line for each item of the open menu and its open submenus: its check mark, a tab, its title,
-// and the frame of what is open as "frame x y width height".
+// `open` clicks the menu bar item, which also closes the open panel. `list` prints a line for each control of the
+// panel: its value, a tab, its name, and the panel's frame as "frame x y width height".
 import AppKit
 import ApplicationServices
 
@@ -48,23 +48,30 @@ words.removeFirst()
 let app = AXUIElementCreateApplication(pid)
 guard let bar = value(app, "AXExtrasMenuBar"), let status = children(bar as! AXUIElement).first else { fail("no menu bar item") }
 
-/// The open menus' items, a submenu's after the item that opens it.
+/// Every element of the open panel.
 func items(_ element: AXUIElement) -> [AXUIElement] {
-    children(element).flatMap { child -> [AXUIElement] in
-        text(child, kAXRoleAttribute) == kAXMenuRole ? items(child) : [child] + items(child)
-    }.filter { frame($0).width > 0 }
+    children(element).flatMap { [$0] + items($0) }.filter { frame($0).width > 0 }
 }
-/// Its title without the line below it, which Accessibility appends.
-func name(_ item: AXUIElement) -> String { text(item, kAXTitleAttribute).components(separatedBy: ", ")[0] }
+func panel() -> AXUIElement? {
+    (value(app, kAXWindowsAttribute) as? [AXUIElement])?.first { items($0).contains { name($0) == "Quit Dashflow" } }
+}
+func name(_ item: AXUIElement) -> String {
+    let title = text(item, kAXTitleAttribute)
+    return title.isEmpty ? text(item, kAXDescriptionAttribute) : title
+}
+/// A control, not the text beside it that says the same.
+func isControl(_ item: AXUIElement) -> Bool {
+    [kAXButtonRole, kAXCheckBoxRole, "AXSwitch"].contains(text(item, kAXRoleAttribute))
+}
 func item(_ title: String) -> CGPoint {
     for _ in 0..<20 {
-        if let found = items(status).first(where: { name($0) == title }) {
+        if let found = panel().flatMap({ items($0).first { isControl($0) && name($0) == title } }) {
             let box = frame(found)
             return CGPoint(x: box.midX, y: box.midY)
         }
         pause(0.1)
     }
-    fail("no menu item \(title)")
+    fail("no control \(title) in the panel")
 }
 while !words.isEmpty {
     let step = words.removeFirst()
@@ -80,12 +87,10 @@ while !words.isEmpty {
     case "click": click(item(argument()))
     case "wait": pause(Double(argument()) ?? 0)
     case "list":
-        var open = CGRect.null
-        for found in items(status) where !name(found).isEmpty {
-            print("\(text(found, kAXMenuItemMarkCharAttribute))\t\(name(found))")
-            open = open.union(frame(found))
-        }
-        print("frame \(Int(open.minX)) \(Int(open.minY)) \(Int(open.width)) \(Int(open.height))")
+        guard let open = panel() else { fail("no open panel") }
+        for found in items(open) where isControl(found) { print("\(value(found, kAXValueAttribute) ?? "" as CFString)\t\(name(found))") }
+        let box = frame(open)
+        print("frame \(Int(box.minX)) \(Int(box.minY)) \(Int(box.width)) \(Int(box.height))")
     default: fail("unknown step \(step)")
     }
 }

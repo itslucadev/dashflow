@@ -270,6 +270,19 @@ impl DataSource for Dashflow {
                 awake::stop();
                 return Ok(Answer::Now(reply(Ok(()))));
             }
+            "lightMenuBarItem" => {
+                surface::light_menu_bar_item(matches!(args.first(), Some(Value::Bool(true))));
+                return Ok(Answer::Now(reply(Ok(()))));
+            }
+            "quitDashflow" => {
+                // After the reply: ending the app inside it would leave the caller waiting.
+                dispatch2::DispatchQueue::main().exec_async(|| {
+                    if let Some(main) = objc2::MainThreadMarker::new() {
+                        objc2_app_kit::NSApplication::sharedApplication(main).terminate(None);
+                    }
+                });
+                return Ok(Answer::Now(reply(Ok(()))));
+            }
             "switcherSession" => return switcher::session::status(args).map(Answer::Now),
             "switcherSetup" => {
                 switcher::tracking::start();

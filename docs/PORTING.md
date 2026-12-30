@@ -121,6 +121,6 @@ Built 2026-12-25; the buttons along the top replaced the top and bottom edges an
 
 Differences from SlideSense: every connected trackpad is read, not only the built-in one; a frame without fingers ends a slide; volume keeps the left and right balance; the pointer is warped back to where the finger landed instead of being detached from the trackpad, so a crash cannot leave it stuck.
 
-## Keep Awake and the menu bar menu
+## Keep Awake and the menu bar panel
 
-Neither Tinycast nor Switchy nor Clippy keeps the Mac awake; `data/src/awake.rs` is Dashflow's own (ADR 0006). Lucas asked for a menu bar menu with Keep Awake, Keystrokes and Settings only (2026-12-29), a deviation from Tinycast's. The features have their shortcuts and the launcher; updates and permissions are in Settings. The chosen duration and the lid setting stay on this Mac: no backup, settings file or iCloud sync carries them, and Keep Awake itself is off after every start.
+Neither Tinycast nor Switchy nor Clippy keeps the Mac awake; `data/src/awake.rs` is Dashflow's own (ADR 0006). Lucas asked for a menu bar menu with Keep Awake, Keystrokes and Settings only (2026-12-29), a deviation from Tinycast's, and then for a Liquid Glass panel instead of macOS's menu, after a picture of Vorssaint's; no code of it is used. The panel is the launcher's window in another mode, placed under the menu bar item (`surface.rs`), so opening it puts away whatever Dashflow showed. The item is drawn in the accent colour while Keep Awake is on. The features have their shortcuts and the launcher; updates and permissions are in Settings. The chosen duration and the lid setting stay on this Mac: no backup, settings file or iCloud sync carries them, and Keep Awake itself is off after every start.
