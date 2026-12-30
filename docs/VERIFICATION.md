@@ -287,7 +287,7 @@ Pending, by a person on a MacBook (then again with a Magic Trackpad). Nothing be
 
 ## Keep Awake
 
-`awake.test.contract` (both suites' script, self-built) covers the switch, the end of the time, the hidden menu bar item, and the lid setting against a pretended lid, battery and heat (`/control/lid`). It opens and closes the menu bar panel, too. What macOS holds is checked from `apps/native`:
+`awake.test.contract` (both suites' script, self-built) covers the switch, the duration slider (drag and arrow keys), the end of the time, the hidden menu bar item, and the lid setting against a pretended lid, battery and heat (`/control/lid`). It opens and closes the menu bar panel, too. What macOS holds is checked from `apps/native`:
 
 ```sh
 DASHFLOW_TEST_OVERRIDES=1 EXACT_FEEDBACK=0 bun exact.mjs mac

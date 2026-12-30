@@ -190,8 +190,8 @@ try {
     await wait(1500);
     point(pid, "open", "wait", "1", "click", "Keep Awake", "wait", "1");
     check("The pointer switches it on", assertions(pid).length === 2, "");
-    point(pid, "click", "15 Minutes", "wait", "0.8", "click", "4 Hours");
-    point(pid, "wait", "0.8", "click", "Indefinitely", "wait", "1");
+    point(pid, "click", "15 Minutes", "wait", "0.8", "drag", "0.2", "0.61");
+    point(pid, "wait", "0.8", "drag", "0.61", "0.95", "wait", "1");
     check(
       "The pointer's last duration has no end",
       assertions(pid).length === 2 &&
@@ -201,18 +201,18 @@ try {
     point(pid, "click", "Stay Awake with Lid Closed", "wait", "1");
     point(pid, "open", "wait", "0.8", "open", "wait", "0.8");
     point(pid, "click", "Stay Awake with Lid Closed", "wait", "0.6");
-    point(pid, "click", "Indefinitely", "wait", "1", "click", "Settings");
+    point(pid, "drag", "0.95", "0.05", "wait", "1", "click", "Settings");
     await wait(1500);
     recorder.kill("SIGINT");
     await once(recorder, "exit");
     recorder = undefined;
-    check("The running duration ends it", assertions(pid).length === 0, "");
+    check("The slider's Off ends it", assertions(pid).length === 0, "");
   }
 
   check("Off, Dashflow holds nothing", assertions(pid).length === 0, "");
 
   await tap("tray-awake-60");
-  await tap("tray-awake-60");
+  await tap("tray-awake-off");
   await tap("tray-awake");
   check(
     "Switched on, it keeps the Mac and its display awake for an hour",
