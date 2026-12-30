@@ -1,20 +1,29 @@
-// Runs in scripts/e2e.sh. The menu's submenu is macOS's own, which a test drive cannot open: the durations, the
-// power assertions and the lid's guard are checked by tools/review-awake.mjs.
+// Runs in scripts/e2e.sh. The power assertions, the lid's guard and Quit are checked by tools/review-awake.mjs.
 
-test "Keep Awake: on and off from the menu bar, and off by itself when its time is up"
+test "Keep Awake: on and off from the menu bar panel, and off by itself when its time is up"
   request POST "http://127.0.0.1:47321/control/reset"
   clock data
   expect state keepAwake.on == false
   tap "tray"
+  clock data
   tap "tray-awake"
   clock data
   expect state keepAwake.on == true
-  tap "tray"
   tap "tray-awake"
   clock data
   expect state keepAwake.on == false
-  tap "tray"
-  tap "tray-awake"
+  tap "tray-awake-120"
+  clock data
+  expect state keepAwake.on == true
+  expect state keepAwakeMinutes == 120
+  tap "tray-awake-0"
+  clock data
+  expect state keepAwake.on == true
+  expect state keepAwake.ends == ""
+  tap "tray-awake-0"
+  clock data
+  expect state keepAwake.on == false
+  tap "tray-awake-60"
   clock data
   request POST "http://127.0.0.1:47321/control/clock" {"minutes": 58}
   clock +6000 real
@@ -30,7 +39,6 @@ test "Keep Awake: ends when the menu bar item is hidden"
   tap "tray-awake"
   clock data
   expect state keepAwake.on == true
-  tap "tray"
   tap "tray-settings"
   clock data
   clock +350 real
@@ -49,7 +57,6 @@ test "Keep Awake: the lid setting gives way to a low battery and to heat until t
   expect state keepAwake.lid == true
   tap "tray"
   tap "tray-awake-lid"
-  tap "tray"
   tap "tray-awake"
   clock data
   expect state keepAwake.on == true
@@ -82,3 +89,27 @@ test "Keep Awake: a Mac without a lid has no setting for it"
   tap "tray"
   expect tree missing "tray-awake-lid"
   request POST "http://127.0.0.1:47321/control/reset"
+
+test "The menu bar panel: its item opens and closes it, Settings leaves it, and Settings' Done leads back to the launcher"
+  tap "tray"
+  clock data
+  expect state mode == "menu"
+  expect state opened == true
+  tap "tray-settings"
+  clock data
+  expect state mode == "settings"
+  type "tinycast-settings" key "Escape"
+  clock data
+  expect state mode == "apps"
+  tap "tray"
+  clock data
+  expect state mode == "menu"
+  expect state opened == true
+  type "menu-panel" key "Escape"
+  clock data
+  expect state opened == false
+  tap "tray"
+  clock data
+  expect state mode == "menu"
+  expect state opened == true
+  tap "tray"

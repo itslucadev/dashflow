@@ -1,6 +1,7 @@
-// Checks Keep Awake against macOS itself: the real menu bar menu, worked with the pointer, and what `pmset` and
-// the process list then say. The Mac needs no lid; one is pretended to macOS's real switch (DASHFLOW_TEST_LID).
-// It builds nothing, moves the pointer for about a minute and leaves the installed Dashflow alone. From apps/native:
+// Checks Keep Awake against macOS itself: the menu bar panel, and what `pmset` and the process list then say.
+// The Mac needs no lid; one is pretended to macOS's real switch (DASHFLOW_TEST_LID). It builds nothing and leaves
+// the installed Dashflow alone. With --record it first works the panel with the real pointer for about half a
+// minute and films it; that needs an unlocked screen. From apps/native:
 //   DASHFLOW_TEST_OVERRIDES=1 bun exact.mjs mac && bun tools/review-awake.mjs [--record]
 // Results, and with --record a video, are in captures/parity/2026-12-29-keep-awake. Exit 1 when a check fails.
 import { execFileSync, spawn } from "node:child_process";
@@ -19,13 +20,14 @@ const lid = path.join(scratch, "lid.json");
 const clock = path.join(scratch, "clock");
 const pointer = path.join(scratch, "status-menu");
 const checks = [];
+
+let app;
+
 const started = performance.now();
 
 mkdirSync(dir, { recursive: true });
 
 const run = (file, args) => execFileSync(file, args, { encoding: "utf-8" });
-
-run("swiftc", [path.join(native, "tools/status-menu.swift"), "-o", pointer]);
 
 const check = (what, ok, seen) => {
   const at = +((performance.now() - started) / 1000).toFixed(1);
@@ -67,7 +69,26 @@ const closed = async (session) => {
   await Promise.allSettled([session?.close()]);
 };
 
-const menu = (pid, ...steps) => run(pointer, [`${pid}`, ...steps]);
+const settle = async () => {
+  await app.session.clock("data");
+  await app.session.clock("+400 real");
+  await app.session.clock("data");
+};
+
+/** Taps one control of the panel, opening it first. */
+const tap = async (id) => {
+  const { slots } = await app.session.state();
+
+  if (!(slots.opened && slots.mode === "menu")) {
+    await app.session.tap("tray");
+    await settle();
+  }
+
+  await app.session.tap(id);
+  await settle();
+};
+
+const point = (pid, ...steps) => run(pointer, [`${pid}`, ...steps]);
 
 /** What macOS holds for the process, as `pmset` lists it. */
 const assertions = (pid) => {
@@ -123,9 +144,9 @@ const eachInTurn = async ([first, ...rest], act) => {
 };
 
 const DURATIONS = [
+  ["1 Hour", 60],
   ["15 Minutes", 15],
   ["30 Minutes", 30],
-  ["1 Hour", 60],
   ["2 Hours", 120],
   ["4 Hours", 240],
   ["8 Hours", 480],
@@ -135,60 +156,64 @@ const DURATIONS = [
 
 const HOLDS = ["PreventUserIdleDisplaySleep", "PreventUserIdleSystemSleep"];
 
-let app;
 let recorder;
 
 try {
   writeFileSync(lid, JSON.stringify({ battery: 80 }));
   app = await launch();
 
+  const { pid } = app;
+
   if (process.argv.includes("--record")) {
-    const found = menu(app.pid, "open", "hover", "Keep Awake For", "list");
+    run("swiftc", [
+      path.join(native, "tools/status-menu.swift"),
+      "-o",
+      pointer,
+    ]);
 
     const [x, y, width, height] = /frame (?<box>.*)/u
-      .exec(found)
+      .exec(point(pid, "open", "wait", "0.6", "list", "open"))
       .groups.box.split(" ")
       .map(Number);
 
-    run("osascript", [
-      "-e",
-      'tell application "System Events" to key code 53',
-      "-e",
-      'tell application "System Events" to key code 53',
-    ]);
     recorder = spawn(
       "/usr/sbin/screencapture",
       [
         "-x",
         "-v",
         "-C",
-        `-R${x - 60},0,${width + 120},${y + height + 40}`,
+        `-R${x - 40},0,${width + 80},${y + height + 40}`,
         path.join(dir, "keep-awake.mov"),
       ],
       { stdio: ["pipe", "ignore", "ignore"] }
     );
     await wait(1500);
+    point(pid, "open", "wait", "1", "click", "Keep Awake", "wait", "1");
+    check("The pointer switches it on", assertions(pid).length === 2, "");
+    point(pid, "click", "15 Minutes", "wait", "0.8", "click", "4 Hours");
+    point(pid, "wait", "0.8", "click", "Indefinitely", "wait", "1");
+    check(
+      "The pointer's last duration has no end",
+      assertions(pid).length === 2 &&
+        assertions(pid).every((a) => a.left === 0),
+      JSON.stringify(assertions(pid))
+    );
+    point(pid, "click", "Stay Awake with Lid Closed", "wait", "1");
+    point(pid, "open", "wait", "0.8", "open", "wait", "0.8");
+    point(pid, "click", "Stay Awake with Lid Closed", "wait", "0.6");
+    point(pid, "click", "Indefinitely", "wait", "1", "click", "Settings");
+    await wait(1500);
+    recorder.kill("SIGINT");
+    await once(recorder, "exit");
+    recorder = undefined;
+    check("The running duration ends it", assertions(pid).length === 0, "");
   }
 
-  const { pid } = app;
-
-  const rows = menu(pid, "open", "wait", "0.8", "list")
-    .split("\n")
-    .map((line) => line.split("\t")[1])
-    .filter(Boolean);
-
-  check(
-    "The menu holds Keep Awake, Keystrokes, Settings and Quit only",
-    rows
-      .filter((row) => !DURATIONS.some(([title]) => title === row))
-      .join("|") ===
-      "Dashflow|Keep Awake|Keep Awake For|Stay Awake with Lid Closed|Start Keystrokes|Settings…|Quit Dashflow",
-    rows.join("|")
-  );
   check("Off, Dashflow holds nothing", assertions(pid).length === 0, "");
 
-  menu(pid, "click", "Keep Awake");
-  await wait(400);
+  await tap("tray-awake-60");
+  await tap("tray-awake-60");
+  await tap("tray-awake");
   check(
     "Switched on, it keeps the Mac and its display awake for an hour",
     JSON.stringify(
@@ -201,73 +226,43 @@ try {
   );
 
   await eachInTurn(DURATIONS, async ([title, minutes]) => {
-    menu(pid, "open", "hover", "Keep Awake For", "click", title);
-    await wait(400);
+    if (minutes !== 60) {
+      await tap(`tray-awake-${minutes}`);
+    }
 
     const held = assertions(pid);
     const seconds = minutes * 60;
 
     check(
       minutes === 0
-        ? "Keep Awake For Indefinitely: no end"
-        : `Keep Awake For ${title}: macOS ends it by itself after that`,
+        ? "Indefinitely: no end"
+        : `${title}: macOS ends it by itself after that`,
       held.length === 2 &&
         held.every((a) => a.left <= seconds && a.left >= seconds - 20),
       JSON.stringify(held)
     );
   });
 
-  menu(pid, "open", "click", "Stay Awake with Lid Closed");
-  await wait(600);
+  await tap("tray-awake-lid");
   check(
     "With the lid setting, one guard runs",
     guards(pid).length === 1 && guards(pid)[0][1] === pid,
     JSON.stringify(guards(pid))
   );
 
-  const marks = menu(
-    pid,
-    "open",
-    "hover",
-    "Keep Awake For",
-    "wait",
-    "1",
-    "list"
-  )
-    .split("\n")
-    .filter((line) => /^[^\t]+\t/u.test(line))
-    .map((line) => line.split("\t")[1]);
-
-  check(
-    "Check marks show what is on",
-    marks.join("|") === "Keep Awake|Indefinitely|Stay Awake with Lid Closed",
-    marks.join("|")
-  );
-
-  menu(pid, "click", "Keep Awake");
+  await tap("tray-awake");
   await released("Switched off", pid);
 
-  menu(pid, "open", "hover", "Keep Awake For", "click", "15 Minutes");
-  await wait(600);
+  await tap("tray-awake-15");
   writeFileSync(clock, `${15 * 60_000}`);
   await released("Its time is up", pid);
   rmSync(clock);
 
-  if (recorder) {
-    menu(pid, "open", "wait", "1.5");
-    recorder.kill("SIGINT");
-    await once(recorder, "exit");
-    recorder = undefined;
-    run("osascript", ["-e", 'tell application "System Events" to key code 53']);
-  }
-
   const arm = async () => {
-    menu(app.pid, "open", "click", "Keep Awake");
-    await wait(600);
+    await tap("tray-awake");
 
     if (guards(app.pid).length === 0) {
-      menu(app.pid, "open", "click", "Stay Awake with Lid Closed");
-      await wait(600);
+      await tap("tray-awake-lid");
     }
 
     return assertions(app.pid).length === 2 && guards(app.pid).length === 1;
@@ -281,7 +276,7 @@ try {
     guards(pid).length === 1,
     JSON.stringify(guards(pid))
   );
-  menu(pid, "open", "click", "Quit Dashflow");
+  await app.session.tap("tray-quit").catch(() => null);
   await released("Dashflow quit", pid);
   await closed(app.session);
 

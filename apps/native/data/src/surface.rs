@@ -14,7 +14,8 @@ use objc2_app_kit::{
     NSWindowTitleVisibility, NSWorkspace,
 };
 use objc2_app_kit::{
-    NSAppearanceCustomization, NSEvent, NSLayoutAttribute, NSText, NSTextField,
+    NSAppearanceCustomization, NSButton, NSCompositingOperation, NSEvent, NSImage,
+    NSLayoutAttribute, NSRectFillUsingOperation, NSText, NSTextField,
     NSTitlebarAccessoryViewController, NSView,
 };
 use objc2_foundation::{
@@ -50,6 +51,8 @@ pub enum Mode {
     Compact,
     Clipboard,
     Switcher(Switcher),
+    /// The panel under the menu bar item.
+    Menu,
 }
 
 /// The window switcher's AltTab layouts.
@@ -67,6 +70,7 @@ impl Mode {
             "apps" => Self::Launcher,
             "apps-compact" => Self::Compact,
             "clipboard" => Self::Clipboard,
+            "menu" => Self::Menu,
             "windows-titles" => Self::Switcher(Switcher::Titles),
             "windows-icons" => Self::Switcher(Switcher::Icons),
             "windows" => Self::Switcher(Switcher::Thumbnails),
@@ -122,6 +126,65 @@ pub fn show(
         });
     });
     Ok(())
+}
+
+/// Draws the menu bar item in the accent colour, or as the menu bar draws it. Exact hands macOS a
+/// template image, which takes the menu bar's own colour; the lit one is a coloured copy.
+pub fn light_menu_bar_item(on: bool) {
+    thread_local! {
+        static PLAIN: std::cell::RefCell<Option<Retained<NSImage>>> = const { std::cell::RefCell::new(None) };
+    }
+    dispatch2::DispatchQueue::main().exec_async(move || {
+        let Some(main) = MainThreadMarker::new() else {
+            return;
+        };
+        let app = NSApplication::sharedApplication(main);
+        let buttons = menu_bar_items(&app)
+            .into_iter()
+            .filter_map(|w| w.contentView())
+            .filter_map(|v| status_button(&v));
+        for button in buttons {
+            let Some(shown) = button.image() else {
+                continue;
+            };
+            if !on {
+                if let Some(plain) = PLAIN.take() {
+                    button.setImage(Some(&plain));
+                }
+            } else if shown.isTemplate() {
+                let size = shown.size();
+                let glyph = shown.clone();
+                let lit = NSImage::imageWithSize_flipped_drawingHandler(
+                    size,
+                    false,
+                    &block2::RcBlock::new(move |rect: NSRect| {
+                        glyph.drawInRect(rect);
+                        NSColor::controlAccentColor().set();
+                        NSRectFillUsingOperation(rect, NSCompositingOperation::SourceAtop);
+                        true.into()
+                    }),
+                );
+                button.setImage(Some(&lit));
+                PLAIN.set(Some(shown));
+            }
+        }
+    });
+}
+
+/// The windows macOS keeps for Dashflow's menu bar item.
+fn menu_bar_items(app: &NSApplication) -> Vec<Retained<NSWindow>> {
+    app.windows()
+        .iter()
+        .filter(|w| w.isVisible() && w.class().name().to_bytes().starts_with(b"NSStatusBar"))
+        .collect()
+}
+
+fn status_button(view: &NSView) -> Option<Retained<NSButton>> {
+    view.retain().downcast::<NSButton>().ok().or_else(|| {
+        view.subviews()
+            .iter()
+            .find_map(|child| status_button(&child))
+    })
 }
 
 /// Fades the palette window to transparent over `seconds` (Switchy's `fadeOutAnimation`). The
@@ -487,6 +550,9 @@ impl Surface {
         });
         // Tinycast and the clipboard source app fall back to the key window's screen (`NSScreen.main`).
         let fallback = || NSScreen::mainScreen(main);
+        let item = (mode == Mode::Menu)
+            .then(|| Self::menu_bar_item(&app))
+            .flatten();
         let chosen = display.and_then(|id| {
             NSScreen::screens(main).iter().find(|s| {
                 s.deviceDescription()
@@ -496,6 +562,8 @@ impl Surface {
             })
         });
         let screen = if let Some(screen) = chosen {
+            Some(screen)
+        } else if let Some(screen) = item.as_ref().and_then(|w| w.screen()) {
             Some(screen)
         } else if options.resize && mode == Mode::Clipboard && window.screen().is_some() {
             // A banner resize keeps the shelf on the screen it already opened on.
@@ -543,6 +611,7 @@ impl Surface {
             }
         };
         let mut center: Option<f64> = None;
+        let menu_gap = 6.0;
         let (w, h, radius, y) = match mode {
             Mode::Clipboard => {
                 let inset_w = (frame.size.width - 2.0 * options.margin).max(1.0);
@@ -602,6 +671,19 @@ impl Surface {
                     },
                     frame.origin.y + (frame.size.height - h) / 2.0,
                 )
+            }
+            Mode::Menu => {
+                // Under its item, whole on the item's screen; without one, in the menu bar's corner.
+                let (w, h) = (options.bar_width, options.bar_height);
+                let left = frame.origin.x + menu_gap + w / 2.0;
+                let right = frame.origin.x + frame.size.width - menu_gap - w / 2.0;
+                let x = item.as_ref().map_or(right, |item| {
+                    let item = item.frame();
+                    item.origin.x + item.size.width / 2.0
+                });
+                center = Some(x.min(right).max(left));
+                let top = frame.origin.y + frame.size.height - menu_gap;
+                (w, h, r(26.0), top - h)
             }
             Mode::Compact => {
                 let h = options.bar_height + 2.0 * pad;
@@ -722,6 +804,22 @@ impl Surface {
             }
         }
         Ok(())
+    }
+
+    /// The window macOS keeps for Dashflow's menu bar item: the one under the pointer where every
+    /// display has its own menu bar.
+    fn menu_bar_item(app: &NSApplication) -> Option<Retained<NSWindow>> {
+        let pointer = NSEvent::mouseLocation();
+        let items = menu_bar_items(app);
+        items
+            .iter()
+            .find(|w| {
+                let f = w.frame();
+                (f.origin.x..=f.origin.x + f.size.width).contains(&pointer.x)
+                    && (f.origin.y..=f.origin.y + f.size.height).contains(&pointer.y)
+            })
+            .or(items.first())
+            .cloned()
     }
 
     /// The frame just past the screen edge a glide uses. A bottom shelf starts below the visible

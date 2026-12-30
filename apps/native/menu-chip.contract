@@ -1,0 +1,20 @@
+// A button of the menu bar panel: a duration, Settings or Quit. `on` fills it with the accent colour.
+component MenuChip
+  props
+    title: string
+    symbol: string
+    label: string
+    on: bool
+    choose: action
+    control: string
+    scale: number
+    height: number
+  state hovered = false
+  action hoverChip(over: bool)
+    hovered = over
+  view
+    button press=choose hover=hoverChip testId=control aria-label=label title=label aria-pressed=on appearance="none" border="none" outline="none" flex=1 min-width=0 height=height padding=0 border-radius=round(height / 2) box-sizing="border-box" display="flex" align-items="center" justify-content="center" gap=round(6 * scale) color=(on ? "#ffffff" : "-exact-label") background-color=(on ? "AccentColor" : hovered ? "light-dark(#00000024,#ffffff33)" : "light-dark(#00000012,#ffffff1a)") -exact-layout-transition="none"
+      if symbol != ""
+        image symbol width=round(14 * scale) height=round(14 * scale) aria-hidden=true
+      if title != ""
+        text title font-size=round(13 * scale) font-weight=(on ? 600 : 500) white-space="nowrap"
