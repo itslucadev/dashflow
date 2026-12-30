@@ -144,7 +144,7 @@ test "History limit: the Pro marker leads to the License tab, and unlocking show
   clock data
   expect tree has "clip-1"
 
-test "History limit: a backup made in Dashflow Free contains the hidden clips, and a hidden clip is no duplicate"
+test "History limit: a backup made in Dashflow Free contains the hidden clips, and copying a hidden clip again brings it back"
   request POST "http://127.0.0.1:47321/control/reset"
   tap "tray"
   tap "tray-settings"
@@ -156,17 +156,21 @@ test "History limit: a backup made in Dashflow Free contains the hidden clips, a
   clock +600
   clock data
   expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-SAVED"
-  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
-  // The same content again is a new clip, because the first one is hidden; the next time it is a duplicate.
+  type "settings-search" "DASHFLOW-E2E-LIMIT-AGAIN"
   type "settings-search" key "Meta+a"
   type "settings-search" key "Meta+c"
   clock +600
   clock data
-  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-SAVED"
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-AGAIN"
+  request POST "http://127.0.0.1:47321/control/clock" {"hours": 25}
+  // The hidden clip moves to the front, so it shows again; the other one stays hidden.
+  type "settings-search" key "Meta+a"
   type "settings-search" key "Meta+c"
   clock +600
   clock data
   expect state clips.entries.length == 1
+  expect state clips.entries.0.text == "DASHFLOW-E2E-LIMIT-AGAIN"
+  expect state clips.hidden == true
   type "settings-search" "DASHFLOW-E2E-LIMIT-RECENT"
   type "settings-search" key "Meta+a"
   type "settings-search" key "Meta+c"

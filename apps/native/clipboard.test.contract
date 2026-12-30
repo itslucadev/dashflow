@@ -107,3 +107,48 @@ test "copied text is captured, navigated, pinned, searched, and survives restart
   expect state clips.entries.1.text == "DASHFLOW-E2E-CLIPBOARD-74291"
   expect state clips.entries.0.pinned == true
   expect state boards.5.name == "DASHFLOW-E2E-BOARD"
+
+test "a text copied again moves to the front, on its pinboard too, instead of showing twice"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-AGAIN-FIRST"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  type "settings-search" "DASHFLOW-E2E-AGAIN-SECOND"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.0.text == "DASHFLOW-E2E-AGAIN-SECOND"
+  expect state clips.entries.length == 2
+  type "settings-search" ""
+  type "tinycast-settings" key "Escape"
+  tap "tray"
+  tap "tray-clipboard"
+  clock data
+  tap "clip-1" contextmenu
+  clock settle
+  tap "pin-clip"
+  clock settle
+  tap "pin-links"
+  clock data
+  expect state clips.entries.1.pinned == true
+  type "clipboard-history" key "Escape"
+  tap "tray"
+  tap "tray-settings"
+  clock data
+  clock +350 real
+  type "settings-search" "DASHFLOW-E2E-AGAIN-FIRST"
+  type "settings-search" key "Meta+a"
+  type "settings-search" key "Meta+c"
+  clock +600
+  clock data
+  expect state clips.entries.length == 2
+  expect state clips.entries.0.text == "DASHFLOW-E2E-AGAIN-FIRST"
+  expect state clips.entries.0.pinned == true
+  expect state clips.entries.1.text == "DASHFLOW-E2E-AGAIN-SECOND"
+  expect state clips.entries.1.pinned == false
