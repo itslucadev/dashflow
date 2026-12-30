@@ -684,6 +684,9 @@ fn link(url: &str) -> Entry {
     Entry::new("Link", title, url.to_string())
 }
 
+/// The text of a "Rich Text" clip that has none to show.
+const WORDLESS: &str = "Rich text";
+
 /// The source app's `makeEntry`: what a pasteboard payload is, in its order of precedence.
 pub(super) fn describe(items: &[Item]) -> Entry {
     let plain = first(items, "public.utf8-plain-text")
@@ -794,7 +797,7 @@ pub(super) fn describe(items: &[Item]) -> Entry {
         let text = text
             .filter(|t| !t.is_empty())
             .or_else(|| Some(plain.clone()).filter(|t| !t.is_empty()))
-            .unwrap_or_else(|| "Rich text".into());
+            .unwrap_or_else(|| WORDLESS.into());
         return Entry::new("Rich Text", title_of(&text), text);
     }
     if !plain.is_empty() {
@@ -1113,6 +1116,58 @@ fn same_payload(a: &[Item], b: &[Item]) -> bool {
         })
 }
 
+/// The (id, captured) of the stored clips a new copy repeats, newest first. The same text is the same
+/// clip, whatever app it came from and however it is formatted; a clip its text does not identify (an
+/// image, PDF data, rich text with attachments) needs the same payload.
+fn repeated(db: &Connection, entry: &Entry, items: &[Item]) -> Result<Vec<(i64, i64)>, String> {
+    let written = match entry.kind {
+        "Text" | "Rich Text" => entry.text != WORDLESS && !entry.text.contains('\u{fffc}'),
+        _ => false,
+    };
+    let by_text = written || text_identifies(entry.kind, &entry.text);
+    let size: usize = items.iter().flatten().map(|rep| rep.data.len()).sum();
+    // The size is compared first, so a copied image does not read every stored one.
+    let mut statement = db
+        .prepare(
+            "SELECT id,captured FROM clips c
+             WHERE (kind=?1 OR (?3 AND kind IN ('Text','Rich Text'))) AND text=?2
+             AND (?4 OR COALESCE((SELECT SUM(length(data)) FROM clip_reps WHERE clip=c.id),length(data))=?5)
+             ORDER BY captured DESC,id DESC",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = statement
+        .query_map(
+            params![entry.kind, entry.text, written, by_text, size as i64],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<(i64, i64)>, _>>()
+        .map_err(|e| e.to_string())?;
+    let mut found = Vec::new();
+    for row in rows {
+        if by_text || same_payload(&stored_items(db, row.0)?, items) {
+            found.push(row);
+        }
+    }
+    Ok(found)
+}
+
+/// Puts the clip `id`, just inserted, in the place of the `earlier` ones it repeats: it takes over their
+/// pinboards, and they go, on every Mac. No tombstone: the content was not deleted, and one could remove
+/// a later copy of it.
+fn replace_clips(db: &Connection, id: i64, earlier: &[(i64, i64)]) -> Result<(), String> {
+    for (old, _) in earlier {
+        db.execute(
+            "INSERT OR IGNORE INTO pins(clip,board) SELECT ?1,board FROM pins WHERE clip=?2",
+            [id, *old],
+        )
+        .map_err(|e| e.to_string())?;
+        queue_clip_deletes(db, "id=?1", &[old])?;
+        remove_clip(db, *old)?;
+    }
+    Ok(())
+}
+
 /// The stored payload of a clip. Clips from before representations were kept hold one
 /// `uti`/`data` pair on the clip row.
 pub(super) fn stored_items(db: &Connection, id: i64) -> Result<Vec<Item>, String> {
@@ -1425,33 +1480,30 @@ impl Clipboard {
             .map(|p| images::app_icon(std::path::Path::new(&p.to_string())))
             .unwrap_or_default();
         let db = self.db()?;
-        // A copy of the newest clip adds nothing, unless the history hides that clip.
-        let last: Option<(i64, i64)> = db
+        let captured = now();
+        // Copying the newest clip again right away changes nothing.
+        let newest: Option<(i64, i64)> = db
             .query_row(
-                "SELECT id,captured FROM clips ORDER BY id DESC LIMIT 1",
+                "SELECT id,captured FROM clips ORDER BY captured DESC,id DESC LIMIT 1",
                 [],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()
             .map_err(|e| e.to_string())?;
-        if let Some((last, last_captured)) = last
-            && last_captured > history_start()
-            && same_payload(&stored_items(db, last)?, &items)
+        if let Some((newest, at)) = newest
+            && captured - at <= COPY_WINDOW
+            && same_payload(&stored_items(db, newest)?, &items)
         {
             return Ok(());
         }
-        let captured = now();
+        // Any other clip with this content moves to the front, also one the history hides by its age.
+        let earlier = repeated(db, &entry, &items)?;
         // With iCloud on, the copying Mac's own clip may already have synced here.
         if remote
             && tracking()
-            && !(CopyKey {
-                captured,
-                kind: entry.kind.into(),
-                text: entry.text.clone(),
-                fingerprint: fingerprint(&items),
-            })
-            .copies(db, "1=1", 0)?
-            .is_empty()
+            && earlier
+                .iter()
+                .any(|(_, at)| (captured - at).abs() <= COPY_WINDOW)
         {
             return Ok(());
         }
@@ -1464,7 +1516,8 @@ impl Clipboard {
             bundle,
             remote,
         };
-        insert(&transaction, &row, &items)?;
+        let id = insert(&transaction, &row, &items)?;
+        replace_clips(&transaction, id, &earlier)?;
         transaction.commit().map_err(|e| e.to_string())?;
         prune(db, retention)?;
         super::cloud_sync::local_changed();
@@ -2380,6 +2433,76 @@ mod tests {
             .map(Result::unwrap)
             .collect();
         assert_eq!(pinned, [(rows[0].0, "Pinned".to_string())]);
+    }
+
+    #[test]
+    fn a_repeated_copy_replaces_every_earlier_one() {
+        let root = scratch("repeated");
+        let db = open(&root).unwrap();
+        let payload = |reps: &[(&str, &[u8])]| -> Vec<Item> {
+            vec![
+                reps.iter()
+                    .map(|(uti, data)| Rep {
+                        uti: (*uti).into(),
+                        data: data.to_vec(),
+                    })
+                    .collect(),
+            ]
+        };
+        let copy = |captured: i64, items: &[Item]| {
+            let entry = describe(items);
+            let earlier = repeated(&db, &entry, items).unwrap();
+            let row = Row {
+                captured,
+                entry,
+                source: String::new(),
+                icon: String::new(),
+                bundle: String::new(),
+                remote: false,
+            };
+            let id = insert(&db, &row, items).unwrap();
+            (id, earlier)
+        };
+        let plain = payload(&[("public.utf8-plain-text", b"Hello there")]);
+        let bold = payload(&[
+            ("public.utf8-plain-text", b"Hello there"),
+            ("public.html", b"<b>Hello there</b>"),
+        ]);
+        let other = payload(&[("public.utf8-plain-text", b"hello there")]);
+        let png = base64_decode(BASE64_PNG);
+        let image = payload(&[("public.png", &png)]);
+        // Bytes after the end of a PNG are ignored: the same size and type, but another file.
+        let longer = |last: u8| payload(&[("public.png", &[png.as_slice(), &[last]].concat())]);
+
+        // Two copies of one text, as a history from before this rule holds them, on two pinboards.
+        let (first, _) = copy(10, &plain);
+        let (second, _) = copy(20, &bold);
+        pin(&db, first, "links").unwrap();
+        pin(&db, second, "code").unwrap();
+        assert_eq!(copy(30, &other).1, []);
+        let (third, earlier) = copy(40, &plain);
+        assert_eq!(earlier, [(second, 20), (first, 10)]);
+        replace_clips(&db, third, &earlier).unwrap();
+        let left: Vec<(i64, Option<String>)> = db
+            .prepare(
+                "SELECT captured,(SELECT group_concat(board) FROM (SELECT board FROM pins WHERE clip=c.id ORDER BY board))
+                 FROM clips c ORDER BY captured",
+            )
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(left, [(30, None), (40, Some("code,links".into()))]);
+
+        // Images are told apart by their bytes: every PNG has the same text.
+        let (shot, _) = copy(50, &image);
+        let (one, earlier) = copy(60, &longer(1));
+        assert_eq!(earlier, []);
+        assert_eq!(copy(70, &longer(2)).1, []);
+        assert_eq!(copy(80, &longer(1)).1, [(one, 60)]);
+        assert_eq!(copy(90, &image).1, [(shot, 50)]);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     const BASE64_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
