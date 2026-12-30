@@ -176,6 +176,8 @@ try {
       .groups.box.split(" ")
       .map(Number);
 
+    // screencapture does not write over an earlier video.
+    rmSync(path.join(dir, "keep-awake.mov"), { force: true });
     recorder = spawn(
       "/usr/sbin/screencapture",
       [
