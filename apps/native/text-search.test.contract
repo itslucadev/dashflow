@@ -2,7 +2,7 @@
 // order the app registers them.
 // Search inside images and PDFs needs Pro, against the build with the license check on (scripts/e2e.sh).
 // The stand-in copies images and PDFs whose text only macOS's own recognition can read. macOS
-// loads that anew for every new build: the first image took 38 seconds, the next ones under one. Hence the long waits.
+// loads that anew for every new build: the first image took from 38 to over 95 seconds, the next ones under one. Hence the long waits.
 
 test "Text search: Dashflow Free neither recognizes nor finds text in images and PDFs, and unlocking catches up"
   request POST "http://127.0.0.1:47321/control/reset"
@@ -54,8 +54,8 @@ test "Text search: Dashflow Free neither recognizes nor finds text in images and
   clock data
   expect text "license-tier" == "Dashflow Pro"
   // Without a new copy, the search that is still in the shelf finds both once they are read.
-  clock until state clips.entries.1.kind == "Image" within 90000
-  clock until state clips.entries.0.kind == "PDF" within 90000
+  clock until state clips.entries.1.kind == "Image" within 240000
+  clock until state clips.entries.0.kind == "PDF" within 240000
   type "tinycast-settings" key "Escape"
   clock data
   expect tree has "clip-1"
@@ -97,7 +97,7 @@ test "Text search: stored text is kept but not found while Pro is off, on pinboa
   clock data
   type "clip-search" "harbor"
   clock +80
-  clock until state clips.entries.0.kind == "Image" within 90000
+  clock until state clips.entries.0.kind == "Image" within 240000
   expect tree has "clip-1"
   expect tree missing "clip-2"
   // Polar rejects the License Key while the search is open.
@@ -264,5 +264,5 @@ test "Text search: a batch that is running when Pro ends stops, and unlocking ca
   expect state license.unlocked == true
   type "clip-search" "quarry"
   clock +80
-  clock until state clips.entries.0.id == "1" within 90000
+  clock until state clips.entries.0.id == "1" within 240000
   expect tree missing "clip-2"

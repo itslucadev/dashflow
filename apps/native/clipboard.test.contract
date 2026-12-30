@@ -125,8 +125,7 @@ test "a text copied again moves to the front, on its pinboard too, instead of sh
   expect state clips.entries.length == 2
   type "settings-search" ""
   type "tinycast-settings" key "Escape"
-  tap "tray"
-  tap "tray-clipboard"
+  tap "@2"
   clock data
   tap "clip-1" contextmenu
   clock settle
