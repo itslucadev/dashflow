@@ -21,11 +21,11 @@ export const site = {
    */
   checkout: {
     lifetime:
-      "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_z8ui5z2d9oZAGT2bmfQUCqXKvoAfHjpxUOgbD2toQJz/redirect",
-    pro: "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_qJsAD1JRLhengju0VKGtg9tSvnlMlRL0Al14q1N9WGX/redirect",
+      "https://buy.polar.sh/polar_cl_2k02tHPOzVjcSUqs4BLVchNddUjD0aAZJdBxQ34XgqH",
+    pro: "https://buy.polar.sh/polar_cl_fv8NW2Jb6s1aiQLnt3WyasiZt7LmTYAVW7anw073uaB",
     // SAFETY: only widens null to the type it has once the product exists.
     team: null as string | null,
-    test: true,
+    test: false,
   },
   /** The public support address, the one lucabecker.dev shows too. */
   contact: "mail@lucabecker.dev",
@@ -33,11 +33,14 @@ export const site = {
     "One dash away: Dashflow is an open-source launcher, window switcher and clipboard history for your Mac.",
   /** Set at the first release. Until then every download button leads to #get. */
   // SAFETY: only widens null to the type it has from the first release on.
-  downloadUrl: null as string | null,
+  downloadUrl:
+    "https://github.com/itslucadev/dashflow/releases/download/v1.0.0/Dashflow-1.0.0.dmg" as
+      | string
+      | null,
   github: "https://github.com/itslucadev/dashflow",
   name: "Dashflow",
   /** Polar's hosted customer portal. At the first release: the live organization's URL, and test: false. */
-  portal: { test: true, url: "https://sandbox.polar.sh/dashflow-inc/portal" },
+  portal: { test: false, url: "https://polar.sh/dashflow/portal" },
   /**
    * Public on three pages. The home address comes from the environment (Vercel's project settings): this repository is public, its history
    * keeps everything, and a copy of the site must not name Luca's address. The build refuses `url` without it.
@@ -58,6 +61,6 @@ export const site = {
    * breadcrumbs. Until then every page asks search engines not to list it.
    */
   // SAFETY: only widens null to the type it has once the domain exists.
-  url: null as string | null,
+  url: "https://getdashflow.app" as string | null,
   title: "Dashflow: launcher, window switcher and clipboard for Mac",
 };
