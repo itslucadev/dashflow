@@ -21,6 +21,11 @@
     "macos": {
       "icon": "assets/branding/Dashflow.icon",
       "minimumOS": "26.0",
+      "infoPlist": {
+        "SUFeedURL": "https://getdashflow.app/appcast.xml",
+        "SUPublicEDKey": "jWAnV8beZkl+LBPqkPH4TlT0aug2ZSigJCtoREnUBfg=",
+        "SUEnableAutomaticChecks": true
+      },
       "activationPolicy": "accessory",
       "window": {
         "width": 680,
