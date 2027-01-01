@@ -860,7 +860,7 @@ fn pull_zone_failed(ctx: &Ctx, pulled: &Mutex<Pulled>, generation: u64, error: &
         store_pull_token(&db, None);
         if deleted {
             // The stored system fields name records that are gone; a save on top of them would be
-            // answered with unknownItem, which deletes the clip here. Saves start fresh instead.
+            // answered with unknownItem. Saves start fresh instead.
             let _ = db.execute("DELETE FROM sync_records", []);
         }
         log(if expired {
@@ -1629,7 +1629,18 @@ fn apply_record(
     Ok(())
 }
 
-/// A deletion from the server (or the server's unknownItem answer): the row goes, nothing is queued.
+/// The server does not know a record this Mac has saved before. That is no deletion: the zone may have
+/// been reset, or belong to another CloudKit environment (a development build's history in a release).
+/// Real deletions arrive with a fetch. The stale system fields go and the row stays; `true` when it is to
+/// be saved again, as a new record. Without stored fields the save already was one, and is not repeated.
+fn save_as_new(db: &Connection, name: &str, kind: &str) -> bool {
+    let forgotten = db
+        .execute("DELETE FROM sync_records WHERE record_name=?1", [name])
+        .unwrap_or(0);
+    forgotten > 0 && local_modified(db, name, kind).is_some()
+}
+
+/// A deletion from the server: the row goes, nothing is queued.
 fn delete_local(db: &Connection, name: &str, kind: &str) -> Result<(), String> {
     if kind == BOARD {
         if name != "clipboard" {
@@ -1891,13 +1902,17 @@ fn sent_changes(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent
                             requeue.push((name, false));
                         }
                     }
-                    // unknownItem: the record was deleted remotely, so delete it here too.
                     code if code == CKErrorCode::UnknownItem.0 => {
-                        let _ = delete_local(&db, &name, &kind);
-                        changed = true;
+                        if save_as_new(&db, &name, &kind) {
+                            requeue.push((name, false));
+                        } else if local_modified(&db, &name, &kind).is_some() {
+                            failed = true;
+                            set_error(&ctx.native, describe(&error));
+                        }
                     }
                     // zoneNotFound: create the zone again and send everything.
                     code if code == CKErrorCode::ZoneNotFound.0 => {
+                        let _ = db.execute("DELETE FROM sync_records", []);
                         drop(db);
                         save_zone(engine);
                         enqueue_all(ctx, engine);
@@ -1943,5 +1958,39 @@ fn sent_changes(ctx: &Arc<Ctx>, engine: &CKSyncEngine, event: &CKSyncEngineEvent
         if changed {
             ctx.native.changed(TOPIC);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_record_the_server_does_not_know_stays_here_and_is_saved_as_new() {
+        let root =
+            std::env::temp_dir().join(format!("dashflow-sync-unknown-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let db = clipboard::open(&root).unwrap();
+        db.execute_batch(
+            "INSERT INTO boards(id,name,color,modified) VALUES('board-1','Repos','pink',5);
+             INSERT INTO pins(clip,board) VALUES(7,'board-1');
+             INSERT INTO sync_records VALUES('board-1','Board',x'00'),('board-gone','Board',x'00');",
+        )
+        .unwrap();
+        let count = |sql: &str| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+
+        assert!(save_as_new(&db, "board-1", BOARD));
+        assert_eq!(count("SELECT COUNT(*) FROM boards WHERE name='Repos'"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM pins WHERE board='board-1'"), 1);
+        assert_eq!(
+            count("SELECT COUNT(*) FROM sync_records WHERE record_name='board-1'"),
+            0
+        );
+        // Unknown even as a new record: not tried forever.
+        assert!(!save_as_new(&db, "board-1", BOARD));
+        // Deleted here meanwhile: nothing to save.
+        assert!(!save_as_new(&db, "board-gone", BOARD));
+        drop(db);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

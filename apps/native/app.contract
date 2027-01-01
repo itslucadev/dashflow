@@ -2255,6 +2255,10 @@ component Dashflow
         preventDefault()
         if not naming
           stepBoard(e.shiftKey ? -1 : 1)
+      // Command with Left or Right walks the pinboards, also while the search holds text.
+      else if sideways and e.metaKey and not e.ctrlKey and not e.altKey and not e.shiftKey and not naming
+        preventDefault()
+        stepBoard(k == "ArrowLeft" ? -1 : 1)
       else if arrow and not naming and not (caretKeys and sideways)
         preventDefault()
         moveClip(k)
@@ -2600,7 +2604,7 @@ component Dashflow
       boardError = ""
       renamingBoard = ""
       focus("board-name")
-  // Tab and Shift+Tab walk the pinboard tabs and wrap around.
+  // Tab and Shift+Tab, or Command with Right and Left, walk the pinboard tabs and wrap around.
   action stepBoard(delta: number)
     let ids = boards.map(b => b.id)
     let n = ids.length

@@ -67,6 +67,17 @@ test "copied text is captured, navigated, pinned, searched, and survives restart
   expect state board == "code"
   type "clipboard-history" key "Tab"
   expect state board == "clipboard"
+  type "clipboard-history" key "Meta+ArrowRight"
+  expect state board == "links"
+  expect tree has "clip-2"
+  expect tree missing "clip-1"
+  type "clipboard-history" key "Meta+ArrowLeft"
+  expect state board == "clipboard"
+  expect state clipSelected == 0
+  type "clipboard-history" key "Meta+ArrowLeft"
+  expect state board == "code"
+  type "clipboard-history" key "Meta+ArrowRight"
+  expect state board == "clipboard"
   tap "add-pinboard"
   clock settle
   expect state addingBoard == true
