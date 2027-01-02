@@ -37,6 +37,22 @@ export const days: Day[] = [
     changes: [
       [
         "new",
+        "Clipboard",
+        "Press Command with the left or right arrow to walk through your pinboards. The arrows alone still move between clips.",
+      ],
+      [
+        "fixed",
+        "Sync",
+        "Pinboards and clips stay on your Mac when iCloud does not know them. They are uploaded again instead of being removed.",
+      ],
+    ],
+    date: "2027-01-02",
+    title: "1.0.1: Your pinboards stay put",
+  },
+  {
+    changes: [
+      [
+        "new",
         "Trackpad",
         "Slide one finger along the right edge of the trackpad for volume, along the left edge for brightness.",
       ],

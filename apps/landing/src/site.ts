@@ -34,7 +34,7 @@ export const site = {
   /** Set at the first release. Until then every download button leads to #get. */
   // SAFETY: only widens null to the type it has from the first release on.
   downloadUrl:
-    "https://github.com/itslucadev/dashflow/releases/download/v1.0.0/Dashflow-1.0.0.dmg" as
+    "https://github.com/itslucadev/dashflow/releases/download/v1.0.1/Dashflow-1.0.1.dmg" as
       | string
       | null,
   github: "https://github.com/itslucadev/dashflow",

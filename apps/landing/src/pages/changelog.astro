@@ -29,7 +29,7 @@ const swells = days.map((d, i) => ({
     <section class="sea on-wave" data-swells={JSON.stringify(swells)}>
       <div class="wrap top">
         <h1>Every change makes a wave</h1>
-        <p>The higher the wave, the more changed that day. Dashflow has no public version yet, so this is the road to the first one.</p>
+        <p>The higher the wave, the more changed that day.</p>
         <div class="filter" role="group" aria-label="Show changes">
           <button type="button" data-kind="all" aria-pressed="true">All <b>{all.length}</b></button>
           {kindOrder.map((k) => <button type="button" data-kind={k} aria-pressed="false">{kinds[k]} <b>{count(k)}</b></button>)}
