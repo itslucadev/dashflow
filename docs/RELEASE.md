@@ -18,7 +18,7 @@ What a release needs beyond the license check ("Release check: licensing" in `do
 
 1. Raise `EXACT_VERSION` (what people read) and `EXACT_BUILD_NUMBER` (what Sparkle compares; always higher than before).
 2. `DASHFLOW_LICENSE_CHECK=1 bun <exact>/scripts/exact.mjs release apps/native`: signs, notarizes and staples `target/dist/Dashflow/Dashflow.zip` and `.dmg`.
-3. Put the zip in a folder of its own, run Sparkle's `generate_appcast <folder>`, upload the zip where the feed says, then the feed itself.
+3. Put the zip in a folder of its own, run Sparkle's `generate_appcast --account dashflow --embed-release-notes <folder>` (release notes beside the zip as `<same name>.md`; the first use of a new build of the tool needs a click on the Mac's Keychain dialog), upload the zip where the feed says, then the feed itself.
 
 ## The website
 
